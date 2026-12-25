@@ -1,7 +1,7 @@
 const Arena = (() => {
   const canvas = document.querySelector('#arena');
   const ctx = canvas.getContext('2d', {alpha: false});
-  const { teams, glow, path, body, sword, wounds } = Art;
+  const { teams, glow, path, body, sword, rifle, wounds } = Art;
   const unit = canvas.width / Combat.size;
   const pi = Math.PI;
   const limit = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
@@ -64,6 +64,8 @@ const Arena = (() => {
     if(f.kind==='samurai') {
       if(combo) ctx.globalAlpha=1;
       blade(f,m);
+    } else if(f.kind==='majorJoe') {
+      rifle(ctx, 0, .24, Combat.facing(f), 2.1);
     }
     ctx.restore();
   }
@@ -147,6 +149,51 @@ const Arena = (() => {
     ctx.stroke();
     ctx.restore();
   }
+  function projectile(p) {
+    ctx.save();
+    ctx.translate(p.x, p.y);
+    ctx.rotate(Math.atan2(p.vy, p.vx));
+    if (p.type === 'bullet') {
+      ctx.strokeStyle = '#ffe7a8';
+      ctx.lineWidth = .035;
+      ctx.beginPath();
+      ctx.moveTo(-.22, 0);
+      ctx.lineTo(.25, 0);
+      ctx.stroke();
+    } else {
+      ctx.fillStyle = '#39432d';
+      ctx.strokeStyle = '#d3d69a';
+      ctx.lineWidth = .035;
+      ctx.beginPath();
+      ctx.arc(0, 0, .16, 0, pi * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+  function explosion(e, p, color) {
+    const q = Math.min(1, p * 2);
+    const radius = e.radius * (.35 + q * .65);
+    ctx.globalAlpha = (1 - p) * .8;
+    ctx.strokeStyle = '#ffb52f';
+    ctx.lineWidth = .08;
+    ctx.beginPath();
+    ctx.arc(0, 0, radius, 0, pi * 2);
+    ctx.stroke();
+    ctx.globalAlpha = (1 - p) * .35;
+    ctx.fillStyle = '#ff3d2e';
+    ctx.beginPath();
+    ctx.arc(0, 0, radius * .7, 0, pi * 2);
+    ctx.fill();
+    ctx.globalAlpha = 1 - p;
+    for (let i = 0; i < 8; i++) {
+      ctx.save();
+      ctx.rotate(i * pi / 4);
+      ctx.fillStyle = i % 2 ? '#fff0a8' : '#ff6b32';
+      ctx.fillRect(radius * .7, -.035, radius * .32, .07);
+      ctx.restore();
+    }
+  }
   function range(e, p, color) {
     const fade = Math.max(0, 1 - p);
     ctx.save();
@@ -203,6 +250,21 @@ const Arena = (() => {
     ctx.globalAlpha=1-p;
     if(e.type==='slash') slash(e,p,color);
     if(e.type==='thrust') thrust(e,p,color);
+    if(e.type==='explosion') explosion(e,p,color);
+    if(e.type==='chargeReady') {
+      ctx.rotate(e.angle);
+      ctx.globalAlpha = (1-p) * .55;
+      ctx.strokeStyle = '#ffd34a';
+      ctx.lineWidth = .04;
+      ctx.strokeRect(-.55, -.55, 1.1, 1.1);
+    }
+    if(e.type==='bayonetHit') {
+      ctx.rotate(e.angle);
+      ctx.globalAlpha = (1-p) * .9;
+      ctx.strokeStyle = '#fff0a0';
+      ctx.lineWidth = .08;
+      ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(1.5*(1-p),0); ctx.stroke();
+    }
     if(e.type==='cloud') cloud(e.age,1+p*1.4,e.side);
     if(e.type==='cut') {
       ctx.rotate(e.angle);
@@ -240,7 +302,8 @@ const Arena = (() => {
       ctx.fillRect(i,0,1/unit,10);
       ctx.fillRect(0,i,10,1/unit);
     }
-    for(const e of m.fx) if(['range','slash','thrust','cloud'].includes(e.type)) effect(e);
+    for(const e of m.fx) if(['range','slash','thrust','cloud','explosion','chargeReady','bayonetHit'].includes(e.type)) effect(e);
+    for(const p of m.projectiles) projectile(p);
     for(const f of m.fighters) character(f,m);
     for(const e of m.fx) if(e.type==='impact'||e.type==='cut') effect(e);
     for(const f of m.fighters) {
