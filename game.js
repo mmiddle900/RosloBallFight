@@ -1,101 +1,21 @@
-const canvas = document.querySelector('#arena');
-const ctx = canvas.getContext('2d');
-const restart = document.querySelector('#restart');
-const status = document.querySelector('#status');
-
-const ARENA_SIZE = 10;
-const SPEED = 8;
-const RADIUS = 0.5;
-let fighters;
-let lastTime = 0;
-let animationId;
-
-function randomDirection() {
-  const angle = Math.random() * Math.PI * 2;
-  return { x: Math.cos(angle) * SPEED, y: Math.sin(angle) * SPEED };
-}
-
-function createFighter(x, y, color, label) {
-  return { x, y, radius: RADIUS, color, label, ...randomDirection() };
-}
-
-function reset() {
-  cancelAnimationFrame(animationId);
-  fighters = [
-    createFighter(2.2, 5, '#45b8ff', 'A'),
-    createFighter(7.8, 5, '#ff5874', 'B')
-  ];
-  lastTime = performance.now();
-  status.textContent = '전투 중';
-  animationId = requestAnimationFrame(frame);
-}
-
-function reflectWalls(f) {
-  if (f.x - f.radius < 0) { f.x = f.radius; f.vx = Math.abs(f.vx); }
-  if (f.x + f.radius > ARENA_SIZE) { f.x = ARENA_SIZE - f.radius; f.vx = -Math.abs(f.vx); }
-  if (f.y - f.radius < 0) { f.y = f.radius; f.vy = Math.abs(f.vy); }
-  if (f.y + f.radius > ARENA_SIZE) { f.y = ARENA_SIZE - f.radius; f.vy = -Math.abs(f.vy); }
-}
-
-function reflectFighters(a, b) {
-  const dx = b.x - a.x, dy = b.y - a.y;
-  const distance = Math.hypot(dx, dy);
-  const minDistance = a.radius + b.radius;
-  if (!distance || distance >= minDistance) return;
-
-  const nx = dx / distance, ny = dy / distance;
-  const overlap = minDistance - distance;
-  a.x -= nx * overlap / 2; a.y -= ny * overlap / 2;
-  b.x += nx * overlap / 2; b.y += ny * overlap / 2;
-
-  const relative = (a.vx - b.vx) * nx + (a.vy - b.vy) * ny;
-  if (relative <= 0) return;
-  a.vx -= relative * nx; a.vy -= relative * ny;
-  b.vx += relative * nx; b.vy += relative * ny;
-}
-
-function update(dt) {
-  for (const f of fighters) {
-    f.x += f.vx * dt;
-    f.y += f.vy * dt;
-    reflectWalls(f);
-  }
-  reflectFighters(fighters[0], fighters[1]);
-  for (const f of fighters) reflectWalls(f);
-}
-
-function draw() {
-  const scale = canvas.width / ARENA_SIZE;
-  ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-  ctx.strokeStyle = '#173b60';
-  ctx.lineWidth = 1;
-  for (let i = 1; i < ARENA_SIZE; i++) {
-    const p = i * scale;
-    ctx.beginPath(); ctx.moveTo(p, 0); ctx.lineTo(p, canvas.height); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(0, p); ctx.lineTo(canvas.width, p); ctx.stroke();
-  }
-
-  for (const f of fighters) {
-    ctx.beginPath();
-    ctx.arc(f.x * scale, f.y * scale, f.radius * scale, 0, Math.PI * 2);
-    ctx.fillStyle = f.color;
-    ctx.shadowColor = f.color; ctx.shadowBlur = 18;
-    ctx.fill(); ctx.shadowBlur = 0;
-    ctx.fillStyle = '#07111f';
-    ctx.font = 'bold 18px system-ui';
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText(f.label, f.x * scale, f.y * scale);
-  }
-}
-
-function frame(now) {
-  const dt = Math.min((now - lastTime) / 1000, 0.05);
-  lastTime = now;
-  update(dt);
-  draw();
-  animationId = requestAnimationFrame(frame);
-}
-
-restart.addEventListener('click', reset);
-reset();
+const canvas=document.querySelector('#arena'),ctx=canvas.getContext('2d');
+const restart=document.querySelector('#restart'),status=document.querySelector('#status');
+const ARENA_SIZE=10,SPEED=8,RADIUS=.5; let fighters,lastTime=0,animationId,fx=[];
+const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
+function randomDirection(){const angle=Math.random()*Math.PI*2;return {vx:Math.cos(angle)*SPEED,vy:Math.sin(angle)*SPEED,angle};}
+function createFighter(x,y,color,label,kind='target'){return {x,y,radius:RADIUS,color,label,kind,hp:kind==='samurai'?2000:9999,maxHp:kind==='samurai'?2000:9999,bleed:0,...randomDirection(),slashCd:3,smokeCd:10,stabCd:8,smoke:0,smokeHit:false,attackFlash:0,hitFlash:0};}
+function reset(){cancelAnimationFrame(animationId);fighters=[createFighter(2,5,'#e53935','Samuri Man','samurai'),createFighter(8,5,'#287bdc','Target')];fx=[];lastTime=performance.now();status.textContent='전투 중';animationId=requestAnimationFrame(frame);}
+function reflectWalls(f){if(f.x-f.radius<0){f.x=f.radius;f.vx=Math.abs(f.vx)}if(f.x+f.radius>10){f.x=10-f.radius;f.vx=-Math.abs(f.vx)}if(f.y-f.radius<0){f.y=f.radius;f.vy=Math.abs(f.vy)}if(f.y+f.radius>10){f.y=10-f.radius;f.vy=-Math.abs(f.vy)}f.angle=Math.atan2(f.vy,f.vx);}
+function hit(target,damage,source){if(target.hp<=0)return;target.hp=Math.max(0,target.hp-damage);target.hitFlash=.18;fx.push({type:'text',x:target.x,y:target.y-0.7,text:'-'+damage,color:'#ffdf5d',life:1});}
+function angleDiff(a,b){return Math.atan2(Math.sin(a-b),Math.cos(a-b));}
+function inCone(source,target,range,halfAngle){const dx=target.x-source.x,dy=target.y-source.y,d=Math.hypot(dx,dy);return d<=range&&Math.abs(angleDiff(Math.atan2(dy,dx),source.angle))<=halfAngle;}
+function inStab(source,target){const dx=target.x-source.x,dy=target.y-source.y,forward=dx*Math.cos(source.angle)+dy*Math.sin(source.angle),side=Math.abs(-dx*Math.sin(source.angle)+dy*Math.cos(source.angle));return forward>=0&&forward<=10&&side<=.5;}
+function samuraiSkills(dt){const s=fighters[0],t=fighters[1];s.slashCd-=dt;s.smokeCd-=dt;s.stabCd-=dt;s.attackFlash-=dt;s.hitFlash-=dt;
+ if(s.smoke>0){s.smoke-=dt;s.vx*=Math.pow(.1,dt);s.vy*=Math.pow(.1,dt);if(!s.smokeHit&&Math.hypot(s.x-t.x,s.y-t.y)<1){s.smokeHit=true;hit(t,300,s);const nx=Math.cos(s.angle),ny=Math.sin(s.angle);t.vx=nx*50;t.vy=ny*50;fx.push({type:'slashes',x:t.x,y:t.y,life:1});}}
+ if(s.smoke<=0&&s.smokeCd<=0){s.smoke=3;s.smokeCd=10;s.smokeHit=false;fx.push({type:'smoke',x:s.x,y:s.y,life:3});}
+ if(s.smoke<=0&&s.slashCd<=0&&inCone(s,t,2,Math.PI*75/180)){hit(t,150,s);s.slashCd=3;s.attackFlash=.25;fx.push({type:'arc',x:s.x,y:s.y,angle:s.angle,life:.3});}
+ if(s.smoke<=0&&s.stabCd<=0&&inStab(s,t)){hit(t,150,s);t.bleed++;s.stabCd=8;s.attackFlash=.25;fx.push({type:'stab',x:s.x,y:s.y,life:.35});}
+ if(t.hp<=0)status.textContent='Samuri Man 승리';}
+function update(dt){for(const f of fighters){if(f.hp<=0)continue;f.x+=f.vx*dt;f.y+=f.vy*dt;reflectWalls(f)}samuraiSkills(dt);const[a,b]=fighters;const dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy);if(d&&d<a.radius+b.radius){const nx=dx/d,ny=dy/d,over=a.radius+b.radius-d;a.x-=nx*over/2;a.y-=ny*over/2;b.x+=nx*over/2;b.y+=ny*over/2;const rel=(a.vx-b.vx)*nx+(a.vy-b.vy)*ny;if(rel>0){a.vx-=rel*nx;a.vy-=rel*ny;b.vx+=rel*nx;b.vy+=rel*ny}if(a.smoke>0&&!a.smokeHit){hit(b,300,a);a.smokeHit=true;const push=Math.atan2(dy,dx);b.vx=Math.cos(push)*50;b.vy=Math.sin(push)*50;fx.push({type:'slashes',x:b.x,y:b.y,life:1})}}for(const e of fx)e.life-=dt;fx=fx.filter(e=>e.life>0);}
+function draw(){const sc=canvas.width/10;ctx.clearRect(0,0,canvas.width,canvas.height);ctx.strokeStyle='#b7c8d9';ctx.lineWidth=1;for(let i=1;i<10;i++){let p=i*sc;ctx.beginPath();ctx.moveTo(p,0);ctx.lineTo(p,700);ctx.stroke();ctx.beginPath();ctx.moveTo(0,p);ctx.lineTo(700,p);ctx.stroke()}for(const e of fx){ctx.save();ctx.globalAlpha=Math.max(0,e.life);if(e.type==='text'){ctx.fillStyle=e.color;ctx.font='bold 18px system-ui';ctx.textAlign='center';ctx.fillText(e.text,e.x*sc,e.y*sc)}else{ctx.strokeStyle=e.type==='smoke'?'#b9c2cc':'#fff';ctx.lineWidth=5;ctx.beginPath();ctx.arc(e.x*sc,e.y*sc,Math.max(.3,1-e.life)*sc,0,Math.PI*2);ctx.stroke()}ctx.restore()}for(const f of fighters){if(f.hp<=0)continue;ctx.save();if(f.smoke>0)ctx.globalAlpha=.25;ctx.beginPath();ctx.arc(f.x*sc,f.y*sc,f.radius*sc,0,Math.PI*2);ctx.fillStyle=f.hitFlash>0?'#fff':f.color;ctx.shadowColor=f.color;ctx.shadowBlur=18;ctx.fill();ctx.shadowBlur=0;ctx.globalAlpha=1;ctx.fillStyle='#07111f';ctx.font='bold 12px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(f.label,f.x*sc,f.y*sc);ctx.restore();ctx.fillStyle='#222';ctx.fillRect((f.x-0.65)*sc,(f.y-1)*sc,1.3*sc,.1*sc);ctx.fillStyle='#45d483';ctx.fillRect((f.x-0.65)*sc,(f.y-1)*sc,1.3*sc*(f.hp/f.maxHp),.1*sc);}}
+function frame(now){const dt=Math.min((now-lastTime)/1000,.05);lastTime=now;update(dt);draw();animationId=requestAnimationFrame(frame)}restart.addEventListener('click',reset);reset();
