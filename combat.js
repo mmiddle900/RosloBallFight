@@ -284,6 +284,7 @@ const Combat = (() => {
         }
       }
       if (f.attack && (f.attack.age += step) >= f.attack.duration) f.attack = null;
+      if (f.stun === 0 && f.dx === 0 && f.dy === 0) Object.assign(f, unit(Math.random() * 2 * Math.PI));
       if (f.kind === 'majorJoe' && f.charge?.phase === 'prepare') {
         f.charge.age += step;
         if (f.charge.age >= 1.5) f.charge.phase = 'dash';
