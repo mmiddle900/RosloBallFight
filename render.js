@@ -175,7 +175,8 @@ const Arena = (() => {
     for(const f of m.fighters) {
       if(!f.hp || f.smoke>0) continue;
       const left=limit(f.x-.55,.03,8.87);
-      const y=f.y>.77 ? f.y-.71 : f.y+.62;
+      let y=f.kind==='samurai' ? f.y-1.12 : f.y>.77 ? f.y-.71 : f.y+.62;
+      if(y<.03) y=f.y+1.08;
       ctx.fillStyle='#33333f';
       ctx.fillRect(left,y,1.1,.067);
       ctx.fillStyle=teams[f.side].main;
