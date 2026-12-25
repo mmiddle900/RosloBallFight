@@ -32,11 +32,11 @@ const Combat = (() => {
   function inArc(a, b, angle, reach) {
     return distance(a, b) <= reach && Math.cos(direction(a, b) - angle) >= Math.cos(halfArc) - 1e-9;
   }
-  function inLine(a, b, angle) {
+  function inLine(a, b, angle, reach = 10) {
     const x = b.x - a.x, y = b.y - a.y;
     const along = x * Math.cos(angle) + y * Math.sin(angle);
     const side = y * Math.cos(angle) - x * Math.sin(angle);
-    return along >= 0 && along <= 10 + 1e-9 && Math.abs(side) <= 0.5;
+    return along >= 0 && along <= reach + 1e-9 && Math.abs(side) <= 0.5;
   }
   function effect(m, type, f, life, extra = {}) {
     m.fx.push({ type, x: f.x, y: f.y, side: f.side, life, age: 0, ...extra });
@@ -152,8 +152,9 @@ const Combat = (() => {
       f.used = false;
       effect(m, 'cloud', f, 0.56);
       sound(m, 'mist', f);
-    } else if (f.thrust <= 0) {
-      const angle = direction(f, enemies[0]);
+    } else if (f.thrust <= 0 && enemies.some(t => inLine(f, t, facing(f), 1))) {
+      const target = enemies.find(t => inLine(f, t, facing(f), 1));
+      const angle = direction(f, target);
       f.thrust = 8;
       f.attack = { type: 'thrust', angle, age: 0, duration: 0.36 };
       attackRange(m, f, 'thrust', { angle, length: 10, width: 1 });
