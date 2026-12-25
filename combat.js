@@ -148,7 +148,7 @@ const Combat = (() => {
       const angle = facing(f);
       f.slash = 3;
       f.attack = { type: 'slash', angle, age: 0, duration: 0.31 };
-      attackRange(m, f, 'slash', { angle, reach: 3, halfAngle });
+      attackRange(m, f, 'slash', { angle, reach: 3, halfAngle: halfArc });
       effect(m, 'slash', f, 0.26, { angle });
       for (const t of enemies.filter(t => inArc(f, t, angle, 3))) damage(m, t, 150);
     }
