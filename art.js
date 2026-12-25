@@ -63,6 +63,34 @@ const Art = (() => {
     oval(ctx, -.04, 0, .115, .105, '#414249', ink, .035);
     ctx.restore();
   }
+  function wounds(ctx, marks = []) {
+    if (!marks.length) return;
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    for (const mark of marks) {
+      ctx.save();
+      ctx.rotate(mark.angle);
+      ctx.globalAlpha = Math.min(1, mark.age / .12) * .94;
+      const s = mark.size;
+      ctx.strokeStyle = '#8e1027';
+      ctx.lineWidth = .16 * s;
+      ctx.beginPath();
+      ctx.moveTo(-.48 * s, -.28 * s);
+      ctx.lineTo(.45 * s, .19 * s);
+      ctx.moveTo(-.38 * s, .02 * s);
+      ctx.lineTo(.30 * s, .35 * s);
+      ctx.stroke();
+      ctx.strokeStyle = '#f12d48';
+      ctx.lineWidth = .045 * s;
+      ctx.beginPath();
+      ctx.moveTo(-.43 * s, -.28 * s);
+      ctx.lineTo(.43 * s, .17 * s);
+      ctx.stroke();
+      ctx.restore();
+    }
+    ctx.restore();
+  }
   function portrait(canvas, kind, side, time) {
     const ctx = canvas.getContext('2d');
     ctx.setTransform(2, 0, 0, 2, 0, 0);
@@ -81,5 +109,5 @@ const Art = (() => {
     }
     ctx.restore();
   }
-  return { teams, oval, glow, path, portrait, body, sword };
+  return { teams, oval, glow, path, portrait, body, sword, wounds };
 })();
