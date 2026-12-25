@@ -1,21 +1,141 @@
-const canvas=document.querySelector('#arena'),ctx=canvas.getContext('2d');
-const restart=document.querySelector('#restart'),status=document.querySelector('#status');
-const ARENA_SIZE=10,SPEED=8,RADIUS=.5; let fighters,lastTime=0,animationId,fx=[];
-const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
-function randomDirection(){const angle=Math.random()*Math.PI*2;return {vx:Math.cos(angle)*SPEED,vy:Math.sin(angle)*SPEED,angle};}
-function createFighter(x,y,color,label,kind='target'){return {x,y,radius:RADIUS,color,label,kind,hp:kind==='samurai'?2000:9999,maxHp:kind==='samurai'?2000:9999,bleed:0,...randomDirection(),slashCd:3,smokeCd:10,stabCd:8,smoke:0,smokeHit:false,attackFlash:0,hitFlash:0};}
-function reset(){cancelAnimationFrame(animationId);fighters=[createFighter(2,5,'#e53935','Samuri Man','samurai'),createFighter(8,5,'#287bdc','Target')];fx=[];lastTime=performance.now();status.textContent='전투 중';animationId=requestAnimationFrame(frame);}
-function reflectWalls(f){if(f.x-f.radius<0){f.x=f.radius;f.vx=Math.abs(f.vx)}if(f.x+f.radius>10){f.x=10-f.radius;f.vx=-Math.abs(f.vx)}if(f.y-f.radius<0){f.y=f.radius;f.vy=Math.abs(f.vy)}if(f.y+f.radius>10){f.y=10-f.radius;f.vy=-Math.abs(f.vy)}f.angle=Math.atan2(f.vy,f.vx);}
-function hit(target,damage,source){if(target.hp<=0)return;target.hp=Math.max(0,target.hp-damage);target.hitFlash=.18;fx.push({type:'text',x:target.x,y:target.y-0.7,text:'-'+damage,color:'#ffdf5d',life:1});}
-function angleDiff(a,b){return Math.atan2(Math.sin(a-b),Math.cos(a-b));}
-function inCone(source,target,range,halfAngle){const dx=target.x-source.x,dy=target.y-source.y,d=Math.hypot(dx,dy);return d<=range&&Math.abs(angleDiff(Math.atan2(dy,dx),source.angle))<=halfAngle;}
-function inStab(source,target){const dx=target.x-source.x,dy=target.y-source.y,forward=dx*Math.cos(source.angle)+dy*Math.sin(source.angle),side=Math.abs(-dx*Math.sin(source.angle)+dy*Math.cos(source.angle));return forward>=0&&forward<=10&&side<=.5;}
-function samuraiSkills(dt){const s=fighters[0],t=fighters[1];s.slashCd-=dt;s.smokeCd-=dt;s.stabCd-=dt;s.attackFlash-=dt;s.hitFlash-=dt;
- if(s.smoke>0){s.smoke-=dt;s.vx*=Math.pow(.1,dt);s.vy*=Math.pow(.1,dt);if(!s.smokeHit&&Math.hypot(s.x-t.x,s.y-t.y)<1){s.smokeHit=true;hit(t,300,s);const nx=Math.cos(s.angle),ny=Math.sin(s.angle);t.vx=nx*50;t.vy=ny*50;fx.push({type:'slashes',x:t.x,y:t.y,life:1});}}
- if(s.smoke<=0&&s.smokeCd<=0){s.smoke=3;s.smokeCd=10;s.smokeHit=false;fx.push({type:'smoke',x:s.x,y:s.y,life:3});}
- if(s.smoke<=0&&s.slashCd<=0&&inCone(s,t,2,Math.PI*75/180)){hit(t,150,s);s.slashCd=3;s.attackFlash=.25;fx.push({type:'arc',x:s.x,y:s.y,angle:s.angle,life:.3});}
- if(s.smoke<=0&&s.stabCd<=0&&inStab(s,t)){hit(t,150,s);t.bleed++;s.stabCd=8;s.attackFlash=.25;fx.push({type:'stab',x:s.x,y:s.y,life:.35});}
- if(t.hp<=0)status.textContent='Samuri Man 승리';}
-function update(dt){for(const f of fighters){if(f.hp<=0)continue;f.x+=f.vx*dt;f.y+=f.vy*dt;reflectWalls(f)}samuraiSkills(dt);const[a,b]=fighters;const dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy);if(d&&d<a.radius+b.radius){const nx=dx/d,ny=dy/d,over=a.radius+b.radius-d;a.x-=nx*over/2;a.y-=ny*over/2;b.x+=nx*over/2;b.y+=ny*over/2;const rel=(a.vx-b.vx)*nx+(a.vy-b.vy)*ny;if(rel>0){a.vx-=rel*nx;a.vy-=rel*ny;b.vx+=rel*nx;b.vy+=rel*ny}if(a.smoke>0&&!a.smokeHit){hit(b,300,a);a.smokeHit=true;const push=Math.atan2(dy,dx);b.vx=Math.cos(push)*50;b.vy=Math.sin(push)*50;fx.push({type:'slashes',x:b.x,y:b.y,life:1})}}for(const e of fx)e.life-=dt;fx=fx.filter(e=>e.life>0);}
-function draw(){const sc=canvas.width/10;ctx.clearRect(0,0,canvas.width,canvas.height);ctx.strokeStyle='#b7c8d9';ctx.lineWidth=1;for(let i=1;i<10;i++){let p=i*sc;ctx.beginPath();ctx.moveTo(p,0);ctx.lineTo(p,700);ctx.stroke();ctx.beginPath();ctx.moveTo(0,p);ctx.lineTo(700,p);ctx.stroke()}for(const e of fx){ctx.save();ctx.globalAlpha=Math.max(0,e.life);if(e.type==='text'){ctx.fillStyle=e.color;ctx.font='bold 18px system-ui';ctx.textAlign='center';ctx.fillText(e.text,e.x*sc,e.y*sc)}else{ctx.strokeStyle=e.type==='smoke'?'#b9c2cc':'#fff';ctx.lineWidth=5;ctx.beginPath();ctx.arc(e.x*sc,e.y*sc,Math.max(.3,1-e.life)*sc,0,Math.PI*2);ctx.stroke()}ctx.restore()}for(const f of fighters){if(f.hp<=0)continue;ctx.save();if(f.smoke>0)ctx.globalAlpha=.25;ctx.beginPath();ctx.arc(f.x*sc,f.y*sc,f.radius*sc,0,Math.PI*2);ctx.fillStyle=f.hitFlash>0?'#fff':f.color;ctx.shadowColor=f.color;ctx.shadowBlur=18;ctx.fill();ctx.shadowBlur=0;ctx.globalAlpha=1;ctx.fillStyle='#07111f';ctx.font='bold 12px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(f.label,f.x*sc,f.y*sc);ctx.restore();ctx.fillStyle='#222';ctx.fillRect((f.x-0.65)*sc,(f.y-1)*sc,1.3*sc,.1*sc);ctx.fillStyle='#45d483';ctx.fillRect((f.x-0.65)*sc,(f.y-1)*sc,1.3*sc*(f.hp/f.maxHp),.1*sc);}}
-function frame(now){const dt=Math.min((now-lastTime)/1000,.05);lastTime=now;update(dt);draw();animationId=requestAnimationFrame(frame)}restart.addEventListener('click',reset);reset();
+(() => {
+  const $ = sel => document.querySelector(sel);
+  const lobby = $('#lobby'), battle = $('#battle'), overlay = $('#overlay');
+  const start = $('#start'), pause = $('#pause'), shake = $('#shake');
+  const choices = ['samurai', 'target'];
+  const kinds = Object.keys(Combat.roster);
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+  let shaking = !reduce.matches;
+  let match = null, paused = false, previous = 0, lastPaint = 0;
+  let animationTime = 0;
+  const portraits = [];
+  const panels = [...document.querySelectorAll('.player')];
+  const picks = [...document.querySelectorAll('.pick')];
+
+  function updatePick(side) {
+    const box = picks[side], info = Combat.roster[choices[side]];
+    box.querySelector('.name').textContent = info.name;
+    box.querySelector('.hp b').textContent = info.hp.toLocaleString('en-US') + ' HP';
+    Art.portrait(portraits[side],choices[side],side,animationTime);
+    start.disabled = choices.every(kind => kind === 'target');
+    $('#warning').textContent = start.disabled ? '공격할 사무라이를 한 명 이상 선택하세요.' : '';
+  }
+  picks.forEach((box,side) => {
+    box.append($('#choice').content.cloneNode(true));
+    panels[side].append($('#stats').content.cloneNode(true));
+    portraits.push(box.querySelector('canvas'));
+    box.querySelector('.side').textContent = 'P'+(side+1);
+    box.querySelectorAll('button').forEach((button,index) => {
+      button.setAttribute('aria-label','P'+(side+1)+(index?' 다음':' 이전')+' 캐릭터');
+      button.onclick = () => {
+        const current = kinds.indexOf(choices[side]);
+        choices[side] = kinds[(current + (index ? 1 : -1) + kinds.length) % kinds.length];
+        updatePick(side);
+      };
+    });
+    updatePick(side);
+  });
+  const pad = n => String(Math.floor(n)).padStart(2,'0');
+  function hud() {
+    const clock = pad(match.time / 60)+':'+pad(match.time % 60);
+    if ($('#clock').textContent !== clock) $('#clock').textContent = clock;
+    for (const f of match.fighters) {
+      const panel = panels[f.side], hp = panel.querySelector('span');
+      const value = f.hp.toLocaleString('en-US');
+      if (hp.textContent !== value) {
+        hp.textContent = value;
+        panel.querySelector('i').style.width = f.hp / f.maxHp * 100 + '%';
+      }
+      let skill = '';
+      if (match.combo?.attackers.includes(f)) skill = '안개 동화 ×' + Math.ceil(match.combo.ticks / 6);
+      else if (f.smoke > 0) skill = '안개 동화';
+      else if (f.attack) skill = f.attack.type==='thrust' ? '찌르기' : '베기';
+      const line = [skill, f.bleed ? '출혈 '+f.bleed : ''].filter(Boolean).join(' · ');
+      const action = panel.querySelector('.action');
+      if (action.textContent !== line) action.textContent = line;
+    }
+  }
+  function begin() {
+    if (start.disabled) return;
+    match = Combat.create(...choices);
+    paused = false;
+    previous = performance.now();
+    lobby.hidden = true;
+    battle.hidden = false;
+    document.body.classList.add('fighting');
+    overlay.hidden = true;
+    pause.disabled = false;
+    pause.textContent = '일시 정지';
+    panels.forEach((panel,i) => {
+      panel.querySelector('b').textContent = Combat.roster[choices[i]].name;
+      panel.querySelector('span').textContent = '';
+    });
+    hud();
+    Arena.draw(match,shaking);
+    window.scrollTo(0,0);
+  }
+  start.onclick = begin;
+  $('#restart').onclick = begin;
+  $('#choose').onclick = () => {
+    match = null;
+    battle.hidden = true;
+    lobby.hidden = false;
+    document.body.classList.remove('fighting');
+    window.scrollTo(0,0);
+  };
+  pause.onclick = () => {
+    if (!match || match.over) return;
+    paused = !paused;
+    overlay.hidden = !paused;
+    overlay.textContent = '일시 정지';
+    pause.textContent = paused ? '계속하기' : '일시 정지';
+    previous = performance.now();
+  };
+  function syncShake() {
+    shake.setAttribute('aria-pressed',String(shaking));
+    shake.title = shaking ? '히트쉐이크 끄기' : '히트쉐이크 켜기';
+  }
+  syncShake();
+  shake.onclick = () => {
+    shaking = !shaking;
+    syncShake();
+    if(match) Arena.draw(match,shaking);
+  };
+  const full = $('#full');
+  full.hidden = !document.fullscreenEnabled;
+  full.onclick = async () => {
+    if (document.fullscreenElement) await document.exitFullscreen();
+    else await document.documentElement.requestFullscreen();
+  };
+  document.addEventListener('fullscreenchange',() => {
+    full.title = document.fullscreenElement ? '전체 화면 종료' : '전체 화면';
+    full.setAttribute('aria-label',full.title);
+  });
+  document.addEventListener('visibilitychange',() => { previous = performance.now(); });
+
+  function frame(now) {
+    const dt = Math.max(0,Math.min(.1,(now - previous) / 1000));
+    previous = now;
+    if (!match) {
+      if (!reduce.matches && now - lastPaint >= 1000/30) {
+        lastPaint = now;
+        animationTime = now / 1000;
+        portraits.forEach((c,i) => Art.portrait(c,choices[i],i,animationTime));
+      }
+    } else if (!paused && (overlay.hidden || !match.over)) {
+      Combat.advance(match,dt);
+      Arena.draw(match,shaking);
+      hud();
+      if (match.over) {
+        pause.disabled = true;
+        if (!match.fx.length) {
+          const winner = match.fighters.find(f => f.hp>0);
+          overlay.textContent = winner ? 'P'+(winner.side+1)+' 승리' : '무승부';
+          overlay.hidden = false;
+        }
+      }
+    }
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();

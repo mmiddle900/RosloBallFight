@@ -1,21 +1,110 @@
 <!doctype html>
 <html lang="ko">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#090b20">
   <title>Roslo Ball Fight</title>
-  <link rel="stylesheet" href="style.css">
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css?v=0.2.0">
+  <script defer src="combat.js?v=0.2.0"></script>
+  <script defer src="scenery.js?v=0.2.0"></script>
+  <script defer src="art.js?v=0.2.0"></script>
+  <script defer src="render.js?v=0.2.0"></script>
+  <script defer src="game.js?v=0.2.0"></script>
 </head>
 <body>
+  <svg class="sprites" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <symbol id="swords" viewBox="0 0 24 24">
+        <path d="M3 3l4 1 11 11-3 3L4 7zm10 16 6-6m-2 4 5 5m-11-8-3 3-3-3 3-3m6-3 4-4 4-1-1 4-4 4M5 13l6 6m-4-2-5 5"/>
+      </symbol>
+      <symbol id="back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+      <symbol id="heart" viewBox="0 0 16 14"><path fill="currentColor" stroke="none" d="M0 2h2V0h4v2h4V0h4v2h2v5h-2v2h-2v2h-2v2H6v-2H4V9H2V7H0Z"/></symbol>
+    </defs>
+  </svg>
+  <canvas id="scenery" aria-hidden="true"></canvas>
+  <div class="tools">
+    <button id="shake" class="icon" title="히트쉐이크" aria-label="히트쉐이크" aria-pressed="true">
+      <svg viewBox="0 0 24 24"><path d="M2 9v6m3-9v12m14-12v12m3-9v6M9 4h6v16H9z"/><path class="off" d="M2 2l20 20"/></svg>
+    </button>
+    <button id="full" class="icon" title="전체 화면" aria-label="전체 화면">
+      <svg viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6M3 15v6h6m6 0h6v-6"/></svg>
+    </button>
+  </div>
   <main>
-    <h1>Roslo Ball Fight</h1>
-    <p class="subtitle">10×10 arena · 속도 8칸/s · 충돌 반사</p>
-    <canvas id="arena" width="700" height="700" aria-label="전투 경기장"></canvas>
-    <div class="controls">
-      <button id="restart">다시 시작</button>
-      <span id="status">전투 중</span>
-    </div>
+    <section id="lobby" aria-labelledby="select-title">
+      <h1 aria-label="Roslo Ball Fight">
+        <span>ROSLO</span>
+        <svg class="logo" viewBox="0 0 512 98" aria-hidden="true">
+          <defs>
+            <linearGradient id="silver" x2="0" y2="1">
+              <stop stop-color="white"/><stop offset=".54" stop-color="#ffffff"/>
+              <stop offset=".55" stop-color="#e7e6fa"/><stop offset="1" stop-color="#babede"/>
+            </linearGradient>
+            <linearGradient id="fire" x2="0" y2="1">
+              <stop stop-color="#ff9674"/><stop offset=".18" stop-color="#ff5748"/>
+              <stop offset=".54" stop-color="#ff4347"/><stop offset=".55" stop-color="#f82846"/><stop offset="1" stop-color="#cf123d"/>
+            </linearGradient>
+            <path id="ball" fill-rule="evenodd" d="M0 0h45l9 9v22l-9 7 9 7v24l-9 9H0z M19 15v16h15V15z M19 46v17h15V46z M57 78V10L67 0h35l10 10v68H92V53H77v25z M77 16v21h15V16z M117 0h20v61h26v17h-46z M167 0h20v61h26v17h-46z"/>
+            <path id="fight" d="M229 0h49v17h-29v15h24v17h-24v29h-20z M282 0h20v78h-20z M317 0h44v17h-34v44h15V47h-8V32h27v36l-10 10h-34l-10-10V10z M366 0h20v30h15V0h20v78h-20V48h-15v30h-20z M425 0h55v17h-18v61h-20V17h-17z"/>
+          </defs>
+          <g transform="translate(25 5) skewX(-12)">
+            <g stroke="#0a091c" stroke-width="10" stroke-linejoin="round" fill="#0a091c">
+              <use href="#ball"/><use href="#fight"/>
+              <g transform="translate(0 7)"><use href="#ball"/><use href="#fight"/></g>
+            </g>
+            <use href="#ball" y="6" fill="#63638a"/><use href="#fight" y="6" fill="#8d1033"/>
+            <use href="#ball" fill="url(#silver)"/><use href="#fight" fill="url(#fire)"/>
+          </g>
+        </svg>
+      </h1>
+      <h2 id="select-title">캐릭터 선택</h2>
+      <div class="match">
+        <div class="pick red"></div>
+        <div class="versus" aria-label="대전">
+          <svg viewBox="0 0 120 110" aria-hidden="true">
+            <path fill="#ff374d" d="M105 0 53 49 64 32 15 100 62 62 52 80Z"/>
+            <path fill="#ffa18c" d="M94 16 28 91 55 53z"/>
+            <path fill="#fff" stroke="#0b0b21" stroke-width="7" paint-order="stroke" stroke-linejoin="round" d="m11 33 17-2 3 30 19-36 17-3-33 57-14 2zm61-6 40-5-9 13-24 4-3 6 23-3 6 5-14 24-42 7 8-15 25-3 3-6-23 3-6-6Z"/>
+          </svg>
+        </div>
+        <div class="pick blue"></div>
+      </div>
+      <div class="launch">
+        <button id="start" class="primary"><svg><use href="#swords"/></svg>전투 시작</button>
+        <p id="warning" role="status"></p>
+      </div>
+    </section>
+    <section id="battle" aria-label="자동 전투" hidden>
+      <div class="hud">
+        <div class="player red"></div><time id="clock">00:00</time><div class="player blue"></div>
+      </div>
+      <div class="field">
+        <canvas id="arena" width="1080" height="1080" aria-label="10×10 전투장"></canvas>
+        <div id="overlay" hidden role="status"></div>
+      </div>
+      <div class="controls">
+        <button id="choose"><svg><use href="#back"/></svg>캐릭터 선택</button>
+        <button id="pause">일시 정지</button>
+        <button id="restart">다시 시작</button>
+      </div>
+    </section>
   </main>
-  <script src="game.js"></script>
+  <template id="choice">
+    <strong class="side"></strong>
+    <canvas class="portrait" width="760" height="460" aria-hidden="true"></canvas>
+    <div class="switch">
+      <button class="icon prev"><svg><use href="#back"/></svg></button>
+      <strong class="name" aria-live="polite"></strong>
+      <button class="icon next"><svg><use href="#back"/></svg></button>
+    </div>
+    <div class="hp"><svg><use href="#heart"/></svg><b></b></div>
+  </template>
+  <template id="stats">
+    <div class="fighter"><b></b><span></span></div>
+    <div class="life"><i></i></div>
+    <div class="action"></div>
+  </template>
 </body>
 </html>

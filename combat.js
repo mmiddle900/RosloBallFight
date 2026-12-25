@@ -1,0 +1,181 @@
+// Distances are in cells, times in simulation seconds.
+const Combat = (() => {
+  const size = 10;
+  const radius = 0.5;
+  const speed = 8;
+  const step = 1 / 120;
+  const halfArc = Math.PI * 75 / 180;
+  const roster = {
+    samurai: { name: 'Samuri Man', hp: 2000 },
+    target: { name: 'Target', hp: 9999 }
+  };
+  const direction = (a, b) => Math.atan2(b.y - a.y, b.x - a.x);
+  const distance = (a, b) => Math.hypot(b.y - a.y, b.x - a.x);
+  const facing = f => Math.atan2(f.dy, f.dx);
+  const unit = angle => ({ dx: Math.cos(angle), dy: Math.sin(angle) });
+  function fighter(kind, side) {
+    return {
+      kind, side, x: side ? 8 : 2, y: 5, ...unit(Math.random() * 2 * Math.PI),
+      hp: roster[kind].hp, maxHp: roster[kind].hp, bleed: 0,
+      slash: 3, mist: 10, thrust: 8, smoke: 0, used: false,
+      attack: null, push: null, flash: 0
+    };
+  }
+  function create(left, right) {
+    return {
+      fighters: [fighter(left, 0), fighter(right, 1)], time: 0, fx: [],
+      stop: 0, shake: 0, combo: null, over: false, elapsed: 0
+    };
+  }
+  function inArc(a, b, angle, reach) {
+    return distance(a, b) <= reach && Math.cos(direction(a, b) - angle) >= Math.cos(halfArc) - 1e-9;
+  }
+  function inLine(a, b, angle) {
+    const x = b.x - a.x, y = b.y - a.y;
+    const along = x * Math.cos(angle) + y * Math.sin(angle);
+    const side = y * Math.cos(angle) - x * Math.sin(angle);
+    return along >= 0 && along <= 10 + 1e-9 && Math.abs(side) <= 0.5;
+  }
+  function effect(m, type, f, life, extra = {}) {
+    m.fx.push({ type, x: f.x, y: f.y, side: f.side, life, age: 0, ...extra });
+  }
+  function damage(m, target, amount) {
+    target.hp = Math.max(0, target.hp - amount);
+    target.flash = 0.12;
+    const heavy = amount >= 300;
+    effect(m, 'impact', target, 0.31, { heavy });
+    effect(m, 'damage', target, 0.87, { amount });
+    m.stop = Math.max(m.stop, heavy ? 0.12 : 0.072);
+    m.shake = Math.max(m.shake, heavy ? 0.26 : 0.16);
+  }
+  function walls(f) {
+    let touched = false;
+    for (const axis of ['x', 'y']) {
+      const v = 'd' + axis;
+      const edge = size - radius;
+      if (f[axis] <= radius && f[v] < 0 || f[axis] >= edge && f[v] > 0) {
+        f[v] *= -1;
+        touched = true;
+      }
+      f[axis] = Math.max(radius, Math.min(edge, f[axis]));
+    }
+    return touched;
+  }
+  function move(m, f) {
+    if (f.attack && f.attack.age < 0.09) return;
+    const velocity = f.push ? 50 : f.smoke > 0 ? speed * 0.1 : speed;
+    f.x += f.dx * velocity * step;
+    f.y += f.dy * velocity * step;
+    if (walls(f) && f.push) {
+      f.push = null;
+      effect(m, 'impact', f, 0.25);
+      m.shake = Math.max(m.shake, 0.12);
+    }
+  }
+  function resolveContact(m) {
+    const [a, b] = m.fighters;
+    const d = distance(a, b);
+    if (d > 2 * radius || a.push || b.push) return;
+    const angle = direction(a, b);
+    const nx = Math.cos(angle), ny = Math.sin(angle);
+    const over = (radius * 2 - d) / 2;
+    a.x -= nx * over;
+    a.y -= ny * over;
+    b.x += nx * over;
+    b.y += ny * over;
+    const attackers = m.fighters.filter(f => f.smoke > 0 && !f.used);
+    if (attackers.length) {
+      for (const f of attackers) f.used = true;
+      // Hold both at the point of contact. Each participating blade gets 20 cuts.
+      m.combo = { attackers, ticks: 0, angle };
+    } else if ((a.dx - b.dx) * nx + (a.dy - b.dy) * ny > 0) {
+      for (const f of m.fighters) {
+        const normal = f.dx * nx + f.dy * ny;
+        f.dx -= 2 * normal * nx;
+        f.dy -= 2 * normal * ny;
+        const length = Math.hypot(f.dx, f.dy);
+        f.dx /= length;
+        f.dy /= length;
+      }
+    }
+    walls(a);
+    walls(b);
+  }
+  function flurry(m) {
+    const c = m.combo;
+    for (const f of c.attackers) {
+      const victim = m.fighters[1 - f.side];
+      const angle = c.angle + f.side * Math.PI;
+      if (c.ticks % 6 === 0) {
+        effect(m, 'cut', victim, 0.17, {
+          angle: angle + c.ticks / 6 * 2.4, side: f.side, count: c.ticks / 6 + 1
+        });
+      }
+      if (c.ticks === 119) {
+        damage(m, victim, 300);
+        Object.assign(victim, unit(angle));
+        victim.push = true;
+        victim.attack = null;
+      }
+    }
+    if (++c.ticks === 120) m.combo = null;
+  }
+  function skills(m, f) {
+    if (f.kind !== 'samurai' || f.push || f.attack || f.smoke > 0) return;
+    const enemies = m.fighters.filter(t => t.side !== f.side);
+    if (f.mist <= 0) {
+      f.smoke = 3;
+      f.mist = 10;
+      f.used = false;
+      effect(m, 'cloud', f, 0.56);
+    } else if (f.thrust <= 0) {
+      const angle = direction(f, enemies[0]);
+      f.thrust = 8;
+      f.attack = { type: 'thrust', angle, age: 0, duration: 0.36 };
+      effect(m, 'thrust', f, 0.29, { angle });
+      for (const t of enemies.filter(t => inLine(f, t, angle))) {
+        damage(m, t, 150);
+        t.bleed++;
+      }
+    } else if (f.slash <= 0 && enemies.some(t => inArc(f, t, facing(f), 2))) {
+      const angle = facing(f);
+      f.slash = 3;
+      f.attack = { type: 'slash', angle, age: 0, duration: 0.31 };
+      effect(m, 'slash', f, 0.26, { angle });
+      for (const t of enemies.filter(t => inArc(f, t, angle, 3))) damage(m, t, 150);
+    }
+  }
+  function tick(m) {
+    m.time += step;
+    for (const f of m.fighters) {
+      for (const key of ['slash', 'mist', 'thrust', 'smoke', 'flash']) {
+        f[key] = f[key] <= step + 1e-9 ? 0 : f[key] - step;
+      }
+      if (f.attack && (f.attack.age += step) >= f.attack.duration) f.attack = null;
+    }
+    if (!m.combo) {
+      for (const f of m.fighters) move(m, f);
+      resolveContact(m);
+    }
+    if (m.combo) flurry(m);
+    // Resolve both attacks in the same tick before checking for a draw.
+    else for (const f of m.fighters) skills(m, f);
+    m.over = m.fighters.some(f => f.hp <= 0);
+  }
+  function advance(m, dt) {
+    m.elapsed += dt;
+    while (m.elapsed >= step) {
+      m.elapsed -= step;
+      m.shake = Math.max(0, m.shake - step);
+      if (m.stop > 0) {
+        m.stop = Math.max(0, m.stop - step);
+        continue;
+      }
+      for (const e of m.fx) e.age += step;
+      m.fx = m.fx.filter(e => e.age < e.life);
+      if (!m.over) tick(m);
+    }
+  }
+  return { create, advance, roster, size, radius, step, halfArc, inArc, inLine, facing, direction };
+})();
+if (typeof module !== 'undefined') module.exports = Combat;
