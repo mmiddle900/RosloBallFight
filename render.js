@@ -1,7 +1,7 @@
 const Arena = (() => {
   const canvas = document.querySelector('#arena');
   const ctx = canvas.getContext('2d', {alpha: false});
-  const { teams, glow, path, body, sword } = Art;
+  const { teams, glow, path, body, sword, wounds } = Art;
   const unit = canvas.width / Combat.size;
   const pi = Math.PI;
   const limit = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
@@ -60,6 +60,7 @@ const Arena = (() => {
     ctx.scale(Combat.radius,Combat.radius);
     ctx.globalAlpha=f.smoke ? .19 : 1;
     body(ctx,f.kind,f.side,m.time,f.dx<0,f.flash/.12);
+    wounds(ctx, f.wounds, m.time);
     if(f.kind==='samurai') {
       if(combo) ctx.globalAlpha=1;
       blade(f,m);
@@ -84,22 +85,67 @@ const Arena = (() => {
     ctx.globalAlpha=1;
   }
   function thrust(e,p,color) {
+    ctx.save();
     ctx.rotate(e.angle);
-    ctx.globalAlpha=(1-p)*.62;
-    ctx.lineCap='round';
+    const fade = 1 - p;
+    const pulse = Math.sin(Math.min(1, p * 3) * pi);
+    const length = 8.4 - p * 5.6;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+
+    // Layered spear trails make the thrust read as a fast, dangerous blade strike.
+    ctx.globalAlpha = fade * .22;
+    ctx.strokeStyle = '#780d20';
+    ctx.lineWidth = .24 + pulse * .08;
     ctx.beginPath();
-    ctx.moveTo(.75,0);
-    ctx.quadraticCurveTo(1.55,-.12,2.5,0);
-    ctx.strokeStyle=color;
-    ctx.lineWidth=.045;
+    ctx.moveTo(.45, 0);
+    ctx.lineTo(length + .25, 0);
     ctx.stroke();
+
+    ctx.globalAlpha = fade * .82;
+    ctx.strokeStyle = '#ff243f';
+    ctx.lineWidth = .115 + pulse * .035;
     ctx.beginPath();
-    ctx.moveTo(.9,.025);
-    ctx.quadraticCurveTo(1.6,.02,2.25,.025);
-    ctx.strokeStyle='#dce3eb';
-    ctx.lineWidth=.018;
+    ctx.moveTo(.55, 0);
+    ctx.lineTo(length, 0);
     ctx.stroke();
-    ctx.globalAlpha=1;
+
+    ctx.globalAlpha = fade * .95;
+    ctx.strokeStyle = '#fff0f2';
+    ctx.lineWidth = .032;
+    ctx.beginPath();
+    ctx.moveTo(.62, 0);
+    ctx.lineTo(length - .12, 0);
+    ctx.stroke();
+
+    for (let i = 0; i < 3; i++) {
+      const y = (i - 1) * (.18 + pulse * .08);
+      ctx.globalAlpha = fade * (.58 - i * .1);
+      ctx.strokeStyle = i === 1 ? color : '#ff6878';
+      ctx.lineWidth = .034;
+      ctx.beginPath();
+      ctx.moveTo(.7, y);
+      ctx.lineTo(length - .45 - i * .22, y * .3);
+      ctx.stroke();
+    }
+
+    ctx.globalAlpha = fade * .9;
+    ctx.fillStyle = '#ff3048';
+    ctx.beginPath();
+    ctx.moveTo(length + .3, 0);
+    ctx.lineTo(length - .42, -.27 - pulse * .08);
+    ctx.lineTo(length - .18, 0);
+    ctx.lineTo(length - .42, .27 + pulse * .08);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.globalAlpha = fade * (.5 + pulse * .4);
+    ctx.strokeStyle = '#ff9ca7';
+    ctx.lineWidth = .035;
+    ctx.beginPath();
+    ctx.arc(length * .78, 0, .25 + pulse * .24, 0, pi * 2);
+    ctx.stroke();
+    ctx.restore();
   }
   function range(e, p, color) {
     const fade = Math.max(0, 1 - p);
