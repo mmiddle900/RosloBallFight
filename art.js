@@ -70,22 +70,24 @@ const Art = (() => {
     ctx.lineJoin = 'round';
     for (const mark of marks) {
       ctx.save();
-      ctx.rotate(mark.angle);
+      const position = mark.angle;
+      ctx.translate(Math.cos(position) * .42, Math.sin(position) * .42);
+      ctx.rotate(position + Math.PI / 2);
       ctx.globalAlpha = Math.min(1, mark.age / .12) * .94;
-      const s = mark.size;
+      const s = mark.size * .72;
       ctx.strokeStyle = '#8e1027';
       ctx.lineWidth = .16 * s;
       ctx.beginPath();
-      ctx.moveTo(-.48 * s, -.28 * s);
-      ctx.lineTo(.45 * s, .19 * s);
-      ctx.moveTo(-.38 * s, .02 * s);
-      ctx.lineTo(.30 * s, .35 * s);
+      ctx.moveTo(-.44 * s, -.24 * s);
+      ctx.lineTo(.44 * s, .20 * s);
+      ctx.moveTo(-.34 * s, .02 * s);
+      ctx.lineTo(.30 * s, .31 * s);
       ctx.stroke();
       ctx.strokeStyle = '#f12d48';
       ctx.lineWidth = .045 * s;
       ctx.beginPath();
-      ctx.moveTo(-.43 * s, -.28 * s);
-      ctx.lineTo(.43 * s, .17 * s);
+      ctx.moveTo(-.40 * s, -.24 * s);
+      ctx.lineTo(.40 * s, .18 * s);
       ctx.stroke();
       ctx.restore();
     }
