@@ -36,6 +36,9 @@ const Art = (() => {
       oval(ctx, 0, 0, 1, 1, '#f5f5f5', ink, .055);
       path(ctx, 'M-1.34 -.86 Q-.70 -1.02 0 -.91 Q.70 -1.02 1.34 -.86 Q.68 -.69 0 -.78 Q-.68 -.69 -1.34 -.86Z', '#111216', ink, .045);
       path(ctx, 'M-.58 -.88 Q-.34 -1.30 -.13 -1.64 Q0 -1.76 .13 -1.64 Q.34 -1.30 .58 -.88 Q0 -.75 -.58 -.88Z', '#191a1e', ink, .045);
+    } else if (kind === 'majorJoe') {
+      oval(ctx, 0, 0, 1, 1, '#4b5942', ink, .07);
+      oval(ctx, 0, -.16, .72, .7, '#657457', '#10152c', .045);
     } else {
       oval(ctx, 0, 0, 1, 1, '#183f9e', ink, .07);
       oval(ctx, 0, 0, .72, .72, '#fafaff', '#10152c', .045);
@@ -61,6 +64,33 @@ const Art = (() => {
     path(ctx, 'M-.38 -.055H.20V.055H-.38Z', '#35363c', ink, .04);
     path(ctx, 'M-.43 -.085H-.34V.085H-.43Z M.10 -.14H.19V.14H.10Z', '#55565a', ink, .035);
     oval(ctx, -.04, 0, .115, .105, '#414249', ink, .035);
+    ctx.restore();
+  }
+  function rifle(ctx, x, y, angle, length = 2.1) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(angle);
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = '#1b1d22';
+    ctx.lineWidth = .13;
+    ctx.beginPath();
+    ctx.moveTo(-.65, .08);
+    ctx.lineTo(length, .08);
+    ctx.stroke();
+    ctx.strokeStyle = '#575b62';
+    ctx.lineWidth = .055;
+    ctx.beginPath();
+    ctx.moveTo(-.2, 0);
+    ctx.lineTo(length + .24, 0);
+    ctx.stroke();
+    ctx.strokeStyle = '#d9dde2';
+    ctx.lineWidth = .035;
+    ctx.beginPath();
+    ctx.moveTo(length + .18, 0);
+    ctx.lineTo(length + .65, 0);
+    ctx.stroke();
+    ctx.fillStyle = '#6b432b';
+    ctx.fillRect(-.7, -.08, .45, .16);
     ctx.restore();
   }
   function wounds(ctx, marks = []) {
@@ -107,8 +137,11 @@ const Art = (() => {
     if (kind === 'samurai') {
       ctx.scale(side ? -1 : 1, 1);
       sword(ctx, .82, .48, -.88, 1.55, side);
+    } else if (kind === 'majorJoe') {
+      ctx.scale(side ? -1 : 1, 1);
+      rifle(ctx, .35, .3, -.06, 1.9);
     }
     ctx.restore();
   }
-  return { teams, oval, glow, path, portrait, body, sword, wounds };
+  return { teams, oval, glow, path, portrait, body, sword, rifle, wounds };
 })();
