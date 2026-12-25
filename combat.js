@@ -152,8 +152,8 @@ const Combat = (() => {
       f.used = false;
       effect(m, 'cloud', f, 0.56);
       sound(m, 'mist', f);
-    } else if (f.thrust <= 0 && enemies.some(t => inLine(f, t, facing(f), 1))) {
-      const target = enemies.find(t => inLine(f, t, facing(f), 1));
+    } else if (f.thrust <= 0 && enemies.some(t => inLine(f, t, facing(f), 10))) {
+      const target = enemies.find(t => inLine(f, t, facing(f), 10));
       const angle = direction(f, target);
       f.thrust = 8;
       f.attack = { type: 'thrust', angle, age: 0, duration: 0.36 };
