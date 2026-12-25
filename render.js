@@ -56,7 +56,7 @@ const Arena = (() => {
     const combo=m.combo?.attackers.includes(f);
     ctx.save();
     ctx.translate(f.x,f.y);
-    if(f.smoke) cloud(m.time,1,f.side);
+    if(f.smoke) cloud(m.time,1.6,f.side);
     ctx.scale(Combat.radius,Combat.radius);
     ctx.globalAlpha=f.smoke ? .19 : 1;
     body(ctx,f.kind,f.side,m.time,f.dx<0,f.flash/.12);
@@ -265,7 +265,7 @@ const Arena = (() => {
       ctx.lineWidth = .08;
       ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(1.5*(1-p),0); ctx.stroke();
     }
-    if(e.type==='cloud') cloud(e.age,1+p*1.4,e.side);
+    if(e.type==='cloud') cloud(e.age,1.6+p*1.8,e.side);
     if(e.type==='cut') {
       ctx.rotate(e.angle);
       ctx.scale(1.15+p*.3,1-p);
