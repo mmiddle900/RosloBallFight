@@ -8,12 +8,18 @@ const Arena = (() => {
   const swing = age => Math.min(1, .42 + age * 5.8) * 2 * Combat.halfArc - Combat.halfArc;
 
   function cloud(t, size, side) {
-    for(let i=0; i<12; i++) {
-      const a=i*2.4+t*1.9;
-      const d=(.14+.46*(.5+.5*Math.cos(i+t*5)))*size;
-      const x=d*Math.cos(a), y=d*Math.sin(a);
-      glow(ctx,x,y,(.33+i%3*.12)*size, i%4 ? '#b6c9e246' : teams[side].glow+'44');
+    // A few soft gray puffs keep the smoke readable without a bright aura.
+    const puff = [[-.38,.02],[.12,-.29],[.43,.16],[-.08,.37]];
+    for(let i=0;i<puff.length;i++) {
+      const drift=Math.sin(t*2.4+i*1.7)*.09;
+      const x=(puff[i][0]+drift)*size, y=puff[i][1]*size;
+      ctx.globalAlpha *= .34;
+      ctx.fillStyle='#85878c';
+      ctx.beginPath();
+      ctx.ellipse(x,y,.24*size,.16*size,i*.55,0,Math.PI*2);
+      ctx.fill();
     }
+    ctx.globalAlpha=1;
   }
   function blade(f, m) {
     let aim=Combat.facing(f);
@@ -61,44 +67,39 @@ const Arena = (() => {
     ctx.restore();
   }
   function slash(e, p, color) {
-    const a=swing(e.age), start=-Combat.halfArc;
     ctx.rotate(e.angle);
-    ctx.globalAlpha=(1-p)*.58;
-    const shade=ctx.createRadialGradient(0,0,.7,0,0,3);
-    shade.addColorStop(0,color+'00');
-    shade.addColorStop(.78,color+'44');
-    shade.addColorStop(1,color);
-    ctx.fillStyle=shade;
+    const start=-.85+p*.28, end=-.12+p*1.42;
+    ctx.globalAlpha=(1-p)*.74;
+    ctx.lineCap='round';
     ctx.beginPath();
-    ctx.moveTo(0,0);
-    ctx.arc(0,0,3,start,a);
-    ctx.fill();
-    ctx.globalAlpha=1-p;
-    for(let i=0;i<3;i++) {
-      ctx.beginPath();
-      const r=3-.15*i;
-      ctx.arc(0,0,r,start+i*.22,a);
-      ctx.arc(0,0,r-.09+i*.025,a,start+i*.22,true);
-      ctx.fillStyle=i===0?'#fff':color;
-      ctx.fill();
-    }
+    ctx.arc(0,0,1.75,start,end);
+    ctx.strokeStyle=color;
+    ctx.lineWidth=.042;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(0,0,1.70,start+.06,end-.06);
+    ctx.strokeStyle='#e4e6e8';
+    ctx.lineWidth=.018;
+    ctx.stroke();
+    ctx.globalAlpha=1;
   }
   function thrust(e,p,color) {
     ctx.rotate(e.angle);
-    ctx.scale(1,1-p*.87);
-    const g=ctx.createLinearGradient(0,0,0,.5);
-    g.addColorStop(0,color+'aa');
-    g.addColorStop(1,color+'00');
-    for (const flip of [1,-1]) {
-      ctx.save();
-      ctx.scale(1,flip);
-      ctx.fillStyle=g;
-      ctx.fillRect(.5,0,9.5,.5);
-      path(ctx,'M.9 .18 L9.8 .04 L3.2 .21Z',color);
-      path(ctx,'M3 .35 8 .21 6 .31Z','#fff');
-      ctx.restore();
-    }
-    path(ctx,'M1 0 L2 -.08 10 0 2 .08Z','#ffffff');
+    ctx.globalAlpha=(1-p)*.62;
+    ctx.lineCap='round';
+    ctx.beginPath();
+    ctx.moveTo(.75,0);
+    ctx.quadraticCurveTo(1.55,-.12,2.5,0);
+    ctx.strokeStyle=color;
+    ctx.lineWidth=.045;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(.9,.025);
+    ctx.quadraticCurveTo(1.6,.02,2.25,.025);
+    ctx.strokeStyle='#dce3eb';
+    ctx.lineWidth=.018;
+    ctx.stroke();
+    ctx.globalAlpha=1;
   }
   function textAt(str,x,y,size,color) {
     ctx.font='italic 900 '+Math.round(size*unit)+'px Arial, sans-serif';
@@ -139,12 +140,11 @@ const Arena = (() => {
       path(ctx,'M-1.6 0 0 -.055 1.6 0 0 .055Z','#fff');
     }
     if(e.type==='impact') {
-      const force=e.heavy?1.5:1;
-      glow(ctx,0,0,.95*force,'#ffcc6999');
-      for(let i=0;i<14;i++) {
+      const force=e.heavy?1.25:1;
+      for(let i=0;i<6;i++) {
         ctx.rotate(2.4);
-        const d=.31+p*force*(.8+.5*Math.sin(i));
-        const length=(1-p)*(.3+.15*Math.cos(i))*force;
+        const d=.28+p*force*(.6+.25*Math.sin(i));
+        const length=(1-p)*(.18+.07*Math.cos(i))*force;
         ctx.beginPath();
         ctx.moveTo(d,-.035);
         ctx.lineTo(d+length,0);
