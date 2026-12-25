@@ -54,6 +54,8 @@ const Combat = (() => {
     effect(m, 'range', f, rangeLife, { shape, ...extra });
   }
   function damage(m, target, amount, addWound = true) {
+    // Mist form is fully invulnerable while the samurai is transparent.
+    if (target.smoke > 0) return;
     target.hp = Math.max(0, target.hp - amount);
     target.flash = 0.12;
     if (addWound) {
