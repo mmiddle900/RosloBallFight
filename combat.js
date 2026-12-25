@@ -6,7 +6,7 @@ const Combat = (() => {
   const step = 1 / 120;
   const halfArc = Math.PI * 75 / 180;
   const rangeLife = 0.34;
-  const bleedDamagePerStack = 2;
+  const bleedDamagePerStack = 1;
   const roster = {
     samurai: { name: 'Samuri Man', hp: 2000 },
     target: { name: 'Target', hp: 9999 }
@@ -52,8 +52,15 @@ const Combat = (() => {
     target.hp = Math.max(0, target.hp - amount);
     target.flash = 0.12;
     if (addWound) {
-      const woundSlot = target.wounds.length % 6;
-      target.wounds.push({ angle: -Math.PI / 2 + woundSlot * Math.PI * 2 / 6, size: .72 + (woundSlot % 3) * .12, age: 0 });
+      const positionAngle = Math.random() * Math.PI * 2;
+      const positionRadius = Math.sqrt(Math.random()) * .48;
+      target.wounds.push({
+        x: Math.cos(positionAngle) * positionRadius,
+        y: Math.sin(positionAngle) * positionRadius,
+        rotation: Math.random() * Math.PI * 2,
+        size: .66 + Math.random() * .38,
+        age: 0
+      });
       if (target.wounds.length > 6) target.wounds.shift();
     }
     const heavy = amount >= 300;
