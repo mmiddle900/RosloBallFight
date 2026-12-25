@@ -59,18 +59,20 @@ const AudioFx = (() => {
   function play(type) {
     if (!ensure()) return;
     if (type === 'slash') {
-      noise(.12, .15, 1500, 'highpass');
-      tone(520, 130, .14, .06, 'sawtooth');
+      // Bright, descending blade swoosh: “피—쓩”.
+      noise(.18, .11, 2400, 'highpass');
+      tone(2300, 780, .08, .045, 'triangle');
+      tone(980, 150, .18, .085, 'sine', .025);
     } else if (type === 'thrust') {
-      noise(.22, .19, 1200, 'lowpass');
-      tone(210, 58, .2, .11, 'sawtooth');
-      tone(1400, 2200, .08, .045, 'triangle');
+      noise(.22, .13, 2800, 'highpass');
+      tone(2500, 900, .1, .055, 'triangle');
+      tone(1200, 180, .2, .1, 'sine', .02);
     } else if (type === 'mist') {
       noise(.3, .08, 680, 'lowpass');
       tone(120, 42, .28, .05, 'sine');
     } else if (type === 'cut') {
-      noise(.055, .045, 2100, 'highpass');
-      tone(700, 240, .06, .025, 'square');
+      noise(.07, .05, 3000, 'highpass');
+      tone(2100, 650, .08, .03, 'triangle');
     }
   }
 
