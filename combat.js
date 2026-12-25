@@ -6,6 +6,7 @@ const Combat = (() => {
   const step = 1 / 120;
   const halfArc = Math.PI * 75 / 180;
   const rangeLife = 0.34;
+  const bleedDamagePerStack = 2;
   const roster = {
     samurai: { name: 'Samuri Man', hp: 2000 },
     target: { name: 'Target', hp: 9999 }
@@ -17,7 +18,7 @@ const Combat = (() => {
   function fighter(kind, side) {
     return {
       kind, side, x: side ? 8 : 2, y: 5, ...unit(Math.random() * 2 * Math.PI),
-      hp: roster[kind].hp, maxHp: roster[kind].hp, bleed: 0, wounds: [],
+      hp: roster[kind].hp, maxHp: roster[kind].hp, bleed: 0, bleedTimer: 0, wounds: [],
       slash: 3, mist: 10, thrust: 8, smoke: 0, used: false,
       attack: null, push: null, flash: 0
     };
@@ -47,11 +48,14 @@ const Combat = (() => {
   function attackRange(m, f, shape, extra = {}) {
     effect(m, 'range', f, rangeLife, { shape, ...extra });
   }
-  function damage(m, target, amount) {
+  function damage(m, target, amount, addWound = true) {
     target.hp = Math.max(0, target.hp - amount);
     target.flash = 0.12;
-    target.wounds.push({ angle: Math.random() * Math.PI * 2, size: .72 + Math.random() * .38, age: 0 });
-    if (target.wounds.length > 6) target.wounds.shift();
+    if (addWound) {
+      const woundSlot = target.wounds.length % 6;
+      target.wounds.push({ angle: -Math.PI / 2 + woundSlot * Math.PI * 2 / 6, size: .72 + (woundSlot % 3) * .12, age: 0 });
+      if (target.wounds.length > 6) target.wounds.shift();
+    }
     const heavy = amount >= 300;
     effect(m, 'impact', target, 0.31, { heavy });
     effect(m, 'damage', target, 0.87, { amount });
@@ -169,6 +173,13 @@ const Combat = (() => {
         f[key] = f[key] <= step + 1e-9 ? 0 : f[key] - step;
       }
       for (const wound of f.wounds) wound.age += step;
+      if (f.bleed > 0 && f.hp > 0) {
+        f.bleedTimer += step;
+        while (f.bleedTimer >= 1) {
+          f.bleedTimer -= 1;
+          damage(m, f, f.bleed * bleedDamagePerStack, false);
+        }
+      }
       if (f.attack && (f.attack.age += step) >= f.attack.duration) f.attack = null;
     }
     if (!m.combo) {
