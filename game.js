@@ -55,8 +55,12 @@
       if (action.textContent !== line) action.textContent = line;
     }
   }
+  function drainSounds() {
+    while (match?.sounds?.length) AudioFx.play(match.sounds.shift().type);
+  }
   function begin() {
     if (start.disabled) return;
+    AudioFx.unlock();
     match = Combat.create(...choices);
     paused = false;
     previous = performance.now();
@@ -124,6 +128,7 @@
       }
     } else if (!paused && (overlay.hidden || !match.over)) {
       Combat.advance(match,dt);
+      drainSounds();
       Arena.draw(match,shaking);
       hud();
       if (match.over) {
