@@ -70,9 +70,8 @@ const Art = (() => {
     ctx.lineJoin = 'round';
     for (const mark of marks) {
       ctx.save();
-      const position = mark.angle;
-      ctx.translate(Math.cos(position) * .42, Math.sin(position) * .42);
-      ctx.rotate(position + Math.PI / 2);
+      ctx.translate(mark.x, mark.y);
+      ctx.rotate(mark.rotation);
       ctx.globalAlpha = Math.min(1, mark.age / .12) * .94;
       const s = mark.size * .72;
       ctx.strokeStyle = '#8e1027';
