@@ -104,6 +104,7 @@ const Arena = (() => {
   function range(e, p, color) {
     const fade = Math.max(0, 1 - p);
     ctx.save();
+    ctx.translate(e.x, e.y);
     ctx.rotate(e.angle);
     ctx.globalAlpha = fade * .46;
     ctx.fillStyle = '#ff263f';
