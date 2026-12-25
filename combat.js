@@ -5,6 +5,7 @@ const Combat = (() => {
   const speed = 8;
   const step = 1 / 120;
   const halfArc = Math.PI * 75 / 180;
+  const rangeLife = 0.34;
   const roster = {
     samurai: { name: 'Samuri Man', hp: 2000 },
     target: { name: 'Target', hp: 9999 }
@@ -39,13 +40,18 @@ const Combat = (() => {
   function effect(m, type, f, life, extra = {}) {
     m.fx.push({ type, x: f.x, y: f.y, side: f.side, life, age: 0, ...extra });
   }
+  // Attack range rule: every attack briefly paints a translucent red preview.
+  function attackRange(m, f, shape, extra = {}) {
+    effect(m, 'range', f, rangeLife, { shape, ...extra });
+  }
   function damage(m, target, amount) {
     target.hp = Math.max(0, target.hp - amount);
     target.flash = 0.12;
     const heavy = amount >= 300;
     effect(m, 'impact', target, 0.31, { heavy });
     effect(m, 'damage', target, 0.87, { amount });
-    m.stop = Math.max(m.stop, heavy ? 0.12 : 0.072);
+    // Normal 150-damage attacks do not pause the simulation; only heavy hits use hitstop.
+    m.stop = Math.max(m.stop, heavy ? 0.12 : 0);
     m.shake = Math.max(m.shake, heavy ? 0.26 : 0.16);
   }
   function walls(f) {
@@ -132,7 +138,7 @@ const Combat = (() => {
       const angle = direction(f, enemies[0]);
       f.thrust = 8;
       f.attack = { type: 'thrust', angle, age: 0, duration: 0.36 };
-      effect(m, 'range', f, 0.34, { angle, shape: 'thrust', length: 10, width: 1 });
+      attackRange(m, f, 'thrust', { angle, length: 10, width: 1 });
       effect(m, 'thrust', f, 0.29, { angle });
       for (const t of enemies.filter(t => inLine(f, t, angle))) {
         damage(m, t, 150);
@@ -142,7 +148,7 @@ const Combat = (() => {
       const angle = facing(f);
       f.slash = 3;
       f.attack = { type: 'slash', angle, age: 0, duration: 0.31 };
-      effect(m, 'range', f, 0.34, { angle, shape: 'slash', reach: 3, halfAngle });
+      attackRange(m, f, 'slash', { angle, reach: 3, halfAngle });
       effect(m, 'slash', f, 0.26, { angle });
       for (const t of enemies.filter(t => inArc(f, t, angle, 3))) damage(m, t, 150);
     }
