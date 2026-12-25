@@ -17,14 +17,14 @@ const Combat = (() => {
   function fighter(kind, side) {
     return {
       kind, side, x: side ? 8 : 2, y: 5, ...unit(Math.random() * 2 * Math.PI),
-      hp: roster[kind].hp, maxHp: roster[kind].hp, bleed: 0,
+      hp: roster[kind].hp, maxHp: roster[kind].hp, bleed: 0, wounds: [],
       slash: 3, mist: 10, thrust: 8, smoke: 0, used: false,
       attack: null, push: null, flash: 0
     };
   }
   function create(left, right) {
     return {
-      fighters: [fighter(left, 0), fighter(right, 1)], time: 0, fx: [],
+      fighters: [fighter(left, 0), fighter(right, 1)], time: 0, fx: [], sounds: [],
       stop: 0, shake: 0, combo: null, over: false, elapsed: 0
     };
   }
@@ -40,6 +40,9 @@ const Combat = (() => {
   function effect(m, type, f, life, extra = {}) {
     m.fx.push({ type, x: f.x, y: f.y, side: f.side, life, age: 0, ...extra });
   }
+  function sound(m, type, f) {
+    m.sounds.push({ type, side: f.side });
+  }
   // Attack range rule: every attack briefly paints a translucent red preview.
   function attackRange(m, f, shape, extra = {}) {
     effect(m, 'range', f, rangeLife, { shape, ...extra });
@@ -47,6 +50,8 @@ const Combat = (() => {
   function damage(m, target, amount) {
     target.hp = Math.max(0, target.hp - amount);
     target.flash = 0.12;
+    target.wounds.push({ angle: Math.random() * Math.PI * 2, size: .72 + Math.random() * .38, age: 0 });
+    if (target.wounds.length > 6) target.wounds.shift();
     const heavy = amount >= 300;
     effect(m, 'impact', target, 0.31, { heavy });
     effect(m, 'damage', target, 0.87, { amount });
@@ -116,6 +121,7 @@ const Combat = (() => {
         effect(m, 'cut', victim, 0.17, {
           angle: angle + c.ticks / 6 * 2.4, side: f.side, count: c.ticks / 6 + 1
         });
+        sound(m, 'cut', f);
       }
       if (c.ticks === 119) {
         damage(m, victim, 300);
@@ -134,12 +140,14 @@ const Combat = (() => {
       f.mist = 10;
       f.used = false;
       effect(m, 'cloud', f, 0.56);
+      sound(m, 'mist', f);
     } else if (f.thrust <= 0) {
       const angle = direction(f, enemies[0]);
       f.thrust = 8;
       f.attack = { type: 'thrust', angle, age: 0, duration: 0.36 };
       attackRange(m, f, 'thrust', { angle, length: 10, width: 1 });
-      effect(m, 'thrust', f, 0.29, { angle });
+      effect(m, 'thrust', f, 0.42, { angle });
+      sound(m, 'thrust', f);
       for (const t of enemies.filter(t => inLine(f, t, angle))) {
         damage(m, t, 150);
         t.bleed++;
@@ -150,6 +158,7 @@ const Combat = (() => {
       f.attack = { type: 'slash', angle, age: 0, duration: 0.31 };
       attackRange(m, f, 'slash', { angle, reach: 3, halfAngle: halfArc });
       effect(m, 'slash', f, 0.26, { angle });
+      sound(m, 'slash', f);
       for (const t of enemies.filter(t => inArc(f, t, angle, 3))) damage(m, t, 150);
     }
   }
@@ -159,6 +168,7 @@ const Combat = (() => {
       for (const key of ['slash', 'mist', 'thrust', 'smoke', 'flash']) {
         f[key] = f[key] <= step + 1e-9 ? 0 : f[key] - step;
       }
+      for (const wound of f.wounds) wound.age += step;
       if (f.attack && (f.attack.age += step) >= f.attack.duration) f.attack = null;
     }
     if (!m.combo) {
