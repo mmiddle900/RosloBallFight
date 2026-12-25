@@ -32,18 +32,10 @@ const Art = (() => {
     ctx.lineJoin = 'round';
     if (flip) ctx.scale(-1, 1);
     if (kind === 'samurai') {
-      // A plain dark hood, face wrap, and small cloth band.
-      oval(ctx, 0, 0, 1, 1, '#292a2f', ink, .07);
-      ctx.save();
-      ctx.clip();
-      oval(ctx, -.08, -.18, .91, .91, '#202127');
-      path(ctx, 'M-.72 -.51 Q0 -.81 .74 -.48 L.68 -.31 Q0 -.58 -.69 -.30Z', '#34353a');
-      path(ctx, 'M-.76 -.35 Q0 -.56 .76 -.33 L.72 -.24 Q0 -.45 -.73 -.23Z', side ? '#31506a' : '#70414a');
-      path(ctx, 'M-.82 -.05 Q-.48 -.24 0 -.14 Q.48 -.24 .82 -.05 L.72 .55 Q0 .79 -.72 .55Z', '#393a40');
-      path(ctx, 'M-.73 .10 Q0 .28 .73 .10', null, '#4a4b50', .045);
-      path(ctx, 'M-.48 -.12 Q-.24 -.20 -.03 -.09 L-.12 -.035 Q-.30 -.07 -.48 -.04Z M.48 -.12 Q.24 -.20 .03 -.09 L.12 -.035 Q.30 -.07 .48 -.04Z', '#d2d0c9');
-      path(ctx, 'M-.94 -.49 Q-.91 -.77 -.66 -.89 L-.76 -.60 M.94 -.49 Q.91 -.77 .66 -.89 L.76 -.60', null, '#404147', .045);
-      ctx.restore();
+      // Plain white ball with a simple black Japanese kasa.
+      oval(ctx, 0, 0, 1, 1, '#f5f5f5', ink, .055);
+      path(ctx, 'M-1.34 -.86 Q-.70 -1.02 0 -.91 Q.70 -1.02 1.34 -.86 Q.68 -.69 0 -.78 Q-.68 -.69 -1.34 -.86Z', '#111216', ink, .045);
+      path(ctx, 'M-.58 -.88 Q-.34 -1.30 -.13 -1.64 Q0 -1.76 .13 -1.64 Q.34 -1.30 .58 -.88 Q0 -.75 -.58 -.88Z', '#191a1e', ink, .045);
     } else {
       oval(ctx, 0, 0, 1, 1, '#183f9e', ink, .07);
       oval(ctx, 0, 0, .72, .72, '#fafaff', '#10152c', .045);
