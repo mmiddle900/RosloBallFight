@@ -67,6 +67,19 @@ const AudioFx = (() => {
       noise(.22, .13, 2800, 'highpass');
       tone(2500, 900, .1, .055, 'triangle');
       tone(1200, 180, .2, .1, 'sine', .02);
+    } else if (type === 'rifle') {
+      noise(.025, .035, 1800, 'highpass');
+      tone(950, 260, .035, .025, 'square');
+    } else if (type === 'grenade') {
+      tone(420, 180, .12, .045, 'triangle');
+    } else if (type === 'explosion') {
+      noise(.3, .22, 520, 'lowpass');
+      tone(120, 38, .28, .12, 'sawtooth');
+    } else if (type === 'bayonetReady') {
+      tone(280, 980, .18, .045, 'triangle');
+    } else if (type === 'bayonetHit') {
+      noise(.12, .12, 2300, 'highpass');
+      tone(1800, 220, .14, .07, 'triangle');
     } else if (type === 'mist') {
       noise(.3, .08, 680, 'lowpass');
       tone(120, 42, .28, .05, 'sine');
