@@ -18,7 +18,7 @@
     box.querySelector('.hp b').textContent = info.hp.toLocaleString('en-US') + ' HP';
     Art.portrait(portraits[side],choices[side],side,animationTime);
     start.disabled = choices.every(kind => kind === 'target');
-    $('#warning').textContent = start.disabled ? '공격할 사무라이를 한 명 이상 선택하세요.' : '';
+    $('#warning').textContent = start.disabled ? '공격 가능한 캐릭터를 한 명 이상 선택하세요.' : '';
   }
   picks.forEach((box,side) => {
     box.append($('#choice').content.cloneNode(true));
