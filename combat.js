@@ -132,6 +132,7 @@ const Combat = (() => {
       const angle = direction(f, enemies[0]);
       f.thrust = 8;
       f.attack = { type: 'thrust', angle, age: 0, duration: 0.36 };
+      effect(m, 'range', f, 0.34, { angle, shape: 'thrust', length: 10, width: 1 });
       effect(m, 'thrust', f, 0.29, { angle });
       for (const t of enemies.filter(t => inLine(f, t, angle))) {
         damage(m, t, 150);
@@ -141,6 +142,7 @@ const Combat = (() => {
       const angle = facing(f);
       f.slash = 3;
       f.attack = { type: 'slash', angle, age: 0, duration: 0.31 };
+      effect(m, 'range', f, 0.34, { angle, shape: 'slash', reach: 3, halfAngle });
       effect(m, 'slash', f, 0.26, { angle });
       for (const t of enemies.filter(t => inArc(f, t, angle, 3))) damage(m, t, 150);
     }
