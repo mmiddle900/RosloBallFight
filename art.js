@@ -50,6 +50,7 @@ const Art = (() => {
     ctx.restore();
   }
   function sword(ctx, x, y, angle, length=1.48, side=0) {
+    length *= 1.35;
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate(angle);
