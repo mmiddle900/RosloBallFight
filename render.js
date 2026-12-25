@@ -101,6 +101,29 @@ const Arena = (() => {
     ctx.stroke();
     ctx.globalAlpha=1;
   }
+  function range(e, p, color) {
+    const fade = Math.max(0, 1 - p);
+    ctx.save();
+    ctx.rotate(e.angle);
+    ctx.globalAlpha = fade * .46;
+    ctx.fillStyle = '#ff263f';
+    ctx.strokeStyle = '#ff6874';
+    ctx.lineWidth = .018;
+    if (e.shape === 'slash') {
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.arc(0, 0, e.reach, -e.halfAngle, e.halfAngle);
+      ctx.closePath();
+      ctx.fill();
+      ctx.globalAlpha = fade * .72;
+      ctx.stroke();
+    } else {
+      ctx.fillRect(0, -e.width / 2, e.length, e.width);
+      ctx.globalAlpha = fade * .72;
+      ctx.strokeRect(0, -e.width / 2, e.length, e.width);
+    }
+    ctx.restore();
+  }
   function textAt(str,x,y,size,color) {
     ctx.font='italic 900 '+Math.round(size*unit)+'px Arial, sans-serif';
     ctx.textAlign='center';
@@ -127,6 +150,7 @@ const Arena = (() => {
     const p=e.age/e.life;
     const color=teams[e.side].glow;
     if(e.type==='damage') return damage(e,p);
+    if(e.type==='range') return range(e,p,color);
     ctx.save();
     ctx.translate(e.x,e.y);
     ctx.globalAlpha=1-p;
@@ -169,7 +193,7 @@ const Arena = (() => {
       ctx.fillRect(i,0,1/unit,10);
       ctx.fillRect(0,i,10,1/unit);
     }
-    for(const e of m.fx) if(['slash','thrust','cloud'].includes(e.type)) effect(e);
+    for(const e of m.fx) if(['range','slash','thrust','cloud'].includes(e.type)) effect(e);
     for(const f of m.fighters) character(f,m);
     for(const e of m.fx) if(e.type==='impact'||e.type==='cut') effect(e);
     for(const f of m.fighters) {
