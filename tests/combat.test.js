@@ -62,6 +62,31 @@ test('thrust waits for the forward 1x10 lane and applies one bleed per hit', () 
   assert.ok(s.smoke>0);
 });
 
+test('thrust uses existing stacks before adding one', () => {
+  for (const n of [0,1,3,7]) {
+    const {m,s,t}=setup();
+    t.bleed=n;
+    s.thrust=0;
+    advance(m,step);
+    assert.equal(t.hp,9999-150-25*n);
+    assert.equal(t.bleed,n+1);
+  }
+});
+
+test('mist triggers at the one-cell edge without pulling the enemy', () => {
+  const {m,s,t}=setup();
+  s.smoke=3;
+  s.stun=t.stun=.2;
+  t.x=s.x+1.501;
+  advance(m,step);
+  assert.equal(m.combo,null);
+  t.x=s.x+1.5;
+  advance(m,step);
+  assert.equal(m.combo.attackers[0],s);
+  near(t.x-s.x,1.5);
+  assert.equal(m.fx.find(e=>e.shape==='mist').reach,1);
+});
+
 test('mist reduces speed immediately to 0.8 then fully restores it after 3s', () => {
   const {m,s,t}=setup();
   t.y=1;

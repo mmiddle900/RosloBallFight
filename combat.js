@@ -2,6 +2,7 @@
 const Combat = (() => {
   const size = 10;
   const radius = 0.5;
+  const mistRadius = 1;
   const speed = 8;
   const step = 1 / 120;
   const halfArc = Math.PI * 75 / 180;
@@ -241,21 +242,25 @@ const Combat = (() => {
   function resolveContact(m) {
     const [a, b] = m.fighters;
     const d = distance(a, b);
-    if (d > 2 * radius || a.push || b.push) return;
+    if (d > mistRadius + radius || a.push || b.push) return;
+    const attackers = m.fighters.filter(f => f.smoke > 0 && !f.used && !m.fighters[1-f.side].smoke);
+    if (d > 2 * radius && !attackers.length) return;
     const angle = direction(a, b);
     const nx = Math.cos(angle), ny = Math.sin(angle);
     const heldA = a.stun > 0 || a.charge?.phase === 'prepare';
     const heldB = b.stun > 0 || b.charge?.phase === 'prepare';
-    const overlap = radius * 2 - d;
+    const overlap = Math.max(0, radius * 2 - d);
     const shiftA = heldA ? 0 : heldB ? overlap : overlap / 2;
     const shiftB = heldB ? 0 : heldA ? overlap : overlap / 2;
     a.x -= nx * shiftA;
     a.y -= ny * shiftA;
     b.x += nx * shiftB;
     b.y += ny * shiftB;
-    const attackers = m.fighters.filter(f => f.smoke > 0 && !f.used);
     if (attackers.length) {
-      for (const f of attackers) f.used = true;
+      for (const f of attackers) {
+        f.used = true;
+        attackRange(m, f, 'mist', { angle: 0, reach: mistRadius });
+      }
       // Hold both at the point of contact. Each participating blade gets 20 cuts.
       m.combo = { attackers, ticks: 0, angle };
     } else if ((heldA ? 0 : a.dx*nx + a.dy*ny) > (heldB ? 0 : b.dx*nx + b.dy*ny)) {
@@ -314,7 +319,7 @@ const Combat = (() => {
       effect(m, 'thrust', f, 0.42, { angle });
       sound(m, 'thrust', f);
       for (const t of enemies.filter(t => inLine(f, t, angle))) {
-        damage(m, t, 150);
+        damage(m, t, 150 + 25 * t.bleed);
         t.bleed++;
       }
     } else if (f.slash <= 0 && enemies.some(t => inArc(f, t, facing(f), 2))) {
@@ -395,6 +400,6 @@ const Combat = (() => {
       if (!m.over) tick(m);
     }
   }
-  return { create, advance, roster, size, radius, step, halfArc, inArc, inLine, facing, direction };
+  return { create, advance, roster, size, radius, mistRadius, step, halfArc, inArc, inLine, facing, direction };
 })();
 if (typeof module !== 'undefined') module.exports = Combat;

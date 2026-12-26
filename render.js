@@ -115,7 +115,10 @@ const Arena = (() => {
     const combo=m.combo?.attackers.includes(f);
     ctx.save();
     ctx.translate(f.x,f.y);
-    if(f.smoke) cloud(m.time,1.6,f.side);
+    if(f.smoke) {
+      cloud(m.time,1.6,f.side);
+      if (!f.used) oval(ctx,0,0,Combat.mistRadius,Combat.mistRadius,'#cfdeef12','#cfdeef63',.016);
+    }
     ctx.scale(Combat.radius,Combat.radius);
     ctx.globalAlpha=f.smoke ? .19 : 1;
     const joe = f.kind === 'majorJoe';
@@ -332,7 +335,7 @@ const Arena = (() => {
     ctx.fillStyle = '#ff263f';
     ctx.strokeStyle = '#ff6874';
     ctx.lineWidth = .018;
-    if (e.shape === 'blast') {
+    if (e.shape === 'blast' || e.shape === 'mist') {
       ctx.globalAlpha = fade * .32;
       oval(ctx,0,0,e.reach,e.reach,'#ff233b','#ff7676',.04);
     } else if (e.shape === 'rifle') {
