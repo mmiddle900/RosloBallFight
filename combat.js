@@ -111,7 +111,7 @@ const Combat = (() => {
     }
   }
   function shoot(m, f) {
-    const target = m.fighters.find(t => t.side !== f.side && t.hp > 0);
+    const target = m.fighters.find(t => t.side !== f.side && t.hp > 0 && !t.smoke);
     if (!target) return;
     const angle = direction(f, target);
     f.aim = angle;
@@ -138,17 +138,20 @@ const Combat = (() => {
   function updateProjectiles(m) {
     for (let i = m.projectiles.length - 1; i >= 0; i--) {
       const p = m.projectiles[i];
-      p.x += p.vx * step;
-      p.y += p.vy * step;
       p.life -= step;
       if (p.type === 'grenade') {
-        p.age += step;
-        p.vy += 18 * step;
+        p.age = Math.min(p.duration, p.age + step);
+        p.x = p.origin.x + p.vx * p.age;
+        p.y = p.origin.y + p.initialVy * p.age + 9 * p.age * p.age;
+        p.vy = p.initialVy + 18 * p.age;
+      } else {
+        p.x += p.vx * step;
+        p.y += p.vy * step;
       }
       const wall = p.x <= radius || p.x >= size - radius || p.y <= radius || p.y >= size - radius;
-      const target = m.fighters.find(f => f.side !== p.side && f.hp > 0 &&
+      const target = m.fighters.find(f => f.side !== p.side && f.hp > 0 && !f.smoke &&
         Math.hypot(f.x - p.x, f.y - p.y) <= radius + .12);
-      if (!(wall || target || p.life <= 0)) continue;
+      if (!(wall || target || p.life <= 1e-9)) continue;
       if (p.type === 'grenade') {
         explode(m, p);
       } else {
@@ -185,7 +188,7 @@ const Combat = (() => {
     }
     for (const f of m.fighters) {
       if (f.kind !== 'majorJoe' || f.charge?.phase !== 'dash') continue;
-      const target = m.fighters.find(t => t.side !== f.side && t.hp > 0);
+      const target = m.fighters.find(t => t.side !== f.side && t.hp > 0 && !t.smoke);
       f.charge.trail.length = distance(f.charge.trail, f);
       const hit = target && distance(f, target) <= 2 * radius + 1e-9;
       if (!hit && !f.charge.wall) continue;
@@ -206,7 +209,7 @@ const Combat = (() => {
   }
   function majorJoeSkills(m, f) {
     if (f.stun > 0 || f.charge || f.dashEnded === m.time) return;
-    const target = m.fighters.find(t => t.side !== f.side && t.hp > 0);
+    const target = m.fighters.find(t => t.side !== f.side && t.hp > 0 && !t.smoke);
     if (!target) return;
     if (f.bayonet <= 0) {
       f.bayonet = 12;
@@ -218,9 +221,12 @@ const Combat = (() => {
       f.grenade = 8;
       f.thrownAt = m.time;
       const angle = direction(f, target);
+      const duration = 2 / 3;
+      const vx = Math.cos(angle) * 2 / duration;
+      const vy = Math.sin(angle) * 2 / duration - 9 * duration;
       m.projectiles.push({
         type: 'grenade', age: 0, side: f.side, x: f.x, y: f.y,
-        vx: Math.cos(angle) * 12, vy: Math.sin(angle) * 12 - 6, life: 2.5
+        origin: { x:f.x, y:f.y }, duration, initialVy:vy, vx, vy, life:duration
       });
       sound(m, 'grenade', f);
     }
@@ -285,7 +291,7 @@ const Combat = (() => {
       return;
     }
     if (f.kind !== 'samurai' || (f.stun && !f.pin) || f.push || f.attack || f.smoke > 0) return;
-    const enemies = m.fighters.filter(t => t.side !== f.side);
+    const enemies = m.fighters.filter(t => t.side !== f.side && !t.smoke);
     if (f.mist <= 0) {
       f.smoke = 3;
       f.mist = 10;
@@ -331,9 +337,15 @@ const Combat = (() => {
       if (f.attack && (f.attack.age += step) >= f.attack.duration) f.attack = null;
       if (f.stun === 0 && f.dx === 0 && f.dy === 0) Object.assign(f, unit(Math.random() * 2 * Math.PI));
       if (f.kind === 'majorJoe' && f.charge?.phase === 'prepare') {
+        const target = m.fighters.find(t => t.side !== f.side && t.hp > 0 && !t.smoke);
+        if (!target) {
+          f.charge = null;
+          f.bayonet = 0;
+          continue;
+        }
         f.charge.age += step;
         if (f.charge.age >= 1.5 - 1e-9 && !f.stun && !m.combo) {
-          const angle = direction(f, m.fighters[1-f.side]);
+          const angle = direction(f, target);
           Object.assign(f, unit(angle));
           f.charge.phase = 'dash';
           const trail = { type: 'rush', x: f.x, y: f.y, side: f.side, age: 0, life: .38, angle, length: 0 };

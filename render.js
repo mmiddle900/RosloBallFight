@@ -28,7 +28,7 @@ const Arena = (() => {
     const ready=f.thrust<.27 && !f.smoke;
     if (combo) aim=m.combo.angle+f.side*pi;
     else if (a) aim=a.angle;
-    else if (ready) aim=Combat.direction(f,m.fighters[1-f.side]);
+    else if (ready && !m.fighters[1-f.side].smoke) aim=Combat.direction(f,m.fighters[1-f.side]);
     const mirror = Math.cos(aim)<0 ? -1:1;
     ctx.save();
     ctx.rotate(aim);
@@ -54,7 +54,7 @@ const Arena = (() => {
   function joeAim(f,m) {
     if (f.charge?.phase === 'dash') return f.charge.trail.angle;
     if (!f.charge && f.rifle > .045 && f.aim !== null) return f.aim;
-    return Combat.direction(f, m.fighters[1-f.side]);
+    return m.fighters[1-f.side].smoke ? f.aim ?? Combat.facing(f) : Combat.direction(f, m.fighters[1-f.side]);
   }
   function joeWeapon(f, angle) {
     const windup = f.charge?.phase === 'prepare';
@@ -228,7 +228,7 @@ const Arena = (() => {
         const t = tail * i/9;
         const r = .057 - .0045*i;
         ctx.globalAlpha = 1-i/10;
-        oval(ctx,-p.vx*t,-p.vy*t+9*t*(t+Combat.step),r,r,'#f9c459');
+        oval(ctx,-p.vx*t,-p.vy*t+9*t*t,r,r,'#f9c459');
       }
       ctx.globalAlpha=1;
       ctx.rotate(p.age * 12);

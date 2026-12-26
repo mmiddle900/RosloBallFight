@@ -174,7 +174,7 @@ test('grenade follows its arc, bursts at a wall, and stuns only within 3.5 cells
     advance(m,step);
     near(g.vy,-6+18*step);
     Object.assign(t,{x:inside ? 6.2 : 5.8,dx:0,dy:1});
-    Object.assign(g,{x:9.45,y:t.y,vy:0});
+    Object.assign(g,{origin:{x:9.48,y:t.y},age:0,initialVy:0});
     advance(m,step);
     assert.equal(m.projectiles.length,0);
     assert.equal(t.hp,inside ? 9749 : 9999);
@@ -217,16 +217,49 @@ test('charge tracks until launch, blocks rifle and grenade, pins and releases a 
 
 test('mist blocks rifle and blast damage including wounds', () => {
   const {m,joe,t}=soldier('samurai');
-  t.smoke=2;
   joe.grenade=0;
   advance(m,step);
   const g=m.projectiles.find(p=>p.type==='grenade');
-  Object.assign(g,{x:t.x,y:t.y});
+  t.smoke=2;
+  Object.assign(g,{origin:{x:t.x,y:t.y},age:0,life:step});
   ticks(m,12);
   assert.ok(m.fx.some(e=>e.type==='explosion'));
   assert.ok(m.fx.some(e=>e.shape==='rifle'));
   assert.equal(t.hp,2000);
   assert.equal(t.wounds.length,0);
+});
+
+test('unseen samurai cannot trigger targeting, and is reacquired after mist', () => {
+  const {m,joe,t}=soldier('samurai');
+  t.smoke=2;
+  joe.grenade=joe.bayonet=0;
+  ticks(m,10);
+  assert.equal(m.projectiles.length,0);
+  assert.equal(joe.charge,null);
+  t.smoke=0;
+  advance(m,step);
+  assert.equal(joe.charge.phase,'prepare');
+  t.smoke=2;
+  advance(m,step);
+  assert.equal(joe.charge,null);
+});
+
+test('grenade lands two cells ahead along an arc regardless of throw angle', () => {
+  for (const angle of [0,Math.PI/2,Math.PI,-Math.PI/2]) {
+    const {m,joe,t}=soldier();
+    Object.assign(joe,{x:5,y:5,grenade:0,rifle:10,stun:.1});
+    Object.assign(t,{x:5+4*Math.cos(angle),y:5+4*Math.sin(angle),stun:10});
+    ticks(m,12);
+    const g=m.projectiles[0];
+    const origin={...g.origin};
+    const aim=Math.atan2(t.y-joe.y,t.x-joe.x);
+    t.x=.5;t.y=.5;
+    ticks(m,80);
+    near(g.x-origin.x,2*Math.cos(aim));
+    near(g.y-origin.y,2*Math.sin(aim));
+    assert.equal(m.projectiles.length,0);
+    assert.ok(m.fx.some(e=>e.type==='explosion'));
+  }
 });
 
 test('simultaneous charges stop one diameter apart even if they would cross', () => {
