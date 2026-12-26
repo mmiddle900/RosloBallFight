@@ -3,6 +3,37 @@ const AudioFx = (() => {
   let master = null;
   const AudioContextClass = window.AudioContext || window.webkitAudioContext;
 
+  // One small, gapless mono sprite. Decode once, then share it across both fighters.
+  const clips = {
+    rifle:        [.106, .152, .59, .86],
+    grenade:      [.465, .30, 1.08, 1],
+    bayonetReady: [.918, .42, 1.23, .86],
+    bayonetDash:  [1.47, .125, 1.36, .88],
+    bayonetHit:   [1.588, .36, 1.56, .95],
+    explosion:    [2.006, .91, .94, .83]
+  };
+  const sprite = AudioContextClass && fetch('joe-fx.mp3?v=0.3.2')
+    .then(response => response.ok ? response.arrayBuffer() : null).catch(() => null);
+  let samples = null, shot = 0;
+  function playClip(type, x) {
+    const [start, length, level, rate] = clips[type];
+    const source = context.createBufferSource();
+    const gain = context.createGain();
+    const now = context.currentTime;
+    const speed = rate + (type === 'rifle' ? [0, .046, -.032, .02, -.012][shot++ % 5] : 0);
+    source.buffer = samples;
+    source.playbackRate.value = speed;
+    gain.gain.setValueAtTime(level, now);
+    gain.gain.setValueAtTime(level, now + (length - .024) / speed);
+    gain.gain.linearRampToValueAtTime(0, now + length / speed);
+    source.connect(gain);
+    if (context.createStereoPanner) {
+      const pan = context.createStereoPanner();
+      pan.pan.value = (x - 5) * .072;
+      gain.connect(pan).connect(master);
+    } else gain.connect(master);
+    source.start(now, start, length);
+  }
   function ensure() {
     if (!AudioContextClass) return null;
     if (!context) {
@@ -10,6 +41,9 @@ const AudioFx = (() => {
       master = context.createGain();
       master.gain.value = .36;
       master.connect(context.destination);
+      sprite.then(bytes => {
+        if (bytes) context.decodeAudioData(bytes, decoded => { samples = decoded; }, () => {});
+      });
     }
     if (context.state === 'suspended') context.resume();
     return context;
@@ -56,8 +90,15 @@ const AudioFx = (() => {
     source.stop(now + duration + .025);
   }
 
-  function play(type) {
+  function play(type, x = 5) {
     if (!ensure()) return;
+    if (samples && clips[type]) {
+      playClip(type, x);
+      if (type === 'rifle') tone(198, 69, .076, .102, 'sine');
+      if (type === 'explosion') tone(132, 35, .29, .22, 'sine');
+      if (type === 'bayonetHit') tone(202, 51, .15, .17, 'triangle');
+      return;
+    }
     if (type === 'slash') {
       // Bright, descending blade swoosh: “피—쓩”.
       noise(.18, .11, 2400, 'highpass');
@@ -77,6 +118,8 @@ const AudioFx = (() => {
       tone(120, 38, .28, .12, 'sawtooth');
     } else if (type === 'bayonetReady') {
       tone(280, 980, .18, .045, 'triangle');
+    } else if (type === 'bayonetDash') {
+      noise(.14, .14, 760, 'bandpass');
     } else if (type === 'bayonetHit') {
       noise(.12, .12, 2300, 'highpass');
       tone(1800, 220, .14, .07, 'triangle');

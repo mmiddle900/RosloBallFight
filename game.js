@@ -2,8 +2,12 @@
   const $ = sel => document.querySelector(sel);
   const lobby = $('#lobby'), battle = $('#battle'), overlay = $('#overlay');
   const start = $('#start'), pause = $('#pause'), shake = $('#shake');
-  const choices = ['samurai', 'target'];
   const kinds = Object.keys(Combat.roster);
+  const params = new URLSearchParams(location.search);
+  const choices = ['samurai', 'target'].map((fallback, i) => {
+    const pick = params.get('p'+(i+1));
+    return kinds.includes(pick) ? pick : fallback;
+  });
   const reduce = matchMedia('(prefers-reduced-motion: reduce)');
   let shaking = !reduce.matches;
   let match = null, paused = false, previous = 0, lastPaint = 0;
@@ -49,6 +53,10 @@
       let skill = '';
       if (match.combo?.attackers.includes(f)) skill = '안개 동화 ×' + Math.ceil(match.combo.ticks / 6);
       else if (f.smoke > 0) skill = '안개 동화';
+      else if (f.pin) skill = '고정';
+      else if (f.stun) skill = '기절';
+      else if (f.charge) skill = f.charge.phase === 'prepare' ? '돌격 준비' : '총검 돌격';
+      else if (f.kind === 'majorJoe' && f.grenade > 7.24) skill = '수류탄';
       else if (f.attack) skill = f.attack.type==='thrust' ? '찌르기' : '베기';
       const line = [skill, f.bleed ? '출혈 '+f.bleed : ''].filter(Boolean).join(' · ');
       const action = panel.querySelector('.action');
@@ -56,7 +64,8 @@
     }
   }
   function drainSounds() {
-    while (match?.sounds?.length) AudioFx.play(match.sounds.shift().type);
+    for (const event of match.sounds) AudioFx.play(event.type, event.x);
+    match.sounds.length = 0;
   }
   function begin() {
     if (start.disabled) return;

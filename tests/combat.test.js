@@ -25,17 +25,18 @@ test('slash triggers at two cells and covers three cells with a 150 degree arc',
   advance(m,step);
   assert.equal(t.hp,9849);
   assert.equal(s.slash,3);
-  assert.ok(m.stop>0 && m.shake>0);
+  assert.equal(m.stop,0);
+  assert.ok(m.shake>0);
   const position=t.x;
   advance(m,.05);
-  assert.equal(t.x,position);
+  assert.notEqual(t.x,position);
   advance(m,.42);
   assert.equal(t.flash,0);
   assert.equal(s.attack,null);
   assert.notEqual(t.x,position);
 });
 
-test('thrust aims across the direction of travel and applies one bleed per hit', () => {
+test('thrust waits for the forward 1x10 lane and applies one bleed per hit', () => {
   const {m,s,t} = setup();
   assert.ok(inLine(s,{x:12,y:5.5},0));
   assert.ok(!inLine(s,{x:12.1,y:5},0));
@@ -44,6 +45,11 @@ test('thrust aims across the direction of travel and applies one bleed per hit',
   s.thrust=0;
   s.dx=0;
   s.dy=1;
+  advance(m,step);
+  assert.equal(t.hp,9999);
+  assert.equal(s.attack,null);
+  s.dx=1;
+  s.dy=0;
   advance(m,step);
   assert.equal(t.hp,9849);
   assert.ok(Math.abs(s.attack.angle)<.05);
@@ -112,7 +118,7 @@ test('mirror match supports simultaneous attacks and draw', () => {
 test('P2 can attack, restarting resets the state and fighters stay in bounds', () => {
   const m = create('target','samurai');
   const [a,b]=m.fighters;
-  b.thrust=0;
+  Object.assign(b,{dx:-1,dy:0,thrust:0});
   advance(m,step);
   assert.equal(a.bleed,1);
   assert.equal(b.hp,2000);
@@ -124,4 +130,129 @@ test('P2 can attack, restarting resets the state and fighters stay in bounds', (
       near(Math.hypot(f.dx,f.dy),1);
     }
   }
+});
+
+function soldier(opponent='target') {
+  const m=create('majorJoe',opponent);
+  const [joe,t]=m.fighters;
+  Object.assign(joe,{x:2,y:5,dx:1,dy:0});
+  Object.assign(t,{x:6,y:5,dx:-1,dy:0});
+  return {m,joe,t};
+}
+function ticks(m,n) {
+  for(let i=0;i<n;i++) advance(m,step);
+}
+
+test('Joe fires at 10 Hz, deals 5 and leaves a short trail without continuous shake', () => {
+  const {m,joe,t}=soldier();
+  advance(m,step);
+  const shot=m.projectiles[0];
+  near(Math.hypot(shot.vx,shot.vy),50);
+  near(shot.angle,joe.aim);
+  assert.equal(joe.hp,2000);
+  ticks(m,8);
+  assert.equal(t.hp,9994);
+  assert.equal(t.wounds.length,1);
+  assert.ok(m.fx.some(e=>e.shape==='rifle' && e.length>0));
+  ticks(m,3);
+  assert.equal(m.shake,0);
+  assert.equal(m.sounds.length,1);
+  advance(m,step);
+  assert.equal(m.sounds[1].type,'rifle');
+});
+
+test('grenade follows its arc, bursts at a wall, and stuns only within 3.5 cells', () => {
+  for(const inside of [true,false]){
+    const {m,joe,t}=soldier();
+    Object.assign(joe,{grenade:0,rifle:2});
+    advance(m,step);
+    const g=m.projectiles[0];
+    assert.equal(joe.grenade,8);
+    near(g.vy,-6);
+    advance(m,step);
+    near(g.vy,-6+18*step);
+    Object.assign(t,{x:inside ? 6.2 : 5.8,dx:0,dy:1});
+    Object.assign(g,{x:9.45,y:t.y,vy:0});
+    advance(m,step);
+    assert.equal(m.projectiles.length,0);
+    assert.equal(t.hp,inside ? 9749 : 9999);
+    assert.equal(t.stun,inside ? .5 : 0);
+    assert.equal(m.fx.find(e=>e.shape==='blast').reach,3.5);
+    assert.deepEqual(m.sounds.map(e=>e.type),['grenade','explosion']);
+  }
+});
+
+test('charge tracks until launch, blocks rifle and grenade, pins and releases a moving target', () => {
+  const {m,joe,t}=soldier();
+  Object.assign(joe,{bayonet:0,grenade:0});
+  Object.assign(t,{x:8,y:6,dx:0,dy:-1});
+  advance(m,step);
+  const x=joe.x, y=joe.y;
+  assert.equal(joe.bayonet,12);
+  ticks(m,179);
+  assert.equal(joe.charge.phase,'prepare');
+  near(joe.x,x);
+  near(joe.y,y);
+  const angle=Math.atan2(t.y-y,t.x-x);
+  advance(m,step);
+  near(Math.atan2(joe.dy,joe.dx),angle);
+  near(Math.hypot(joe.x-x,joe.y-y),100*step);
+  for(let i=0;joe.charge && i<20;i++) advance(m,step);
+  assert.equal(joe.charge,null);
+  assert.deepEqual(m.sounds.map(e=>e.type),['bayonetReady','bayonetDash','bayonetHit']);
+  assert.ok(m.fx.some(e=>e.shape==='bayonet' && e.length>1));
+  assert.equal(t.hp,9774);
+  assert.equal(t.pin,1.25);
+  const fixed=[t.x,t.y];
+  joe.grenade=8;
+  ticks(m,149);
+  assert.deepEqual([t.x,t.y],fixed);
+  advance(m,step);
+  assert.equal(t.pin,0);
+  near(Math.hypot(t.dx,t.dy),1);
+  near(Math.hypot(t.x-fixed[0],t.y-fixed[1]),8*step);
+});
+
+test('mist blocks rifle and blast damage including wounds', () => {
+  const {m,joe,t}=soldier('samurai');
+  t.smoke=2;
+  joe.grenade=0;
+  advance(m,step);
+  const g=m.projectiles.find(p=>p.type==='grenade');
+  Object.assign(g,{x:t.x,y:t.y});
+  ticks(m,12);
+  assert.ok(m.fx.some(e=>e.type==='explosion'));
+  assert.ok(m.fx.some(e=>e.shape==='rifle'));
+  assert.equal(t.hp,2000);
+  assert.equal(t.wounds.length,0);
+});
+
+test('simultaneous charges stop one diameter apart even if they would cross', () => {
+  const {m,joe,t}=soldier('majorJoe');
+  for(const f of m.fighters) f.bayonet=0;
+  t.x=3.7;
+  ticks(m,181);
+  assert.equal(joe.pin,1.25);
+  assert.equal(t.pin,1.25);
+  near(t.x-joe.x,1);
+  assert.equal(joe.hp,1775);
+  assert.equal(t.hp,1775);
+  ticks(m,149);
+  near(t.x-joe.x,1);
+});
+
+test('Joe mirror match stays finite and releases all temporary effects', () => {
+  const {m}=soldier('majorJoe');
+  for(let i=0;i<120*90 && !m.over;i++) {
+    advance(m,step);
+    for(const f of m.fighters) {
+      near(Math.hypot(f.dx,f.dy),1);
+      assert.ok(f.x>=.5 && f.x<=9.5 && f.y>=.5 && f.y<=9.5);
+    }
+    assert.ok(m.fx.length<100);
+    m.sounds.length=0;
+  }
+  assert.ok(m.over);
+  advance(m,1);
+  assert.equal(m.fx.length,0);
 });

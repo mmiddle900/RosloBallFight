@@ -21,7 +21,7 @@ const Combat = (() => {
       kind, side, x: side ? 8 : 2, y: 5, ...unit(Math.random() * 2 * Math.PI),
       hp: roster[kind].hp, maxHp: roster[kind].hp, bleed: 0, bleedTimer: 0, wounds: [],
       slash: 3, mist: 10, thrust: 8, smoke: 0, used: false,
-      rifle: 0, grenade: 8, bayonet: 12, charge: null, stun: 0,
+      rifle: 0, grenade: 8, bayonet: 12, charge: null, dashEnded: -1, stun: 0, pin: 0, aim: null,
       attack: null, push: null, flash: 0
     };
   }
@@ -47,7 +47,7 @@ const Combat = (() => {
     m.fx.push({ type, x, y, side, life, age: 0, ...extra });
   }
   function sound(m, type, f) {
-    m.sounds.push({ type, side: f.side });
+    m.sounds.push({ type, side: f.side, x: f.x });
   }
   // Attack range rule: every attack briefly paints a translucent red preview.
   function attackRange(m, f, shape, extra = {}) {
@@ -57,7 +57,8 @@ const Combat = (() => {
     // Mist form is fully invulnerable while the samurai is transparent.
     if (target.smoke > 0) return;
     target.hp = Math.max(0, target.hp - amount);
-    target.flash = 0.12;
+    const light = amount === 5 && addWound;
+    target.flash = Math.max(target.flash, light ? .038 : .12);
     if (addWound) {
       const positionAngle = Math.random() * Math.PI * 2;
       const positionRadius = Math.sqrt(Math.random()) * .48;
@@ -71,11 +72,11 @@ const Combat = (() => {
       if (target.wounds.length > 6) target.wounds.shift();
     }
     const heavy = amount >= 300;
-    effect(m, 'impact', target, 0.31, { heavy });
-    effect(m, 'damage', target, 0.87, { amount });
+    if (!light) effect(m, 'impact', target, 0.31, { heavy });
+    effect(m, 'damage', target, light ? .38 : .87, { amount, light });
     // Normal 150-damage attacks do not pause the simulation; only heavy hits use hitstop.
     m.stop = Math.max(m.stop, heavy ? 0.12 : 0);
-    m.shake = Math.max(m.shake, heavy ? 0.26 : 0.16);
+    m.shake = Math.max(m.shake, heavy ? 0.26 : light ? .022 : 0.16);
   }
   function walls(f) {
     let touched = false;
@@ -95,7 +96,8 @@ const Combat = (() => {
     if (f.charge?.phase === 'dash') {
       f.x += f.dx * 100 * step;
       f.y += f.dy * 100 * step;
-      if (walls(f)) f.charge = null;
+      // Keep the last segment alive until contact has been checked at the wall.
+      f.charge.wall = walls(f);
       return;
     }
     if (f.attack && f.attack.age < 0.09) return;
@@ -112,19 +114,22 @@ const Combat = (() => {
     const target = m.fighters.find(t => t.side !== f.side && t.hp > 0);
     if (!target) return;
     const angle = direction(f, target);
+    f.aim = angle;
+    effect(m, 'brass', f, .29, { angle });
     m.projectiles.push({
-      type: 'bullet', side: f.side, x: f.x, y: f.y,
+      type: 'bullet', side: f.side, x: f.x, y: f.y, origin: { x: f.x, y: f.y }, angle,
       vx: Math.cos(angle) * 50, vy: Math.sin(angle) * 50, life: .24
     });
     sound(m, 'rifle', f);
   }
   function explode(m, p) {
-    const owner = m.fighters[p.side];
-    effectAt(m, 'explosion', p.x, p.y, p.side, .55, { radius: 3.5 });
-    sound(m, 'explosion', owner);
+    const reach = 3.5;
+    attackRange(m, p, 'blast', { reach, angle: 0 });
+    effect(m, 'explosion', p, .68, { radius: reach });
+    sound(m, 'explosion', p);
     for (const target of m.fighters) {
       if (target.side === p.side || !target.hp) continue;
-      if (Math.hypot(target.x - p.x, target.y - p.y) <= 3.5) {
+      if (distance(target, p) <= reach) {
         damage(m, target, 250);
         target.stun = Math.max(target.stun, .5);
       }
@@ -136,44 +141,76 @@ const Combat = (() => {
       p.x += p.vx * step;
       p.y += p.vy * step;
       p.life -= step;
-      if (p.type === 'grenade') p.vy += 18 * step;
+      if (p.type === 'grenade') {
+        p.age += step;
+        p.vy += 18 * step;
+      }
       const wall = p.x <= radius || p.x >= size - radius || p.y <= radius || p.y >= size - radius;
       const target = m.fighters.find(f => f.side !== p.side && f.hp > 0 &&
         Math.hypot(f.x - p.x, f.y - p.y) <= radius + .12);
-      if (p.type === 'bullet' && target) {
-        damage(m, target, 5);
-        m.projectiles.splice(i, 1);
-      } else if (p.type === 'grenade' && (wall || target || p.life <= 0)) {
+      if (!(wall || target || p.life <= 0)) continue;
+      if (p.type === 'grenade') {
         explode(m, p);
-        m.projectiles.splice(i, 1);
-      } else if (p.type === 'bullet' && (wall || p.life <= 0)) {
-        m.projectiles.splice(i, 1);
+      } else {
+        const length = distance(p.origin, p);
+        const start = Math.min(.86, length);
+        effectAt(m, 'range', p.origin.x + Math.cos(p.angle)*start, p.origin.y + Math.sin(p.angle)*start,
+          p.side, .12, { shape: 'rifle', length: length - start, width: .065, angle: p.angle });
+        if (target) damage(m, target, 5);
+        if ((!target && wall) || (target && !target.smoke)) {
+          effect(m, 'spark', p, .135, { angle: p.angle });
+        }
       }
+      m.projectiles.splice(i, 1);
     }
   }
-  function resolveDash(m) {
+  // At 100 cells/s two charging fighters can cross in one tick. Stop both
+  // at first contact before either pin freezes the overlapping positions.
+  function resolveDash(m, before) {
+    const [a,b] = m.fighters;
+    const [u,v] = before;
+    const x = u.x-v.x, y = u.y-v.y;
+    const dx = a.x-b.x-x, dy = a.y-b.y-y;
+    const speed2 = dx*dx+dy*dy, dot = x*dx+y*dy;
+    const det = dot*dot - speed2*(x*x+y*y-4*radius*radius);
+    if (speed2 > 0 && dot < 0 && det >= 0) {
+      const time = Math.max(0,(-dot-Math.sqrt(det))/speed2);
+      if (time < 1) {
+        for (const f of m.fighters) {
+          const start = before[f.side];
+          f.x = start.x + (f.x-start.x)*time;
+          f.y = start.y + (f.y-start.y)*time;
+        }
+      }
+    }
     for (const f of m.fighters) {
       if (f.kind !== 'majorJoe' || f.charge?.phase !== 'dash') continue;
       const target = m.fighters.find(t => t.side !== f.side && t.hp > 0);
-      if (!target || distance(f, target) > 1) continue;
-      damage(m, target, 225);
-      target.stun = Math.max(target.stun, 1.25);
-      target.dx = target.dy = 0;
+      f.charge.trail.length = distance(f.charge.trail, f);
+      const hit = target && distance(f, target) <= 2 * radius + 1e-9;
+      if (!hit && !f.charge.wall) continue;
+      const trail = f.charge.trail;
       f.charge = null;
-      effectAt(m, 'bayonetHit', f.x, f.y, f.side, .35, { angle: direction(f, target) });
-      sound(m, 'bayonetHit', f);
+      f.dashEnded = m.time;
+      attackRange(m, trail, 'bayonet', { angle: trail.angle, width: 2 * radius, length: trail.length });
+      if (!hit) {
+        effect(m, 'spark', f, .18, { angle: trail.angle });
+        continue;
+      }
+      damage(m, target, 225);
+      // move() already holds the target. Preserve its unit vector for release.
+      target.stun = target.pin = 1.25;
+      effectAt(m, 'bayonetHit', target.x, target.y, f.side, .32, { angle: trail.angle });
+      sound(m, 'bayonetHit', target);
     }
   }
   function majorJoeSkills(m, f) {
-    if (f.stun > 0 || f.charge) return;
+    if (f.stun > 0 || f.charge || f.dashEnded === m.time) return;
     const target = m.fighters.find(t => t.side !== f.side && t.hp > 0);
     if (!target) return;
     if (f.bayonet <= 0) {
       f.bayonet = 12;
       f.charge = { phase: 'prepare', age: 0 };
-      f.dx = Math.cos(direction(f, target));
-      f.dy = Math.sin(direction(f, target));
-      effectAt(m, 'chargeReady', f.x, f.y, f.side, 1.5, { angle: facing(f) });
       sound(m, 'bayonetReady', f);
       return;
     }
@@ -181,7 +218,7 @@ const Combat = (() => {
       f.grenade = 8;
       const angle = direction(f, target);
       m.projectiles.push({
-        type: 'grenade', side: f.side, x: f.x, y: f.y,
+        type: 'grenade', age: 0, side: f.side, x: f.x, y: f.y,
         vx: Math.cos(angle) * 12, vy: Math.sin(angle) * 12 - 6, life: 2.5
       });
       sound(m, 'grenade', f);
@@ -193,18 +230,23 @@ const Combat = (() => {
     if (d > 2 * radius || a.push || b.push) return;
     const angle = direction(a, b);
     const nx = Math.cos(angle), ny = Math.sin(angle);
-    const over = (radius * 2 - d) / 2;
-    a.x -= nx * over;
-    a.y -= ny * over;
-    b.x += nx * over;
-    b.y += ny * over;
+    const heldA = a.stun > 0 || a.charge?.phase === 'prepare';
+    const heldB = b.stun > 0 || b.charge?.phase === 'prepare';
+    const overlap = radius * 2 - d;
+    const shiftA = heldA ? 0 : heldB ? overlap : overlap / 2;
+    const shiftB = heldB ? 0 : heldA ? overlap : overlap / 2;
+    a.x -= nx * shiftA;
+    a.y -= ny * shiftA;
+    b.x += nx * shiftB;
+    b.y += ny * shiftB;
     const attackers = m.fighters.filter(f => f.smoke > 0 && !f.used);
     if (attackers.length) {
       for (const f of attackers) f.used = true;
       // Hold both at the point of contact. Each participating blade gets 20 cuts.
       m.combo = { attackers, ticks: 0, angle };
-    } else if ((a.dx - b.dx) * nx + (a.dy - b.dy) * ny > 0) {
+    } else if ((heldA ? 0 : a.dx*nx + a.dy*ny) > (heldB ? 0 : b.dx*nx + b.dy*ny)) {
       for (const f of m.fighters) {
+        if (f.stun || f.charge?.phase === 'prepare') continue;
         const normal = f.dx * nx + f.dy * ny;
         f.dx -= 2 * normal * nx;
         f.dy -= 2 * normal * ny;
@@ -241,7 +283,7 @@ const Combat = (() => {
       majorJoeSkills(m, f);
       return;
     }
-    if (f.kind !== 'samurai' || f.push || f.attack || f.smoke > 0) return;
+    if (f.kind !== 'samurai' || (f.stun && !f.pin) || f.push || f.attack || f.smoke > 0) return;
     const enemies = m.fighters.filter(t => t.side !== f.side);
     if (f.mist <= 0) {
       f.smoke = 3;
@@ -274,7 +316,7 @@ const Combat = (() => {
   function tick(m) {
     m.time += step;
     for (const f of m.fighters) {
-      for (const key of ['slash', 'mist', 'thrust', 'smoke', 'flash', 'rifle', 'grenade', 'bayonet', 'stun']) {
+      for (const key of ['slash', 'mist', 'thrust', 'smoke', 'flash', 'rifle', 'grenade', 'bayonet', 'stun', 'pin']) {
         f[key] = f[key] <= step + 1e-9 ? 0 : f[key] - step;
       }
       for (const wound of f.wounds) wound.age += step;
@@ -289,24 +331,34 @@ const Combat = (() => {
       if (f.stun === 0 && f.dx === 0 && f.dy === 0) Object.assign(f, unit(Math.random() * 2 * Math.PI));
       if (f.kind === 'majorJoe' && f.charge?.phase === 'prepare') {
         f.charge.age += step;
-        if (f.charge.age >= 1.5) f.charge.phase = 'dash';
+        if (f.charge.age >= 1.5 - 1e-9 && !f.stun && !m.combo) {
+          const angle = direction(f, m.fighters[1-f.side]);
+          Object.assign(f, unit(angle));
+          f.charge.phase = 'dash';
+          const trail = { type: 'rush', x: f.x, y: f.y, side: f.side, age: 0, life: .38, angle, length: 0 };
+          m.fx.push(trail);
+          f.charge.trail = trail;
+          sound(m, 'bayonetDash', f);
+        }
       }
     }
     if (!m.combo) {
+      const before = m.fighters.some(f => f.charge?.phase === 'dash')
+        ? m.fighters.map(f => ({ x:f.x, y:f.y })) : null;
       for (const f of m.fighters) move(m, f);
-      resolveDash(m);
+      if (before) resolveDash(m, before);
       resolveContact(m);
     }
     updateProjectiles(m);
-    for (const f of m.fighters) {
-      if (f.kind === 'majorJoe' && !f.stun && !f.charge && f.rifle <= 0) {
+    if (m.combo) flurry(m);
+    // Resolve both attacks in the same tick before checking for a draw.
+    else for (const f of m.fighters) {
+      skills(m, f);
+      if (f.kind === 'majorJoe' && !f.stun && !f.charge && f.dashEnded !== m.time && f.rifle <= 0) {
         shoot(m, f);
         f.rifle = .1;
       }
     }
-    if (m.combo) flurry(m);
-    // Resolve both attacks in the same tick before checking for a draw.
-    else for (const f of m.fighters) skills(m, f);
     m.over = m.fighters.some(f => f.hp <= 0);
   }
   function advance(m, dt) {
