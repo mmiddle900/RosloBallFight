@@ -6,7 +6,7 @@ const Combat = (() => {
   const speed = 8;
   const step = 1 / 120;
   const shieldReductionPct = 35;
-  const shieldSwordPenaltyPct = 35;
+  const shieldSwordPenaltyPct = 40;
   const shieldHalfArc = 3 * Math.PI / 4;
   const swordCooldown = 8;
   const halfArc = Math.PI * 75 / 180;
