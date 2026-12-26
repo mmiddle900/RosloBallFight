@@ -84,7 +84,7 @@ const Art = (() => {
     oval(ctx,-.07,0,.078,.078,'#b4cada');
     ctx.restore();
   }
-  function pod(ctx, side, flash) {
+  function pod(ctx, side, flash, tube=0) {
     ctx.save();
     ctx.lineJoin='round';
     path(ctx,'M-.62 -.32L-.39 -.47H.4L.72 -.28V.28L.4 .47H-.39L-.62 .32Z','#61758e',ink,.065);
@@ -94,12 +94,13 @@ const Art = (() => {
     for (let i=0;i<8;i++) {
       const x=.08+Math.floor(i/4)*.34,y=(i%4-1.5)*.165;
       oval(ctx,x,y,.102,.073,'#8095a5');
-      oval(ctx,x+.015,y,.078,.051,flash>.5?'#fffab2':'#ec5b32',ink,.02);
+      oval(ctx,x+.015,y,.078,.051,i===tube && flash>0?'#fffab2':'#ec5b32',ink,.02);
     }
     if (flash>0) {
       ctx.globalAlpha*=flash;
-      glow(ctx,.69,0,.82,'#ff9522e0');
-      path(ctx,'M.64 -.25L1.12 -.36L.95 -.1L1.58 0L.94 .08L1.13 .35L.64 .25Z','#fff7b0');
+      ctx.translate(.69,(tube%4-1.5)*.165);
+      glow(ctx,0,0,.36,'#ff9522e0');
+      path(ctx,'M0 -.068L.43 0L0 .068Z','#fff7b0');
     }
     ctx.restore();
   }

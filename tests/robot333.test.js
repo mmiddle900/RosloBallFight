@@ -86,33 +86,51 @@ test('metal dash holds its line, checks the full sector and stops at a wall on a
   }
 });
 
-test('two pods fire 100 missiles apiece in 0.2 second waves at speed 16 for 5 each', () => {
+test('each pod launches 100 single missiles, never more than 0.1 s apart, at speed 16 for 5 each', () => {
   const {m,r,t}=duel();
   r.metal=60;
   // Identical firing position on each tick makes all 200 projectiles hit.
-  const seen=new Set(), waves=[];
-  for (let i=1;i<=18*120;i++) {
+  const seen=new Set(), launches=[[],[]];
+  for (let i=1;i<=26*120;i++) {
     r.x=2-8*step;
     ticks(m,1);
     const fresh=m.projectiles.filter(p=>!seen.has(p));
-    if (!fresh.length) continue;
-    const perPod=i===15*120+12*24 ? 4 : 8;
-    assert.equal(fresh.filter(p=>p.y<5).length,perPod);
-    assert.equal(fresh.filter(p=>p.y>5).length,perPod);
-    waves.push(i);
     for (const p of fresh) {
+      const times=launches[p.y<5 ? 0 : 1];
+      if (times.length) {
+        const interval=i-times.at(-1);
+        assert.ok(interval>=1 && interval<=12);
+      } else assert.equal(i,15*120);
+      times.push(i);
       seen.add(p);
       near(Math.hypot(p.vx,p.vy),16);
       assert.equal(p.type,'missile');
       assert.ok(p.vx>0);
     }
   }
-  assert.deepEqual(waves,Array.from({length:13},(_,i)=>1800+24*i));
+  assert.deepEqual(launches.map(times=>times.length),[100,100]);
   assert.equal(seen.size,200);
   assert.equal(t.hp,9999-200*5);
   assert.equal(m.projectiles.length,0);
   assert.equal(r.salvo,null);
-  near(r.pods,12);
+  near(r.pods,4);
+});
+
+test('a zero delay fires one shot next tick while the other pod can wait the full 0.1 s', ctx => {
+  const {m,r}=duel();
+  r.pods=0;
+  const delays=[0,.999999];
+  ctx.mock.method(Math,'random',()=>delays.shift() ?? .999999);
+  ticks(m,1);
+  assert.equal(m.projectiles.length,2);
+  ticks(m,1);
+  assert.deepEqual(r.salvo.map(p=>p.left),[98,99]);
+  near(r.salvo[0].firedAt-r.salvo[1].firedAt,step);
+  ticks(m,10);
+  assert.equal(m.projectiles.length,3);
+  ticks(m,1);
+  near(r.salvo[1].firedAt,step+.1);
+  assert.deepEqual(r.salvo.map(p=>p.left),[98,98]);
 });
 
 test('dash blocks new abilities and suspends both a running volley and locked blades', () => {
@@ -124,20 +142,20 @@ test('dash blocks new abilities and suspends both a running volley and locked bl
   assert.equal(r.salvo,null);
   ticks(m,18);
   assert.ok(r.arms);
-  assert.equal(r.salvo.left,92);
+  assert.deepEqual(r.salvo.map(p=>p.left),[99,99]);
   Object.assign(r,{metal:0,x:4,dx:1});
   r.arms.lock=1;
-  r.salvo.wait=0;
+  for (const pod of r.salvo) pod.wait=0;
   m.projectiles.length=0;
   const hp=t.hp;
   ticks(m,11);
   assert.ok(r.charge);
   assert.equal(t.hp,hp-250);
-  assert.equal(r.salvo.left,92);
+  assert.deepEqual(r.salvo.map(p=>p.left),[99,99]);
   assert.equal(r.arms.wait,0);
   ticks(m,9);
   assert.equal(r.charge,null);
-  assert.equal(r.salvo.left,84);
+  assert.deepEqual(r.salvo.map(p=>p.left),[98,98]);
   assert.equal(t.hp,hp-250-4*8);
 });
 

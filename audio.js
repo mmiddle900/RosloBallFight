@@ -124,9 +124,9 @@ const AudioFx = (() => {
       noise(.12, .12, 2300, 'highpass');
       tone(1800, 220, .14, .07, 'triangle');
     } else if (type === 'missiles') {
-      // One ignition sound per pair of banks, independent of the rocket count.
-      noise(.16, .11, 1450, 'bandpass');
-      tone(620, 120, .12, .06, 'triangle');
+      // Short, quiet ignition for the two independent streams of missiles.
+      noise(.062, .042, 1450, 'bandpass');
+      tone(620, 120, .045, .019, 'triangle');
     } else if (type === 'unfold') {
       noise(.22, .08, 2700, 'highpass');
       tone(145, 680, .24, .06, 'sawtooth');

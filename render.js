@@ -164,11 +164,13 @@ const Arena = (() => {
     if (volley || lifting) {
       const k=volley?1:1-f.pods/.22;
       for (const sign of [-1,1]) {
+        const pod=volley ? f.salvo[sign<0 ? 0 : 1] : null;
+        const flash=pod ? limit(1-(m.time-pod.firedAt)/.036,0,1) : 0;
         ctx.save();
         ctx.rotate(aim);
         ctx.translate(.05,sign*(.56+k));
         ctx.scale(k,k);
-        Art.pod(ctx,f.side,volley ? limit((f.salvo.wait-.12)*12.5,0,1) : 0);
+        Art.pod(ctx,f.side,flash,pod?.tube);
         ctx.restore();
       }
     }

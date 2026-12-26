@@ -334,33 +334,30 @@ const Combat = (() => {
     sound(m, 'slash', f);
     damage(m, target, 250);
   }
-  // Two banks of eight tubes aim independently. Missiles keep their launch velocity.
+  // Each pod has its own clock. Even a zero delay waits for the next simulation tick.
   function firePods(m, f, target) {
-    const salvo = f.salvo;
-    const count = Math.min(8, salvo.left);
-    const aim = direction(f, target);
-    const dx = Math.cos(aim), dy = Math.sin(aim);
     const inside = v => Math.max(.08, Math.min(size-.08, v));
-    for (const bank of [-1, 1]) {
-      const port = { side:f.side, x:inside(f.x - bank*.78*dy), y:inside(f.y + bank*.78*dx) };
-      attackRange(m, port, 'rifle', { angle:direction(port,target), width:.024, length:distance(port,target), life:.12 });
-      for (let i = 0; i < count; i++) {
-        const lane = (i % 4) - 1.5;
-        const offset = bank * (.78 + lane * .12);
-        const along = i < 4 ? .39 : .10;
-        const x = inside(f.x + along*dx - offset*dy);
-        const y = inside(f.y + along*dy + offset*dx);
-        const spread = bank * (.23 + lane * .14);
-        const angle = Math.atan2(target.y + spread*dx - y, target.x - spread*dy - x);
-        m.projectiles.push({
-          type:'missile', side:f.side, x, y, angle, vx:16*Math.cos(angle), vy:16*Math.sin(angle), life:1
-        });
-      }
+    let fired = false;
+    for (const pod of f.salvo) {
+      if (!pod.left || (pod.wait -= step) > 1e-9) continue;
+      const {dx,dy} = unit(direction(f,target));
+      pod.tube = (100 - pod.left) % 8;
+      const offset = pod.bank * .78 + (pod.tube % 4 - 1.5) * .0825;
+      const x = inside(f.x + .385*dx - offset*dy);
+      const y = inside(f.y + .385*dy + offset*dx);
+      const port = { side:f.side, x, y };
+      const angle = direction(port,target);
+      attackRange(m, port, 'rifle', { angle, width:.024, length:distance(port,target), life:.045 });
+      m.projectiles.push({
+        type:'missile', side:f.side, x, y, angle, vx:16*Math.cos(angle), vy:16*Math.sin(angle), life:1
+      });
+      pod.left--;
+      pod.firedAt = m.time;
+      pod.wait = Math.random() * .1;
+      fired = true;
     }
-    sound(m, 'missiles', f);
-    salvo.left -= count;
-    salvo.wait = .2;
-    if (!salvo.left) f.salvo = null;
+    if (fired) sound(m, 'missiles', f);
+    if (f.salvo.every(pod => !pod.left)) f.salvo = null;
   }
   function robotSkills(m, f) {
     const target = m.fighters[1-f.side];
@@ -386,9 +383,9 @@ const Combat = (() => {
     if (target.smoke) return;
     if (!f.pods && !f.salvo) {
       f.pods = 15;
-      f.salvo = { left:100, wait:0 };
+      f.salvo = [-1,1].map(bank => ({ bank, left:100, wait:0, firedAt:-1, tube:0 }));
     }
-    if (f.salvo && (f.salvo.wait -= step) <= 1e-9) firePods(m,f,target);
+    if (f.salvo) firePods(m,f,target);
     if (!f.arms || !inReach || f.arms.opened === m.time) return;
     const arms = f.arms;
     arms.lock = Math.min(1, arms.lock + step);
