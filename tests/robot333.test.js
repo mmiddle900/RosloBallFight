@@ -291,11 +291,11 @@ test('a front hit on tick 3000 is reduced, even while stunned, and the previous 
   shot(m,r,0,'bullet');
   ticks(m,1);
   near(m.time,25);
-  assert.equal(r.hp,2242.5);
+  assert.equal(r.hp,2241.75);
   assert.equal(r.shield.lastBlock,m.time);
   assert.equal(m.shake,.022);
   assert.equal(m.stop,0);
-  assert.equal(m.fx.filter(e=>e.type==='damage').at(-1).amount,2.5);
+  assert.equal(m.fx.filter(e=>e.type==='damage').at(-1).amount,3.25);
 });
 
 test('both robots guard 270 degrees relative to aim, leaving a 90 degree rear gap', () => {
@@ -310,7 +310,7 @@ test('both robots guard 270 degrees relative to aim, leaving a 90 degree rear ga
       ticks(m,1);
       const guarded=Math.abs(degrees)<=135;
       near(r.shield.angle,angle);
-      assert.equal(r.hp,2250-(guarded ? 2.5 : 5));
+      assert.equal(r.hp,2250-(guarded ? 3.25 : 5));
       assert.equal(m.sounds.some(s=>s.type==='block'),guarded);
     }
   }
@@ -321,8 +321,8 @@ test('simultaneous front and rear missile damage numbers remain distinct', () =>
   Object.assign(r,{shieldIn:0,stun:1});
   for (const angle of [0,Math.PI,0]) shot(m,r,angle);
   ticks(m,1);
-  assert.equal(r.hp,2240);
-  assert.deepEqual(m.fx.filter(e=>e.type==='damage').map(e=>[e.amount,e.count]),[[2.5,2],[5,1]]);
+  assert.equal(r.hp,2238.5);
+  assert.deepEqual(m.fx.filter(e=>e.type==='damage').map(e=>[e.amount,e.count]),[[3.25,2],[5,1]]);
 });
 
 test('grenade protection depends on the blast center and preserves stun', () => {
@@ -333,7 +333,7 @@ test('grenade protection depends on the blast center and preserves stun', () => 
     const x=rear ? .1 : 9.9;
     m.projectiles.push({type:'grenade',age:0,origin:{x,y:5},side:1,vx:0,initialVy:0,duration:1});
     ticks(m,1);
-    assert.equal(r.hp,2250-(rear ? 250 : 125));
+    assert.equal(r.hp,2250-(rear ? 250 : 162.5));
     assert.equal(r.stun,.5);
   }
 });
@@ -357,23 +357,23 @@ test('a visible enemy is tracked, smoke holds the last angle and bleed ignores t
   near(r.shield.angle,Math.PI/2);
 });
 
-test('shield halves slash, thrust and sword damage but preserves bleed stacks', () => {
+test('shield reduces slash, thrust and sword damage by 35% but preserves bleed stacks', () => {
   for (const [kind,attack,amount] of [['samurai','slash',150],['samurai','thrust',175],['robot333','metal',250]]) {
     const {m,r,t}=duel(kind);
     Object.assign(r,{shieldIn:0,stun:2,bleed:1});
     Object.assign(t,{stun:0,x:4,dx:-1,dy:0,[attack]:0});
     ticks(m,1);
-    assert.equal(r.hp,2250-amount/2);
+    assert.equal(r.hp,2250-amount*.65);
     assert.equal(r.bleed,attack==='thrust' ? 2 : 1);
   }
 });
 
-test('a shielded bayonet still pins and preserves half-point damage', () => {
+test('a shielded bayonet still pins and preserves fractional damage', () => {
   const {m,r,t}=duel('majorJoe');
   Object.assign(r,{shieldIn:0,stun:2});
   Object.assign(t,{x:4,stun:0,bayonet:0});
   ticks(m,183);
-  assert.equal(r.hp,2250-112.5);
+  assert.equal(r.hp,2250-146.25);
   assert.ok(r.pin>1);
 });
 
@@ -388,7 +388,7 @@ test('shield activates during the mist combo and mitigates only a covered finish
     ticks(m,1);
     near(r.shield.opened,.5);
     ticks(m,60);
-    assert.equal(r.hp,2250-(rear ? 300 : 150));
+    assert.equal(r.hp,2250-(rear ? 300 : 195));
     assert.ok(r.push);
   }
 });

@@ -5,6 +5,7 @@ const Combat = (() => {
   const mistRadius = 1;
   const speed = 8;
   const step = 1 / 120;
+  const shieldReductionPct = 35;
   const shieldHalfArc = 3 * Math.PI / 4;
   const swordCooldown = 8;
   const halfArc = Math.PI * 75 / 180;
@@ -73,7 +74,7 @@ const Combat = (() => {
     if (target.shield && source) {
       const offset = shieldImpact(target, source);
       if (offset !== null) {
-        amount *= .5;
+        amount *= 1 - shieldReductionPct / 100;
         const shield = target.shield;
         if (m.time - shield.lastBlock > .075) sound(m, 'block', target);
         shield.lastBlock = m.time;
@@ -530,6 +531,6 @@ const Combat = (() => {
       if (!m.over) tick(m);
     }
   }
-  return { create, advance, roster, size, radius, mistRadius, step, halfArc, shieldHalfArc, inArc, inLine, facing, direction, podsScheduled };
+  return { create, advance, roster, size, radius, mistRadius, step, halfArc, shieldHalfArc, shieldReductionPct, inArc, inLine, facing, direction, podsScheduled };
 })();
 if (typeof module !== 'undefined') module.exports = Combat;

@@ -90,7 +90,7 @@
         if (f.charge || f.attack) skill = '메탈 소드 어택';
         else if (f.salvo && !match.fighters[1-f.side].smoke) skill = '크레벨스 미사일 포드';
         else if (f.shield && match.time-f.shield.opened<1) skill = '전술 방패 활성화';
-        else if (f.shield && match.time-f.shield.lastBlock<.4) skill = '방패 방어 · 피해 −50%';
+        else if (f.shield && match.time-f.shield.lastBlock<.4) skill = '방패 방어 · 피해 −'+Combat.shieldReductionPct+'%';
       }
       else if (f.charge) skill = f.charge.phase === 'prepare' ? '돌격 준비' : '총검 돌격';
       else if (f.kind === 'majorJoe' && match.time - f.thrownAt < .76) skill = '수류탄';
