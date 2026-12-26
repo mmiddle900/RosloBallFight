@@ -159,6 +159,22 @@ h2::after { transform: scaleX(-1); }
   -webkit-text-stroke: .026em;
 }
 .primary svg { width: 1em; height: 1em; }
+.arm { display:flex; gap:6px; align-items:center; justify-content:center; font-size:14px; margin-top:17px; cursor:pointer; }
+.arm input { accent-color:#ff3952; width:17px; height:17px; }
+#record { color:#ff8796; }
+#record.active { color:white; background:#ac1836; }
+#clips { position:fixed; bottom:8px; right:10px; z-index:4; max-height:20vh; overflow:auto; }
+#clips button, #recNotice:not(:empty), #review button, #review a { display:block; background:#16182f; border:1px solid #555979; border-radius:9px; padding:9px 12px; font-size:14px; color:white; text-decoration:none; }
+#review { background:#101127; border:1px solid #454662; border-radius:14px; width:min(94vw,840px); }
+#review::backdrop { background:#03041bcc; }
+#review video { width:100%; max-height:70svh; }
+#review form { display:flex; justify-content:center; gap:14px; margin-top:10px; }
+#review a { background:#ce203f; font-weight:700; }
+@media(max-width:1000px) {
+  #clips { top:8px; left:8px; right:auto; bottom:auto; max-width:58vw; max-height:52px; }
+  .controls { flex-wrap:wrap; }
+}
+@media(max-width:450px) { #battle .controls button { font-size:12px; padding:0 5px; } }
 #warning { position: absolute; top: calc(100% + 14px); width: 100%; font-size: 14px; color: #ffb6bd; }
 #battle { width: min(94vw, calc(100svh - 210px), 920px); min-width: min(330px, 94vw); margin: 12px auto; container-type:inline-size; }
 .cooldowns { display:flex; gap:6px; margin-bottom:5px; }

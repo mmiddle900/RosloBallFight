@@ -6,13 +6,14 @@
   <meta name="theme-color" content="#090b20">
   <title>Roslo Ball Fight</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="style.css?v=0.3.13">
-  <script defer src="combat.js?v=0.3.13"></script>
-  <script defer src="scenery.js?v=0.3.13"></script>
-  <script defer src="art.js?v=0.3.13"></script>
-  <script defer src="render.js?v=0.3.13"></script>
-  <script defer src="audio.js?v=0.3.13"></script>
-  <script defer src="game.js?v=0.3.13"></script>
+  <link rel="stylesheet" href="style.css?v=0.3.14">
+  <script defer src="combat.js?v=0.3.14"></script>
+  <script defer src="scenery.js?v=0.3.14"></script>
+  <script defer src="art.js?v=0.3.14"></script>
+  <script defer src="render.js?v=0.3.14"></script>
+  <script defer src="audio.js?v=0.3.14"></script>
+  <script defer src="record.js?v=0.3.14"></script>
+  <script defer src="game.js?v=0.3.14"></script>
 </head>
 <body>
   <svg class="sprites" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -74,6 +75,7 @@
       </div>
       <div class="launch">
         <button id="start" class="primary"><svg><use href="#swords"/></svg>전투 시작</button>
+        <label class="arm"><input type="checkbox" id="arm"> 전투 시작부터 녹화 · 게임 소리 포함</label>
         <p id="warning" role="status"></p>
       </div>
     </section>
@@ -89,9 +91,15 @@
         <button id="choose"><svg><use href="#back"/></svg>캐릭터 선택</button>
         <button id="pause">일시 정지</button>
         <button id="restart">다시 시작</button>
+        <button id="record">녹화</button>
       </div>
     </section>
   </main>
+  <aside id="clips" hidden><div id="recNotice" role="status"></div></aside>
+  <dialog id="review">
+    <video controls playsinline></video>
+    <form method="dialog"><a download>영상 저장</a><button>닫기</button></form>
+  </dialog>
   <template id="choice">
     <strong class="side"></strong>
     <canvas class="portrait" width="760" height="460" aria-hidden="true"></canvas>

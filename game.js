@@ -94,6 +94,7 @@
   }
   function begin() {
     if (start.disabled) return;
+    Recording.stop();
     AudioFx.unlock();
     match = Combat.create(...choices);
     paused = false;
@@ -111,11 +112,13 @@
     });
     hud();
     Arena.draw(match,shaking);
+    Recording.begin();
     window.scrollTo(0,0);
   }
   start.onclick = begin;
   $('#restart').onclick = begin;
   $('#choose').onclick = () => {
+    Recording.stop();
     match = null;
     battle.hidden = true;
     lobby.hidden = false;
@@ -125,6 +128,7 @@
   pause.onclick = () => {
     if (!match || match.over) return;
     paused = !paused;
+    Recording.pause(paused);
     overlay.hidden = !paused;
     overlay.textContent = '일시 정지';
     pause.textContent = paused ? '계속하기' : '일시 정지';
@@ -166,12 +170,14 @@
       drainSounds();
       Arena.draw(match,shaking);
       hud();
+      Recording.paint(now);
       if (match.over) {
         pause.disabled = true;
         if (!match.fx.length) {
           const winner = match.fighters.find(f => f.hp>0);
           overlay.textContent = winner ? 'P'+(winner.side+1)+' 승리' : '무승부';
           overlay.hidden = false;
+          Recording.finish(overlay.textContent);
         }
       }
     }
