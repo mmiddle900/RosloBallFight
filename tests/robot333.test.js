@@ -245,7 +245,33 @@ test('shield halves the remaining sword timer once, then grants a four-second co
   assert.equal(r.metal,4);
   assert.equal(m.sounds.filter(s=>s.type==='shield').length,1);
   ticks(m,60);
-  assert.equal(t.hp,9999-500);
+  assert.equal(t.hp,9999-2*162.5);
+});
+
+test('the sword penalty starts on shield activation, including during a dash', () => {
+  for (const [delay,expected] of [[3*step,250],[2*step,162.5]]) {
+    const {m,r,t}=duel();
+    Object.assign(r,{x:4.8,metal:0,shieldIn:delay});
+    ticks(m,1);
+    assert.ok(r.charge && !r.charge.struck);
+    ticks(m,1);
+    assert.equal(t.hp,t.maxHp-expected);
+    assert.equal(m.fx.find(e=>e.type==='damage').amount,expected);
+    ticks(m,20);
+    assert.equal(t.hp,t.maxHp-expected);
+  }
+});
+
+test('a shielded sword and a frontal guard each reduce damage by 35%', () => {
+  const m=create('robot333','robot333');
+  const [a,b]=m.fighters;
+  Object.assign(a,{x:3,dx:1,dy:0,metal:0,shieldIn:0});
+  Object.assign(b,{x:5,dx:-1,dy:0,metal:0,shieldIn:0});
+  ticks(m,1);
+  for (const f of m.fighters) {
+    assert.equal(f.hp,2250-105.625);
+    assert.equal(f.metal,4);
+  }
 });
 
 test('a mid-dash activation covers the dash heading without interrupting the attack', () => {

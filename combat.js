@@ -6,6 +6,7 @@ const Combat = (() => {
   const speed = 8;
   const step = 1 / 120;
   const shieldReductionPct = 35;
+  const shieldSwordPenaltyPct = 35;
   const shieldHalfArc = 3 * Math.PI / 4;
   const swordCooldown = 8;
   const halfArc = Math.PI * 75 / 180;
@@ -354,7 +355,9 @@ const Combat = (() => {
     attackRange(m, f, 'slash', { angle:dash.angle, reach:3, halfAngle:halfArc });
     effect(m, 'metal', f, .23, { angle:dash.angle });
     sound(m, 'slash', f);
-    damage(m, target, 250, f);
+    // Apply the attacker's sword penalty at contact, before the defender's guard.
+    const amount = 250 * (f.shield ? 1 - shieldSwordPenaltyPct / 100 : 1);
+    damage(m, target, amount, f);
   }
   // The shield takes priority even if the pods become ready on the same tick.
   const podsScheduled = f => !f.shield && f.pods + 1e-9 < f.shieldIn;
