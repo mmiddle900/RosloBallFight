@@ -104,47 +104,60 @@ const Arena = (() => {
     ctx.fillRect(.05,-.033,length*.32,.025);
     ctx.restore();
   }
-  // Hinged shoulders stay on the hull. Four wrists surround a locked target.
-  function robotArms(f,m) {
-    const arms=f.arms, target=arms.target;
-    const open=limit((m.time-arms.opened)*3.6,0,1);
-    if (!open) return;
-    const active=target && !f.stun && !f.push && !target.smoke && !m.combo;
-    const lock=active ? arms.lock : 0;
-    const reach=active ? Math.hypot(target.x-f.x,target.y-f.y) : 0;
-    const aim=active ? Combat.direction(f,target) : Combat.facing(f);
-    const extend=limit((lock-.88)/.12,0,1);
-    const slice=arms.wait>0 ? Math.max(0,1-(.5-arms.wait)*5) : 0;
+  function robotArms(f,m,blades) {
+    const {target,lock}=f.arms;
     ctx.save();
     ctx.translate(f.x,f.y);
-    ctx.rotate(aim);
-    if (lock>0 && lock<1-1e-9) {
+    if (target && !target.smoke && !m.combo && lock>0 && lock<1) {
       ctx.beginPath();
-      ctx.arc(reach,0,.7,-aim-pi/2,-aim-pi/2+2*pi*lock);
+      ctx.arc(target.x-f.x,target.y-f.y,.7,-pi/2,-pi/2+2*pi*lock);
       ctx.lineWidth=.033;
       ctx.strokeStyle='#74e7ffaa';
       ctx.stroke();
     }
-    ctx.scale(open,open);
-    for (const sign of [-1,1]) for (const outer of [false,true]) {
-      const swing=sign*(outer?1:-1);
-      const idle=sign*(outer?2.42:.72)+Math.sin(m.time*4+sign)*.09;
-      const angle=sign*(outer ? .74 : 2.40)+swing*.2*slice;
-      const orbit=.96-slice*.26;
-      const x=1.18*Math.cos(idle)*(1-extend)+(reach+orbit*Math.cos(angle))*extend;
-      const y=1.18*Math.sin(idle)*(1-extend)+orbit*Math.sin(angle)*extend;
-      const sx=.33*Math.cos(idle), sy=.33*Math.sin(idle);
-      const ex=x*.48+(outer?-.58:.53)*(1-extend);
-      const ey=y*.57+sign*(outer ? .9 : .36);
-      armLink(sx,sy,ex,ey);
-      armLink(ex,ey,x,y);
-      oval(ctx,ex,ey,.133,.133,'#7c93aa','#121626',.036);
-      oval(ctx,ex,ey,.068,.068,teams[f.side].main,'#1d2b41',.023);
-      const rest=idle-sign*.63;
-      const cut=angle-sign*pi-swing*(.57-1.46*slice);
-      const blade=rest+(cut-rest)*extend;
-      Art.alloy(ctx,x,y,blade,.74,true);
+    for (let i=0;i<4;i++) {
+      const hit=m.fx.find(e=>e.type==='dagger' && e.source===f && e.arm===i);
+      const a=Art.armPose(f,i,hit);
+      armLink(a.shoulderX,a.shoulderY,a.elbowX,a.elbowY);
+      armLink(a.elbowX,a.elbowY,a.x,a.y);
+      oval(ctx,a.elbowX,a.elbowY,.115,.115,'#8fa9bd','#121626',.031);
+      oval(ctx,a.elbowX,a.elbowY,.062,.062,teams[f.side].main,'#1d2b41',.022);
+      // Keep the metalwork behind both fighters, but let the blade cross the target.
+      if (a.extension>.85) blades.push({f,a});
+      else Art.alloy(ctx,a.x,a.y,a.blade,a.length,true);
     }
+    ctx.restore();
+  }
+  function daggerBlade(f,a) {
+    ctx.save();
+    ctx.translate(f.x,f.y);
+    if (a.t>.042 && a.t<.166) {
+      // A tapered, crossed stroke follows the knife tip through the enemy.
+      const fade=limit((.166-a.t)/.074,0,1);
+      const end=2*a.sweep-1;
+      const start=Math.max(-1,end-1.64);
+      const curve=y=>-.13+.30*y*y;
+      ctx.save();
+      ctx.translate(a.cx,a.cy);
+      ctx.rotate(a.radial);
+      ctx.scale(1,a.slashDir);
+      const middle=(start+end)*.5;
+      const bend=-.13+.30*start*end;
+      for (const [width,color,opacity] of [[.28,'#169cf8',.35],[.14,'#62eeff',.92],[.06,'#ffffff',1]]) {
+        ctx.globalAlpha=fade*opacity;
+        ctx.beginPath();
+        ctx.moveTo(curve(start),start);
+        ctx.quadraticCurveTo(bend-width,middle,curve(end),end);
+        ctx.quadraticCurveTo(bend+width,middle,curve(start),start);
+        ctx.fillStyle=color;
+        ctx.fill();
+      }
+      ctx.translate(curve(end),end);
+      ctx.globalAlpha=fade;
+      path(ctx,'M-.26 0L-.046 -.038L0 -.23L.038 -.04L.27 0L.036 .04L0 .23L-.047 .035Z','#ffffd8');
+      ctx.restore();
+    }
+    Art.alloy(ctx,a.x,a.y,a.blade,a.length,true);
     ctx.restore();
   }
   function robotGear(f,m) {
@@ -518,21 +531,20 @@ const Arena = (() => {
     ctx.translate(e.x,e.y);
     ctx.globalAlpha=1-p;
     if(e.type==='slash') slash(e,p,color);
-    if(e.type==='metal' || e.type==='dagger') {
-      const metal=e.type==='metal';
+    if(e.type==='metal') {
       ctx.rotate(e.angle);
-      const reach=metal ? 2.96 : .64;
-      const half=metal ? Combat.halfArc : .67;
+      const reach=2.96;
+      const half=Combat.halfArc;
       const end=half*Math.min(1,4*p-1);
-      const start=Math.max(-half,end-(metal ? 1.69 : .95));
+      const start=Math.max(-half,end-1.69);
       ctx.beginPath();
       ctx.arc(0,0,reach,start,end);
-      ctx.arc(0,0,reach-(metal ? .17 : .11),end,start,true);
+      ctx.arc(0,0,reach-.17,end,start,true);
       ctx.fillStyle='#82edff';
       ctx.fill();
       ctx.beginPath();
       ctx.arc(0,0,reach,start,end);
-      ctx.lineWidth=metal ? .046 : .026;
+      ctx.lineWidth=.046;
       ctx.strokeStyle='#f4ffff';
       ctx.stroke();
     }
@@ -579,16 +591,18 @@ const Arena = (() => {
       ctx.fillRect(0,i,10,1/unit);
     }
     for(const e of m.fx) if(['range','slash','metal','thrust','cloud','explosion','rush'].includes(e.type)) effect(e);
-    for(const f of m.fighters) if (f.arms && f.hp) robotArms(f,m);
+    const blades=[];
+    for(const f of m.fighters) if (f.arms && f.hp) robotArms(f,m,blades);
     for(const p of m.projectiles) projectile(p);
     for(const f of m.fighters) character(f,m);
-    for(const e of m.fx) if(['impact','cut','dagger','brass','spark','bayonetHit'].includes(e.type)) effect(e);
+    for(const {f,a} of blades) daggerBlade(f,a);
+    for(const e of m.fx) if(['impact','cut','brass','spark','bayonetHit'].includes(e.type)) effect(e);
     for(const f of m.fighters) {
       if(!f.hp || f.smoke>0) continue;
       const left=limit(f.x-.55,.03,8.87);
       let y=f.kind==='samurai' ? f.y-1.12 : f.kind==='majorJoe' ? f.y-.87 : f.y>.77 ? f.y-.71 : f.y+.62;
       if (f.kind==='robot333' && (f.arms || f.salvo || (Combat.podsScheduled(f) && f.pods<.22))) {
-        const gap=f.arms ? 1.54 : 1.24;
+        const gap=f.arms ? .95 : 1.24;
         y=f.y>gap+.03 ? f.y-gap : f.y+gap-.07;
       }
       if(y<.03) y=f.y+1.08;

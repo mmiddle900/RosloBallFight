@@ -14,14 +14,14 @@ function duel(opponent = 'target') {
 }
 const near = (a,b) => assert.ok(Math.abs(a-b)<1e-7, a+' != '+b);
 
-test('Robot - 333 has 2500 HP and independent timers on both sides', () => {
+test('Robot - 333 has 2250 HP and independent timers on both sides', () => {
   const m=create('robot333','robot333');
   Object.assign(m.fighters[0], {dx:1,dy:0});
   Object.assign(m.fighters[1], {dx:-1,dy:0});
   ticks(m,959);
   for (const f of m.fighters) {
-    assert.equal(f.hp,2500);
-    assert.equal(f.maxHp,2500);
+    assert.equal(f.hp,2250);
+    assert.equal(f.maxHp,2250);
     assert.equal(f.charge,null);
     assert.equal(f.salvo,null);
     assert.equal(f.arms,null);
@@ -35,7 +35,7 @@ test('Robot - 333 has 2500 HP and independent timers on both sides', () => {
   }
   ticks(m,50);
   for (const f of m.fighters) {
-    assert.equal(f.hp,2250);
+    assert.equal(f.hp,2000);
     assert.equal(f.charge,null);
   }
 });
@@ -87,7 +87,7 @@ test('metal dash holds its line, checks the full sector and stops at a wall on a
   }
 });
 
-test('each pod launches 100 single missiles, never more than 0.1 s apart, at speed 32 for 5 each', () => {
+test('each pod launches 100 single missiles, never more than 0.1 s apart, at speed 20 for 5 each', () => {
   const {m,r,t}=duel();
   r.metal=60;
   // Identical firing position on each tick makes all 200 projectiles hit.
@@ -104,7 +104,7 @@ test('each pod launches 100 single missiles, never more than 0.1 s apart, at spe
       } else assert.equal(i,15*120);
       times.push(i);
       seen.add(p);
-      near(Math.hypot(p.vx,p.vy),32);
+      near(Math.hypot(p.vx,p.vy),20);
       assert.equal(p.type,'missile');
       assert.ok(p.vx>0);
     }
@@ -298,7 +298,7 @@ test('mist blocks targeting, then releases the robot after knockback', () => {
   ticks(m,195);
   assert.equal(r.charge,null);
   assert.equal(r.push,null);
-  assert.equal(r.hp,2200);
+  assert.equal(r.hp,1950);
   assert.equal(t.hp,2000);
 });
 
@@ -310,4 +310,74 @@ test('simultaneous lethal sword attacks resolve as a draw', () => {
   ticks(m,1);
   assert.equal(m.over,true);
   assert.deepEqual(m.fighters.map(f=>f.hp),[0,0]);
+});
+
+test('each volley triggers four distinct knife strokes and finishes before the next hit', () => {
+  const {armPose}=require('../art.js');
+  const {m,r,t}=duel();
+  r.release=0;
+  const blades=()=>m.fx.filter(e=>e.type==='dagger');
+  holdAt(m,r,t,120,3);
+  assert.equal(blades().length,0);
+  for (let volley=1;volley<=3;volley++) {
+    holdAt(m,r,t,1,3);
+    assert.equal(t.hp,9999-32*volley);
+    assert.equal(m.sounds.filter(s=>s.type==='daggers').length,volley);
+    assert.deepEqual(blades().map(e=>e.arm),[0,1,2,3]);
+    for (const hit of blades()) {
+      assert.equal(hit.source,r);
+      assert.equal(hit.target,t);
+      const pose=age=>armPose(r,hit.arm,{...hit,age:age+hit.arm*.018});
+      const middle=pose(.083);
+      near(middle.extension,1);
+      const tipX=r.x+middle.x+Math.cos(middle.blade)*middle.length;
+      const tipY=r.y+middle.y+Math.sin(middle.blade)*middle.length;
+      assert.ok(Math.hypot(tipX-t.x,tipY-t.y)<.25);
+      assert.ok(Math.abs(pose(.112).blade-pose(.054).blade)>1);
+      assert.deepEqual(pose(.24),armPose(r,hit.arm));
+    }
+    holdAt(m,r,t,59,3);
+    assert.equal(blades().length,0);
+    assert.equal(t.hp,9999-32*volley);
+  }
+});
+
+test('parked arms stay tucked against the hull regardless of facing or wall reflections', () => {
+  const {armPose}=require('../art.js');
+  const {r}=duel();
+  for (let i=0;i<4;i++) {
+    const parked=armPose(r,i);
+    assert.ok(Math.hypot(parked.x,parked.y)<.7);
+    assert.ok(Math.hypot(parked.elbowX,parked.elbowY)<.7);
+    const hit={age:.09,angle:Math.PI-.01,x:1,y:5};
+    const extended=armPose(r,i,hit);
+    for (const dir of [0,Math.PI/2,Math.PI,-Math.PI/2]) {
+      r.dx=Math.cos(dir);
+      r.dy=Math.sin(dir);
+      assert.deepEqual(armPose(r,i),parked);
+      assert.deepEqual(armPose(r,i,hit),extended);
+    }
+  }
+});
+
+test('a lost target cannot pull a retracting arm to a new spot or retrigger it', () => {
+  const {armPose}=require('../art.js');
+  const {m,r,t}=duel();
+  r.release=0;
+  holdAt(m,r,t,122,3);
+  const hit=m.fx.find(e=>e.type==='dagger');
+  const point=[hit.x,hit.y];
+  t.x=.51;
+  t.y=.51;
+  ticks(m,1);
+  assert.equal(hit.target,null);
+  t.x=8.9;
+  t.y=8.9;
+  ticks(m,10);
+  assert.deepEqual([hit.x,hit.y],point);
+  const pose=armPose(r,hit.arm,hit);
+  assert.ok(Math.hypot(pose.x,pose.y)<=5.9);
+  ticks(m,25);
+  assert.equal(m.fx.some(e=>e.type==='dagger'),false);
+  assert.equal(t.hp,9999-32);
 });

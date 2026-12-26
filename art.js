@@ -84,6 +84,55 @@ const Art = (() => {
     oval(ctx,-.07,0,.078,.078,'#b4cada');
     ctx.restore();
   }
+  const ease = t => {
+    t = Math.min(1,Math.max(0,t));
+    return t*t*(3-2*t);
+  };
+  // Joint positions are relative to the chassis. Each hinge has its own fixed
+  // parking position, independent of movement, facing and the tracking timer.
+  function armPose(f, index, hit) {
+    const sx=index===0 || index===3 ? 1 : -1, sy=index<2 ? 1 : -1;
+    const rest = {
+      shoulderX:sx*.31, shoulderY:sy*.22,
+      elbowX:sx*.63, elbowY:sy*.24,
+      x:sx*.38, y:sy*.52, blade:Math.atan2(-sy*.44,sx*.22),
+      length:.48, extension:0
+    };
+    if (!hit) return rest;
+    // Stagger only the visual follow-through. All four damage events stay simultaneous.
+    const t=hit.age-index*.018;
+    if (t<=0 || t>=.238) return rest;
+    const k=ease(t/.054)*(1-ease((t-.118)/.12));
+    const sweep=ease((t-.042)/.082);
+    const axis=hit.angle;
+    const dx=Math.cos(axis), dy=Math.sin(axis);
+    // Choose the nearest quadrant once per strike. Avoid swapping arms as the
+    // fighters pass one another or cross the -pi / pi boundary.
+    const quadrant=(index-Math.round(axis/(Math.PI/2))+4)%4;
+    const front=quadrant===0 || quadrant===3 ? 1 : -1;
+    const flank=quadrant<2 ? 1 : -1;
+    const radial=axis+(quadrant+.5)*Math.PI/2;
+    const swing=(sweep*2-1)*flank*front;
+    const wrist=radial+swing*.36;
+    const tx=hit.x-f.x, ty=hit.y-f.y;
+    const scale=Math.min(1,5/Math.max(.001,Math.hypot(tx,ty)));
+    const cx=tx*scale, cy=ty*scale;
+    const radius=.78+.10*swing*swing;
+    const spread=flank*(front>0 ? 1.18 : .57);
+    const turn=radial+Math.PI-rest.blade;
+    const shortTurn=Math.atan2(Math.sin(turn),Math.cos(turn));
+    const move=(from,to)=>from+(to-from)*k;
+    return {
+      shoulderX:rest.shoulderX, shoulderY:rest.shoulderY,
+      elbowX:move(rest.elbowX,cx*.48+dx*front*.28-dy*spread),
+      elbowY:move(rest.elbowY,cy*.48+dy*front*.28+dx*spread),
+      x:move(rest.x,cx+radius*Math.cos(wrist)),
+      y:move(rest.y,cy+radius*Math.sin(wrist)),
+      blade:rest.blade+(shortTurn-swing*.92)*k,
+      length:move(rest.length,.98), extension:k,
+      sweep, t, cx, cy, radial, slashDir:flank*front
+    };
+  }
   function pod(ctx, side, flash, tube=0) {
     ctx.save();
     ctx.lineJoin='round';
@@ -255,5 +304,6 @@ const Art = (() => {
     }
     ctx.restore();
   }
-  return { teams, oval, glow, path, portrait, body, sword, rifle, wounds, alloy, pod };
+  return { teams, oval, glow, path, portrait, body, sword, rifle, wounds, alloy, pod, armPose };
 })();
+if (typeof module !== 'undefined') module.exports = Art;

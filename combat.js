@@ -12,7 +12,7 @@ const Combat = (() => {
     samurai: { name: 'Samuri Man', hp: 2000 },
     target: { name: 'Target', hp: 9999 },
     majorJoe: { name: 'Major Joe', hp: 2000 },
-    robot333: { name: 'Robot - 333', hp: 2500 }
+    robot333: { name: 'Robot - 333', hp: 2250 }
   };
   const direction = (a, b) => Math.atan2(b.y - a.y, b.x - a.x);
   const distance = (a, b) => Math.hypot(b.y - a.y, b.x - a.x);
@@ -351,7 +351,7 @@ const Combat = (() => {
       const angle = direction(port,target);
       attackRange(m, port, 'rifle', { angle, width:.024, length:distance(port,target), life:.045 });
       m.projectiles.push({
-        type:'missile', side:f.side, x, y, angle, vx:32*Math.cos(angle), vy:32*Math.sin(angle), life:1
+        type:'missile', side:f.side, x, y, angle, vx:20*Math.cos(angle), vy:20*Math.sin(angle), life:1
       });
       pod.left--;
       pod.firedAt = m.time;
@@ -387,12 +387,14 @@ const Combat = (() => {
     if (arms.lock < 1 || arms.wait > 1e-9) return;
     const target = arms.target;
     arms.wait = .5;
-    attackRange(m, target, 'bladeZone', { reach:.72, angle:0, life:.16 });
+    const angle = direction(f,target);
+    attackRange(m, target, 'bladeZone', { reach:.72, angle:0, life:.11 });
     for (let i = 0; i < 4; i++) {
       damage(m, target, 8, true, 'dagger');
-      effectAt(m, 'dagger', target.x, target.y, f.side, .18, { angle:direction(f,target) + i*Math.PI/2 });
+      // One stroke per hit. Hold the attack axis through wall bounces and dashes.
+      effectAt(m, 'dagger', target.x, target.y, f.side, .3, { arm:i, angle, source:f, target });
     }
-    sound(m,'cut',f);
+    sound(m,'daggers',target);
   }
   function robotSkills(m, f) {
     // At 30 s the arms replace the pods before the second salvo can start.
@@ -532,7 +534,18 @@ const Combat = (() => {
         m.stop = Math.max(0, m.stop - step);
         continue;
       }
-      for (const e of m.fx) e.age += step;
+      for (const e of m.fx) {
+        e.age += step;
+        if (e.type !== 'dagger' || !e.target) continue;
+        // Finish a committed stroke at its last point instead of chasing a lost target.
+        const t=e.target, f=e.source;
+        if (!t.hp || t.smoke || f.stun || f.push || m.combo || distance(f,t)>5) {
+          e.target = null;
+        } else {
+          e.x = t.x;
+          e.y = t.y;
+        }
+      }
       m.fx = m.fx.filter(e => e.age < e.life);
       if (!m.over) tick(m);
     }
