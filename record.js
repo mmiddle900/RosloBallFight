@@ -2,7 +2,8 @@ const Recording = (() => {
   const $ = selector => document.querySelector(selector);
   const arena = $('#arena'), arm = $('#arm'), button = $('#record');
   const clips = $('#clips'), review = $('#review'), video = review.querySelector('video');
-  const formats = ['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/mp4','video/webm'];
+  const formats = ['video/mp4;codecs=avc1.42E028,mp4a.40.2','video/webm;codecs=vp8,opus','video/mp4','video/webm'];
+  const frameMs = 1000 / 30;
   const supported = !!(window.MediaRecorder && arena.captureStream &&
     (window.AudioContext || window.webkitAudioContext));
   let active, count = 0;
@@ -35,7 +36,9 @@ const Recording = (() => {
   // Compose a fixed 16:9 frame independent of the device's CSS size.
   function draw(session, result) {
     const c = session.ctx;
-    c.drawImage(session.background,0,0);
+    // The backdrop never changes. Only repaint the arena and header.
+    c.fillStyle='#0b0d21';
+    c.fillRect(480,0,960,150);
     c.drawImage(arena,500,150,920,920);
     function label(value,x,y,size,color,align='left') {
       c.fillStyle=color;
@@ -82,29 +85,31 @@ const Recording = (() => {
   function start() {
     if (!supported || active) return;
     const canvas=document.createElement('canvas');
-    canvas.width=1920;
-    canvas.height=1080;
-    const s={ctx:canvas.getContext('2d',{alpha:false}),last:0,
-      panels:[...document.querySelectorAll('.player')],background:canvas.cloneNode()};
+    canvas.height=Number($('#quality').value);
+    canvas.width=canvas.height*16/9;
+    const s={ctx:canvas.getContext('2d',{alpha:false}),next:0,
+      panels:[...document.querySelectorAll('.player')]};
     function release() {
       s.audio?.disconnect();
       s.stream?.getTracks().forEach(track=>track.stop());
     }
     try {
-      const bg=s.background.getContext('2d');
+      const bg=s.ctx;
+      bg.scale(canvas.height/1080,canvas.height/1080);
       bg.drawImage($('#scenery'),0,0,1920,1080);
       bg.fillStyle='#06071bc7';
       bg.fillRect(0,0,1920,1080);
       bg.fillStyle='#08091bee';
       bg.fillRect(480,0,960,1080);
-      s.stream=canvas.captureStream(30);
+      // Capture each completed draw without a second, unsynchronised timer.
+      s.stream=canvas.captureStream();
       s.audio=AudioFx.recordingOutput();
       s.stream.addTrack(s.audio.stream.getAudioTracks()[0]);
       const chunks=[];
       for (const mimeType of formats) {
         if (!MediaRecorder.isTypeSupported(mimeType)) continue;
         try {
-          s.rec=new MediaRecorder(s.stream,{mimeType,videoBitsPerSecond:8000000,audioBitsPerSecond:160000});
+          s.rec=new MediaRecorder(s.stream,{mimeType,videoBitsPerSecond:canvas.height===720 ? 4500000 : 8000000,audioBitsPerSecond:160000});
           break;
         } catch {}
       }
@@ -119,6 +124,7 @@ const Recording = (() => {
       };
       s.rec.start(1000);
       draw(s);
+      s.next=performance.now()+frameMs;
       active=s;
       button.classList.add('active');
       button.textContent='● 녹화 종료';
@@ -137,8 +143,9 @@ const Recording = (() => {
     },
     stop,
     paint(now) {
-      if (!active || now-active.last<30) return;
-      active.last=now;
+      if (!active || now+1<active.next) return;
+      // Preserve fractional frame time on 60/90/120/144 Hz screens.
+      active.next += frameMs * (1 + Math.floor((now+1-active.next)/frameMs));
       draw(active);
     },
     pause(paused) {
@@ -146,7 +153,10 @@ const Recording = (() => {
       if(!active) return;
       active.paused=paused;
       if(paused) active.rec.pause();
-      else active.rec.resume();
+      else {
+        active.next=performance.now();
+        active.rec.resume();
+      }
     },
     finish(result) {
       if(!active) { button.disabled=true; return; }

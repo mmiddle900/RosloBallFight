@@ -6,14 +6,14 @@
   <meta name="theme-color" content="#090b20">
   <title>Roslo Ball Fight</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="style.css?v=0.3.14">
-  <script defer src="combat.js?v=0.3.14"></script>
-  <script defer src="scenery.js?v=0.3.14"></script>
-  <script defer src="art.js?v=0.3.14"></script>
-  <script defer src="render.js?v=0.3.14"></script>
-  <script defer src="audio.js?v=0.3.14"></script>
-  <script defer src="record.js?v=0.3.14"></script>
-  <script defer src="game.js?v=0.3.14"></script>
+  <link rel="stylesheet" href="style.css?v=0.3.15">
+  <script defer src="combat.js?v=0.3.15"></script>
+  <script defer src="scenery.js?v=0.3.15"></script>
+  <script defer src="art.js?v=0.3.15"></script>
+  <script defer src="render.js?v=0.3.15"></script>
+  <script defer src="audio.js?v=0.3.15"></script>
+  <script defer src="record.js?v=0.3.15"></script>
+  <script defer src="game.js?v=0.3.15"></script>
 </head>
 <body>
   <svg class="sprites" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -76,6 +76,12 @@
       <div class="launch">
         <button id="start" class="primary"><svg><use href="#swords"/></svg>전투 시작</button>
         <label class="arm"><input type="checkbox" id="arm"> 전투 시작부터 녹화 · 게임 소리 포함</label>
+        <label style="display:block;text-align:center;font-size:14px;margin-top:8px">녹화 화질
+          <select id="quality" style="font:inherit;padding:4px;border-radius:6px;background:#171930;color:white">
+            <option value="720">720p · 부드럽게</option>
+            <option value="1080">1080p · 고화질</option>
+          </select>
+        </label>
         <p id="warning" role="status"></p>
       </div>
     </section>
