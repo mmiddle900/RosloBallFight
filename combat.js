@@ -123,7 +123,7 @@ const Combat = (() => {
     sound(m, 'rifle', f);
   }
   function explode(m, p) {
-    const reach = 3.5;
+    const reach = 2.5;
     attackRange(m, p, 'blast', { reach, angle: 0 });
     effect(m, 'explosion', p, .68, { radius: reach });
     sound(m, 'explosion', p);
@@ -159,8 +159,7 @@ const Combat = (() => {
       const wall = p.x <= radius || p.x >= size - radius || p.y <= radius || p.y >= size - radius;
       const target = m.fighters.find(f => f.side !== p.side && f.hp > 0 && !f.smoke &&
         Math.hypot(f.x - p.x, f.y - p.y) <= radius + .12);
-      const landed = p.type === 'grenade' && p.age > .02 && p.z <= 1e-9;
-      if (!(wall || target || landed)) continue;
+      if (!(wall || target)) continue;
       if (p.type === 'grenade') {
         explode(m, p);
       } else {
