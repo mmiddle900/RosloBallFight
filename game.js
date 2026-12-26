@@ -73,12 +73,15 @@
       for (const {key,value} of timers[f.side]) {
         const tenths = Math.ceil(f[key]*10 - 1e-8);
         let label = tenths > 0 ? (tenths/10).toFixed(1)+'초' : '준비';
+        const podsOff = key==='pods' && !f.salvo && !Combat.podsScheduled(f);
+        if (podsOff) label = '종료';
+        else if (key==='pods' && f.salvo) label = '연사 중';
         if (key==='release' && f.arms) {
-          label = f.arms.lock>=1-1e-9 ? '포착' : f.arms.lock>0 ? '인식 중' : '해방';
+          label = f.arms.lock===1 ? '포착' : f.arms.lock>0 ? '인식 중' : '해방';
         }
         if (value.textContent !== label) {
           value.textContent = label;
-          value.classList.toggle('ready', tenths <= 0);
+          value.classList.toggle('ready', !podsOff && tenths <= 0);
         }
       }
       if (match.combo?.attackers.includes(f)) skill = '안개 동화 ×' + Math.ceil(match.combo.ticks / 6);

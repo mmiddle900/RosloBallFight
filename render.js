@@ -106,13 +106,13 @@ const Arena = (() => {
   }
   // Hinged shoulders stay on the hull. Four wrists surround a locked target.
   function robotArms(f,m) {
-    const arms=f.arms, target=m.fighters[1-f.side];
+    const arms=f.arms, target=arms.target;
     const open=limit((m.time-arms.opened)*3.6,0,1);
     if (!open) return;
-    const active=!f.charge && !f.stun && !f.push && !target.smoke && !m.combo;
+    const active=target && !f.stun && !f.push && !target.smoke && !m.combo;
     const lock=active ? arms.lock : 0;
-    const reach=Math.hypot(target.x-f.x,target.y-f.y);
-    const aim=target.smoke ? Combat.facing(f) : Combat.direction(f,target);
+    const reach=active ? Math.hypot(target.x-f.x,target.y-f.y) : 0;
+    const aim=active ? Combat.direction(f,target) : Combat.facing(f);
     const extend=limit((lock-.88)/.12,0,1);
     const slice=arms.wait>0 ? Math.max(0,1-(.5-arms.wait)*5) : 0;
     ctx.save();
@@ -160,7 +160,8 @@ const Arena = (() => {
       path(ctx,'M-.86 -.17L-2.74 0L-.86 .17Z','#e1ffff');
       ctx.restore();
     }
-    const lifting=!dash && !target.smoke && f.pods<.22 && !f.stun && !f.push && !m.combo;
+    const lifting=Combat.podsScheduled(f) && !dash && !f.attack && !target.smoke &&
+      f.pods<.22 && !f.stun && !f.push && !m.combo;
     if (volley || lifting) {
       const k=volley?1:1-f.pods/.22;
       for (const sign of [-1,1]) {
@@ -586,7 +587,7 @@ const Arena = (() => {
       if(!f.hp || f.smoke>0) continue;
       const left=limit(f.x-.55,.03,8.87);
       let y=f.kind==='samurai' ? f.y-1.12 : f.kind==='majorJoe' ? f.y-.87 : f.y>.77 ? f.y-.71 : f.y+.62;
-      if (f.kind==='robot333' && (f.arms || f.salvo || f.pods<.22)) {
+      if (f.kind==='robot333' && (f.arms || f.salvo || (Combat.podsScheduled(f) && f.pods<.22))) {
         const gap=f.arms ? 1.54 : 1.24;
         y=f.y>gap+.03 ? f.y-gap : f.y+gap-.07;
       }

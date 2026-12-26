@@ -334,6 +334,8 @@ const Combat = (() => {
     sound(m, 'slash', f);
     damage(m, target, 250);
   }
+  // A cooldown ending on the release tick never opens the pods.
+  const podsScheduled = f => !f.arms && f.pods + 1e-9 < f.release;
   // Each pod has its own clock. Even a zero delay waits for the next simulation tick.
   function firePods(m, f, target) {
     const inside = v => Math.max(.08, Math.min(size-.08, v));
@@ -349,7 +351,7 @@ const Combat = (() => {
       const angle = direction(port,target);
       attackRange(m, port, 'rifle', { angle, width:.024, length:distance(port,target), life:.045 });
       m.projectiles.push({
-        type:'missile', side:f.side, x, y, angle, vx:16*Math.cos(angle), vy:16*Math.sin(angle), life:1
+        type:'missile', side:f.side, x, y, angle, vx:32*Math.cos(angle), vy:32*Math.sin(angle), life:1
       });
       pod.left--;
       pod.firedAt = m.time;
@@ -359,37 +361,31 @@ const Combat = (() => {
     if (fired) sound(m, 'missiles', f);
     if (f.salvo.every(pod => !pod.left)) f.salvo = null;
   }
-  function robotSkills(m, f) {
-    const target = m.fighters[1-f.side];
-    const inReach = !target.smoke && distance(f,target) <= 5;
-    if (f.arms && !inReach) {
-      f.arms.lock = 0;
-      f.arms.wait = 0;
-    }
-    if (f.stun || f.push || f.charge || f.dashEnded === m.time) return;
-    if (!f.metal && !target.smoke) {
-      const angle = direction(f,target);
-      f.metal = 8;
-      f.charge = { phase:'dash', angle, struck:false };
-      Object.assign(f, unit(angle));
-      sound(m,'bayonetDash',f);
-      metalStrike(m,f,target);
-      return;
-    }
-    if (!f.release && !f.arms) {
-      f.arms = { opened:m.time, lock:0, wait:0 };
-      sound(m,'unfold',f);
-    }
-    if (target.smoke) return;
-    if (!f.pods && !f.salvo) {
-      f.pods = 15;
-      f.salvo = [-1,1].map(bank => ({ bank, left:100, wait:0, firedAt:-1, tube:0 }));
-    }
-    if (f.salvo) firePods(m,f,target);
-    if (!f.arms || !inReach || f.arms.opened === m.time) return;
+  function robotArms(m, f) {
     const arms = f.arms;
-    arms.lock = Math.min(1, arms.lock + step);
-    if (arms.lock < 1 - 1e-9 || (arms.wait -= step) > 1e-9) return;
+    arms.wait = Math.max(0, arms.wait-step);
+    arms.target = null;
+    arms.lock = 0;
+    if (f.stun || f.push || arms.opened === m.time) return;
+
+    // Remember each individual opponent, even if another fighter has the same kind.
+    // Leaving range or entering mist only suspends tracking, never erases it.
+    let nearest = Infinity;
+    for (const enemy of m.fighters) {
+      if (enemy.side === f.side || !enemy.hp || enemy.smoke) continue;
+      const range = distance(f,enemy);
+      if (range > 5) continue;
+      const progress = (arms.recognition.get(enemy) || 0) + step;
+      const lock = progress >= 1 - 1e-9 ? 1 : progress;
+      arms.recognition.set(enemy,lock);
+      if (lock > arms.lock || (lock === arms.lock && range < nearest)) {
+        arms.target = enemy;
+        arms.lock = lock;
+        nearest = range;
+      }
+    }
+    if (arms.lock < 1 || arms.wait > 1e-9) return;
+    const target = arms.target;
     arms.wait = .5;
     attackRange(m, target, 'bladeZone', { reach:.72, angle:0, life:.16 });
     for (let i = 0; i < 4; i++) {
@@ -397,6 +393,35 @@ const Combat = (() => {
       effectAt(m, 'dagger', target.x, target.y, f.side, .18, { angle:direction(f,target) + i*Math.PI/2 });
     }
     sound(m,'cut',f);
+  }
+  function robotSkills(m, f) {
+    // At 30 s the arms replace the pods before the second salvo can start.
+    if (!f.release && !f.arms) {
+      f.salvo = null;
+      f.arms = { opened:m.time, recognition:new WeakMap(), target:null, lock:0, wait:0 };
+      sound(m,'unfold',f);
+    }
+    // Arms scan and strike independently, including on every tick of a sword dash.
+    if (f.arms) robotArms(m,f);
+    if (f.stun || f.push || f.charge || f.dashEnded === m.time) return;
+    const target = m.fighters[1-f.side];
+    if (target.smoke) return;
+    if (podsScheduled(f) && !f.salvo && !f.pods && !f.attack) {
+      f.pods = 15;
+      f.salvo = [-1,1].map(bank => ({ bank, left:100, wait:0, firedAt:-1, tube:0 }));
+    }
+    if (f.salvo) {
+      firePods(m,f,target);
+      return;
+    }
+    if (!f.metal) {
+      const angle = direction(f,target);
+      f.metal = 8;
+      f.charge = { phase:'dash', angle, struck:false };
+      Object.assign(f, unit(angle));
+      sound(m,'bayonetDash',f);
+      metalStrike(m,f,target);
+    }
   }
   function skills(m, f) {
     if (f.kind === 'robot333') return robotSkills(m, f);
@@ -512,6 +537,6 @@ const Combat = (() => {
       if (!m.over) tick(m);
     }
   }
-  return { create, advance, roster, size, radius, mistRadius, step, halfArc, inArc, inLine, facing, direction };
+  return { create, advance, roster, size, radius, mistRadius, step, halfArc, inArc, inLine, facing, direction, podsScheduled };
 })();
 if (typeof module !== 'undefined') module.exports = Combat;
