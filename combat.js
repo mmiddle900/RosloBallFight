@@ -144,6 +144,7 @@ const Combat = (() => {
         p.x = p.origin.x + p.vx * p.age;
         p.y = p.origin.y + p.initialVy * p.age + 9 * p.age * p.age;
         p.vy = p.initialVy + 18 * p.age;
+        p.z = p.vz * p.age - .5 * p.gravity * p.age * p.age;
         if (p.age >= p.duration) {
           p.age = p.duration;
           p.x = p.origin.x + p.vx * p.duration;
@@ -158,7 +159,7 @@ const Combat = (() => {
       const wall = p.x <= radius || p.x >= size - radius || p.y <= radius || p.y >= size - radius;
       const target = m.fighters.find(f => f.side !== p.side && f.hp > 0 && !f.smoke &&
         Math.hypot(f.x - p.x, f.y - p.y) <= radius + .12);
-      const landed = p.type === 'grenade' && p.age >= p.duration - 1e-9;
+      const landed = p.type === 'grenade' && p.age > .02 && p.z <= 1e-9;
       if (!(wall || target || landed)) continue;
       if (p.type === 'grenade') {
         explode(m, p);
@@ -234,7 +235,8 @@ const Combat = (() => {
       const vy = Math.sin(angle) * 2 / duration - 9 * duration;
       m.projectiles.push({
         type: 'grenade', age: 0, side: f.side, x: f.x, y: f.y,
-        origin: { x:f.x, y:f.y }, duration, initialVy:vy, vx, vy, life:Infinity
+        origin: { x:f.x, y:f.y }, duration, initialVy:vy, vx, vy,
+        z: 0, vz: 4, gravity: 12, life:Infinity
       });
       sound(m, 'grenade', f);
     }

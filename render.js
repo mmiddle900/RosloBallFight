@@ -211,7 +211,7 @@ const Arena = (() => {
   }
   function projectile(p) {
     ctx.save();
-    ctx.translate(p.x, p.y);
+    ctx.translate(p.x, p.y - (p.type === 'grenade' ? p.z * .28 : 0));
     if (p.type === 'bullet') {
       ctx.rotate(p.angle);
       const travel = Math.hypot(p.x-p.origin.x,p.y-p.origin.y);
@@ -222,6 +222,12 @@ const Arena = (() => {
         path(ctx,'M-.84 0L0 -.028L.12 0L0 .028Z','#fffaca');
       }
     } else {
+      if (p.z > .02) {
+        ctx.globalAlpha = .38;
+        ctx.fillStyle = '#090b12';
+        ctx.beginPath(); ctx.ellipse(0, p.z * .28, .22 + p.z*.04, .07, 0, 0, pi*2); ctx.fill();
+        ctx.globalAlpha = 1;
+      }
       // Reconstruct the last fraction of the arc using the integrator's gravity.
       const tail = Math.min(.23, p.age);
       for (let i=1;i<=9;i++) {
