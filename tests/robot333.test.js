@@ -217,12 +217,12 @@ test('a sword dash keeps scanning and can land all four blades on the same tick 
   assert.ok(r.charge);
   assert.equal(r.attack.type,'metal');
   assert.equal(r.arms.lock,1);
-  assert.equal(r.arms.wait,.5);
+  assert.equal(r.arms.wait,.1);
   assert.equal(t.hp,9999-250-4*8);
   assert.equal(m.fx.filter(e=>e.type==='dagger').length,4);
 });
 
-test('partial scans accumulate, completed scans persist, and re-entry respects the 0.5s cooldown', () => {
+test('partial scans accumulate, completed scans persist, and re-entry respects the 0.1s cooldown', () => {
   const {m,r,t}=duel();
   r.release=0;
   const hold=(n,range)=>holdAt(m,r,t,n,range);
@@ -236,7 +236,7 @@ test('partial scans accumulate, completed scans persist, and re-entry respects t
   hold(1);
   assert.equal(t.hp,9999-32);
   hold(10,5.01);
-  hold(49);
+  hold(1);
   assert.equal(t.hp,9999-32);
   hold(1);
   assert.equal(t.hp,9999-64);
@@ -312,34 +312,49 @@ test('simultaneous lethal sword attacks resolve as a draw', () => {
   assert.deepEqual(m.fighters.map(f=>f.hp),[0,0]);
 });
 
-test('each volley triggers four distinct knife strokes and finishes before the next hit', () => {
+test('all four arms cut every 12 ticks, reversing smoothly for ten volleys per second', () => {
   const {armPose}=require('../art.js');
   const {m,r,t}=duel();
   r.release=0;
   const blades=()=>m.fx.filter(e=>e.type==='dagger');
   holdAt(m,r,t,120,3);
   assert.equal(blades().length,0);
-  for (let volley=1;volley<=3;volley++) {
+  let previous;
+  for (let volley=1;volley<=10;volley++) {
     holdAt(m,r,t,1,3);
+    near(m.time,1+step+(volley-1)*.1);
     assert.equal(t.hp,9999-32*volley);
     assert.equal(m.sounds.filter(s=>s.type==='daggers').length,volley);
     assert.deepEqual(blades().map(e=>e.arm),[0,1,2,3]);
     for (const hit of blades()) {
       assert.equal(hit.source,r);
       assert.equal(hit.target,t);
-      const pose=age=>armPose(r,hit.arm,{...hit,age:age+hit.arm*.018});
-      const middle=pose(.083);
+      const pose=age=>armPose(r,hit.arm,{...hit,age});
+      if (previous) {
+        const end=previous[hit.arm], next=pose(0);
+        for (const key of ['x','y','elbowX','elbowY','extension','blade']) near(next[key],end[key]);
+        assert.equal(next.slashDir,-end.slashDir);
+      }
+      const center=.05+hit.arm*.007;
+      const middle=pose(center);
       near(middle.extension,1);
       const tipX=r.x+middle.x+Math.cos(middle.blade)*middle.length;
       const tipY=r.y+middle.y+Math.sin(middle.blade)*middle.length;
       assert.ok(Math.hypot(tipX-t.x,tipY-t.y)<.25);
-      assert.ok(Math.abs(pose(.112).blade-pose(.054).blade)>1);
-      assert.deepEqual(pose(.24),armPose(r,hit.arm));
+      assert.ok(Math.abs(pose(center+.02).blade-pose(center-.02).blade)>1);
+      assert.deepEqual(pose(.19),armPose(r,hit.arm));
     }
-    holdAt(m,r,t,59,3);
-    assert.equal(blades().length,0);
+    previous=blades().map(hit=>armPose(r,hit.arm,{...hit,age:.1}));
+    holdAt(m,r,t,11,3);
+    assert.equal(blades().length,4);
     assert.equal(t.hp,9999-32*volley);
   }
+  holdAt(m,r,t,13,5.1);
+  assert.equal(blades().length,0);
+  assert.equal(t.hp,9999-320);
+  holdAt(m,r,t,1,3);
+  assert.equal(blades().length,4);
+  assert.ok(blades().every(hit=>!hit.from));
 });
 
 test('parked arms stay tucked against the hull regardless of facing or wall reflections', () => {
@@ -371,7 +386,8 @@ test('a lost target cannot pull a retracting arm to a new spot or retrigger it',
   t.y=.51;
   ticks(m,1);
   assert.equal(hit.target,null);
-  t.x=8.9;
+  // The robot is moving right. Keep this target beyond five cells throughout.
+  t.x=.6;
   t.y=8.9;
   ticks(m,10);
   assert.deepEqual([hit.x,hit.y],point);
@@ -380,4 +396,25 @@ test('a lost target cannot pull a retracting arm to a new spot or retrigger it',
   ticks(m,25);
   assert.equal(m.fx.some(e=>e.type==='dagger'),false);
   assert.equal(t.hp,9999-32);
+});
+
+test('a brief exit and re-entry resumes at the retracting pose without a jump', () => {
+  const {armPose}=require('../art.js');
+  const {m,r,t}=duel();
+  r.release=0;
+  holdAt(m,r,t,121,3);
+  const hit=m.fx.find(e=>e.type==='dagger');
+  t.x=.51;
+  t.y=.51;
+  ticks(m,16);
+  assert.equal(hit.target,null);
+  assert.equal(t.hp,9999-32);
+  t.x=r.x;
+  t.y=r.y+3;
+  ticks(m,1);
+  const next=m.fx.find(e=>e.type==='dagger');
+  assert.equal(t.hp,9999-64);
+  const last=armPose(r,0,hit), first=armPose(r,0,next);
+  assert.ok(last.extension>0 && last.extension<1);
+  for (const key of ['x','y','elbowX','elbowY','blade']) near(first[key],last[key]);
 });

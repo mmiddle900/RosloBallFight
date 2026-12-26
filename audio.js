@@ -135,11 +135,10 @@ const AudioFx = (() => {
       noise(.3, .08, 680, 'lowpass');
       tone(120, 42, .28, .05, 'sine');
     } else if (type === 'daggers') {
-      for (let i=0; i<4; i++) {
-        const offset=.042+i*.018;
-        noise(.066,.049,2400+i*480,'highpass',offset);
-        tone(2400-i*160,470,.067,.032,'triangle',offset);
-      }
+      // One short, layered swish per four-knife beat, clear of the return stroke.
+      noise(.066,.082,2650,'highpass',.019);
+      noise(.048,.088,4850,'bandpass',.039);
+      tone(2350,480,.052,.035,'triangle',.037);
     } else if (type === 'cut') {
       noise(.07, .05, 3000, 'highpass');
       tone(2100, 650, .08, .03, 'triangle');

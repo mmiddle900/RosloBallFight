@@ -99,11 +99,15 @@ const Art = (() => {
       length:.48, extension:0
     };
     if (!hit) return rest;
-    // Stagger only the visual follow-through. All four damage events stay simultaneous.
-    const t=hit.age-index*.018;
-    if (t<=0 || t>=.238) return rest;
-    const k=ease(t/.054)*(1-ease((t-.118)/.12));
-    const sweep=ease((t-.042)/.082);
+    const t=hit.age, life=hit.life ?? .19;
+    if (t>=life || (!hit.from && t<=0)) return rest;
+    // Reach once, then cut back and forth. Only retract after a missed beat.
+    const held=age=>ease((life-age)/.09);
+    const start=hit.from ? held(hit.from.age) : 0;
+    const reach=ease(t/.036);
+    const k=(start+(1-start)*reach)*held(t);
+    const cut=t-.027-index*.007;
+    const sweep=ease(cut/.046);
     const axis=hit.angle;
     const dx=Math.cos(axis), dy=Math.sin(axis);
     // Choose the nearest quadrant once per strike. Avoid swapping arms as the
@@ -112,9 +116,12 @@ const Art = (() => {
     const front=quadrant===0 || quadrant===3 ? 1 : -1;
     const flank=quadrant<2 ? 1 : -1;
     const radial=axis+(quadrant+.5)*Math.PI/2;
-    const swing=(sweep*2-1)*flank*front;
+    const slashDir=flank*front*(hit.reverse ? -1 : 1);
+    const swing=(sweep*2-1)*slashDir;
     const wrist=radial+swing*.36;
-    const tx=hit.x-f.x, ty=hit.y-f.y;
+    // If tracking briefly broke, blend from the last valid contact point.
+    const tx=hit.x-f.x+(hit.from ? (hit.from.x-hit.x)*(1-reach) : 0);
+    const ty=hit.y-f.y+(hit.from ? (hit.from.y-hit.y)*(1-reach) : 0);
     const scale=Math.min(1,5/Math.max(.001,Math.hypot(tx,ty)));
     const cx=tx*scale, cy=ty*scale;
     const radius=.78+.10*swing*swing;
@@ -130,7 +137,7 @@ const Art = (() => {
       y:move(rest.y,cy+radius*Math.sin(wrist)),
       blade:rest.blade+(shortTurn-swing*.92)*k,
       length:move(rest.length,.98), extension:k,
-      sweep, t, cx, cy, radial, slashDir:flank*front
+      sweep, cut, cx, cy, radial, slashDir
     };
   }
   function pod(ctx, side, flash, tube=0) {

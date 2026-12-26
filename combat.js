@@ -5,6 +5,7 @@ const Combat = (() => {
   const mistRadius = 1;
   const speed = 8;
   const step = 1 / 120;
+  const daggerInterval = .1;
   const halfArc = Math.PI * 75 / 180;
   const rangeLife = 0.34;
   const bleedDamagePerStack = 1;
@@ -84,7 +85,8 @@ const Combat = (() => {
     }
     const heavy = amount >= 300;
     if (!light) effect(m, 'impact', target, 0.31, { heavy });
-    effect(m, 'damage', target, light ? .38 : .87, { amount, light, group, count: 1 });
+    const numberLife = group === 'dagger' ? .22 : light ? .38 : .87;
+    effect(m, 'damage', target, numberLife, { amount, light, group, count: 1 });
     // Normal 150-damage attacks do not pause the simulation; only heavy hits use hitstop.
     m.stop = Math.max(m.stop, heavy ? 0.12 : 0);
     m.shake = Math.max(m.shake, heavy ? 0.26 : light ? .022 : 0.16);
@@ -386,13 +388,19 @@ const Combat = (() => {
     }
     if (arms.lock < 1 || arms.wait > 1e-9) return;
     const target = arms.target;
-    arms.wait = .5;
-    const angle = direction(f,target);
-    attackRange(m, target, 'bladeZone', { reach:.72, angle:0, life:.11 });
+    arms.wait = daggerInterval;
+    // Keep just one stroke per joint. A follow-up reverses the blade from
+    // its last position, even if the robot bounced during the previous cut.
+    const old = m.fx.find(e => e.type === 'dagger' && e.source === f);
+    const angle = old ? old.angle : direction(f,target);
+    const from = old && { x:old.x, y:old.y, age:old.age };
+    if (old) m.fx = m.fx.filter(e => e.type !== 'dagger' || e.source !== f);
+    attackRange(m, target, 'bladeZone', { reach:.72, angle:0, life:.065 });
     for (let i = 0; i < 4; i++) {
       damage(m, target, 8, true, 'dagger');
-      // One stroke per hit. Hold the attack axis through wall bounces and dashes.
-      effectAt(m, 'dagger', target.x, target.y, f.side, .3, { arm:i, angle, source:f, target });
+      effectAt(m, 'dagger', target.x, target.y, f.side, daggerInterval+.09, {
+        arm:i, angle, source:f, target, from, reverse:old ? !old.reverse : false
+      });
     }
     sound(m,'daggers',target);
   }

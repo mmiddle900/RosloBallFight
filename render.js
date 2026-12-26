@@ -131,19 +131,19 @@ const Arena = (() => {
   function daggerBlade(f,a) {
     ctx.save();
     ctx.translate(f.x,f.y);
-    if (a.t>.042 && a.t<.166) {
-      // A tapered, crossed stroke follows the knife tip through the enemy.
-      const fade=limit((.166-a.t)/.074,0,1);
+    if (a.cut>0 && a.cut<.073) {
+      // Leave space for the return cut on the next tenth of a second.
+      const fade=limit((.073-a.cut)/.033,0,1);
       const end=2*a.sweep-1;
-      const start=Math.max(-1,end-1.64);
+      const start=Math.max(-1,end-1.86);
       const curve=y=>-.13+.30*y*y;
       ctx.save();
       ctx.translate(a.cx,a.cy);
       ctx.rotate(a.radial);
-      ctx.scale(1,a.slashDir);
+      ctx.scale(1,a.slashDir*1.15);
       const middle=(start+end)*.5;
       const bend=-.13+.30*start*end;
-      for (const [width,color,opacity] of [[.28,'#169cf8',.35],[.14,'#62eeff',.92],[.06,'#ffffff',1]]) {
+      for (const [width,color,opacity] of [[.24,'#169cf8',.33],[.117,'#62eeff',.92],[.052,'#ffffff',1]]) {
         ctx.globalAlpha=fade*opacity;
         ctx.beginPath();
         ctx.moveTo(curve(start),start);
@@ -478,7 +478,7 @@ const Arena = (() => {
     ctx.strokeStyle = '#ff6874';
     ctx.lineWidth = .018;
     if (e.shape === 'blast' || e.shape === 'mist' || e.shape === 'bladeZone') {
-      ctx.globalAlpha = fade * .32;
+      ctx.globalAlpha = fade * (e.shape === 'bladeZone' ? .16 : .32);
       oval(ctx,0,0,e.reach,e.reach,'#ff233b','#ff7676',.04);
     } else if (e.shape === 'rifle') {
       ctx.globalAlpha = fade * .30;
