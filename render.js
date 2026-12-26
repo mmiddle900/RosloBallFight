@@ -211,6 +211,7 @@ const Arena = (() => {
   }
   function projectile(p) {
     ctx.save();
+    if (p.landed) ctx.globalAlpha = Math.max(0, 1 - p.landedAge / .2);
     ctx.translate(p.x, p.y - (p.type === 'grenade' ? p.z * .28 : 0));
     if (p.type === 'bullet') {
       ctx.rotate(p.angle);
@@ -310,6 +311,19 @@ const Arena = (() => {
       ctx.fill();
     }
   }
+  function groundDust(e,p) {
+    ctx.globalAlpha = (1-p) * .5;
+    ctx.strokeStyle = '#b79a70';
+    ctx.lineWidth = .035;
+    ctx.beginPath();
+    ctx.ellipse(0,0,.18+p*.65,.06+p*.18,0,0,pi*2);
+    ctx.stroke();
+    for (let i=0;i<5;i++) {
+      ctx.rotate(2.4);
+      ctx.fillStyle = '#d6b27a';
+      ctx.fillRect(.15+p*.4,-.025,.12,.05);
+    }
+  }
   function sparks(e,p) {
     const heavy = e.type==='bayonetHit';
     ctx.rotate(e.angle);
@@ -395,6 +409,7 @@ const Arena = (() => {
     if(e.type==='rush') rush(e,p);
     if(e.type==='brass') brass(e,p);
     if(e.type==='spark' || e.type==='bayonetHit') sparks(e,p);
+    if(e.type==='groundDust') groundDust(e,p);
     if(e.type==='cloud') cloud(e.age,1.6+p*1.8,e.side);
     if(e.type==='cut') {
       ctx.rotate(e.angle);
@@ -435,7 +450,7 @@ const Arena = (() => {
     for(const e of m.fx) if(['range','slash','thrust','cloud','explosion','rush'].includes(e.type)) effect(e);
     for(const p of m.projectiles) projectile(p);
     for(const f of m.fighters) character(f,m);
-    for(const e of m.fx) if(['impact','cut','brass','spark','bayonetHit'].includes(e.type)) effect(e);
+    for(const e of m.fx) if(['impact','cut','brass','spark','bayonetHit','groundDust'].includes(e.type)) effect(e);
     for(const f of m.fighters) {
       if(!f.hp || f.smoke>0) continue;
       const left=limit(f.x-.55,.03,8.87);

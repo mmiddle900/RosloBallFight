@@ -161,7 +161,13 @@ const Combat = (() => {
         Math.hypot(f.x - p.x, f.y - p.y) <= radius + .12);
       const landed = p.type === 'grenade' && p.age >= p.duration - 1e-9;
       if (landed && !wall && !target) {
-        m.projectiles.splice(i, 1);
+        if (!p.landed) {
+          p.landed = true;
+          p.landedAge = 0;
+          effectAt(m, 'groundDust', p.x, p.y, p.side, .2);
+        }
+        p.landedAge += step;
+        if (p.landedAge >= .2) m.projectiles.splice(i, 1);
         continue;
       }
       if (!(wall || target)) continue;
