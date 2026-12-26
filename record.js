@@ -2,7 +2,7 @@ const Recording = (() => {
   const $ = selector => document.querySelector(selector);
   const arena = $('#arena'), arm = $('#arm'), button = $('#record');
   const clips = $('#clips'), review = $('#review'), video = review.querySelector('video');
-  const formats = ['video/mp4;codecs=avc1.42E028,mp4a.40.2','video/webm;codecs=vp8,opus','video/mp4','video/webm'];
+  const formats = ['video/mp4;codecs=avc1.42E028,mp4a.40.2','video/mp4;codecs=avc1,mp4a.40.2','video/webm;codecs=vp8,opus','video/webm'];
   const frameMs = 1000 / 30;
   const supported = !!(window.MediaRecorder && arena.captureStream &&
     (window.AudioContext || window.webkitAudioContext));
@@ -15,15 +15,60 @@ const Recording = (() => {
     arm.disabled = button.disabled = true;
     arm.parentNode.textContent = '이 브라우저에서는 녹화를 지원하지 않습니다.';
   }
-  function publish(data, type) {
-    const file = new Blob(data,{type});
+  // Finalize fragmented recordings locally, copying compressed packets without re-encoding.
+  async function publish(data, mime) {
+    const type = mime.split(';')[0];
+    let file = new Blob(data,{type});
+    let label = type.includes('mp4') ? 'MP4' : 'WebM';
+    if (file.size) {
+      notice('유튜브용 영상 정리 중…');
+      let input;
+      try {
+        const m = await Promise.race([
+          import('https://cdn.jsdelivr.net/npm/mediabunny@1.24.0/+esm'),
+          new Promise((_,reject)=>setTimeout(()=>reject(Error('Module timeout')),15000))
+        ]);
+        input = new m.Input({source:new m.BlobSource(file), formats:m.ALL_FORMATS});
+        const tracks = [await input.getPrimaryVideoTrack(), await input.getPrimaryAudioTrack()];
+        if (!tracks.every(Boolean)) throw Error('Missing track');
+        const target = new m.BufferTarget();
+        const format = type.includes('mp4') ? new m.Mp4OutputFormat({fastStart:'in-memory'}) : new m.WebMOutputFormat();
+        const output = new m.Output({format,target});
+        const sources = [new m.EncodedVideoPacketSource(tracks[0].codec),
+                         new m.EncodedAudioPacketSource(tracks[1].codec)];
+        output.addVideoTrack(sources[0]);
+        output.addAudioTrack(sources[1]);
+        await output.start();
+        await Promise.all(tracks.map(async (track,i) => {
+          const sink = new m.EncodedPacketSink(track);
+          const decoderConfig = await track.getDecoderConfig();
+          let first = true;
+          for await (const packet of sink.packets()) {
+            await sources[i].add(packet, first ? {decoderConfig} : undefined);
+            first = false;
+          }
+          sources[i].close();
+          if (first) throw Error('Empty track');
+        }));
+        await output.finalize();
+        if (!target.buffer?.byteLength) throw Error('Empty output');
+        file = new Blob([target.buffer],{type});
+        label += ' · 유튜브용';
+      } catch (error) {
+        console.warn('Video finalization failed',error);
+        label += ' · 원본 (정리 실패)';
+      } finally {
+        input?.dispose?.();
+      }
+    }
     if (!file.size) return notice('녹화 파일이 비어 있습니다.');
     const url = URL.createObjectURL(file);
     const name = 'RosloBallFight-' + Date.now() + (type.includes('mp4') ? '.mp4' : '.webm');
     const open = document.createElement('button');
-    open.textContent = '영상 ' + (++count) + ' · 미리보기 및 저장';
+    open.textContent = '영상 ' + (++count) + ' · ' + label + ' · 저장';
     open.onclick = () => {
       video.src = url;
+      review.querySelector('a').textContent = label + ' 저장';
       review.querySelector('a').href = url;
       review.querySelector('a').download = name;
       review.showModal();
