@@ -222,7 +222,7 @@ test('mist blocks rifle and blast damage including wounds', () => {
   const g=m.projectiles.find(p=>p.type==='grenade');
   t.smoke=2;
   Object.assign(g,{origin:{x:t.x,y:t.y},age:0,life:step});
-  ticks(m,12);
+  ticks(m,84);
   assert.ok(m.fx.some(e=>e.type==='explosion'));
   assert.equal(m.sounds.filter(e=>e.type==='rifle').length,1);
   assert.equal(t.hp,2000);
