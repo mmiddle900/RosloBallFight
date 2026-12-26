@@ -150,6 +150,7 @@ test('Joe fires at 10 Hz, deals 5 and leaves a short trail without continuous sh
   near(Math.hypot(shot.vx,shot.vy),50);
   near(shot.angle,joe.aim);
   assert.equal(joe.hp,2000);
+  assert.ok(m.time-joe.thrownAt > .76);
   ticks(m,8);
   assert.equal(t.hp,9994);
   assert.equal(t.wounds.length,1);
@@ -168,6 +169,7 @@ test('grenade follows its arc, bursts at a wall, and stuns only within 3.5 cells
     advance(m,step);
     const g=m.projectiles[0];
     assert.equal(joe.grenade,8);
+    assert.equal(joe.thrownAt,m.time);
     near(g.vy,-6);
     advance(m,step);
     near(g.vy,-6+18*step);

@@ -56,7 +56,7 @@
       else if (f.pin) skill = '고정';
       else if (f.stun) skill = '기절';
       else if (f.charge) skill = f.charge.phase === 'prepare' ? '돌격 준비' : '총검 돌격';
-      else if (f.kind === 'majorJoe' && f.grenade > 7.24) skill = '수류탄';
+      else if (f.kind === 'majorJoe' && match.time - f.thrownAt < .76) skill = '수류탄';
       else if (f.attack) skill = f.attack.type==='thrust' ? '찌르기' : '베기';
       const line = [skill, f.bleed ? '출혈 '+f.bleed : ''].filter(Boolean).join(' · ');
       const action = panel.querySelector('.action');

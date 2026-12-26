@@ -21,7 +21,7 @@ const Combat = (() => {
       kind, side, x: side ? 8 : 2, y: 5, ...unit(Math.random() * 2 * Math.PI),
       hp: roster[kind].hp, maxHp: roster[kind].hp, bleed: 0, bleedTimer: 0, wounds: [],
       slash: 3, mist: 10, thrust: 8, smoke: 0, used: false,
-      rifle: 0, grenade: 8, bayonet: 12, charge: null, dashEnded: -1, stun: 0, pin: 0, aim: null,
+      rifle: 0, grenade: 8, thrownAt: -1, bayonet: 12, charge: null, dashEnded: -1, stun: 0, pin: 0, aim: null,
       attack: null, push: null, flash: 0
     };
   }
@@ -216,6 +216,7 @@ const Combat = (() => {
     }
     if (f.grenade <= 0) {
       f.grenade = 8;
+      f.thrownAt = m.time;
       const angle = direction(f, target);
       m.projectiles.push({
         type: 'grenade', age: 0, side: f.side, x: f.x, y: f.y,
