@@ -128,7 +128,7 @@ const Combat = (() => {
     effect(m, 'explosion', p, .68, { radius: reach });
     sound(m, 'explosion', p);
     for (const target of m.fighters) {
-      if (target.side === p.side || !target.hp) continue;
+      if (target.side === p.side || !target.hp || target.smoke) continue;
       if (distance(target, p) <= reach) {
         damage(m, target, 250);
         target.stun = Math.max(target.stun, .5);
@@ -138,39 +138,27 @@ const Combat = (() => {
   function updateProjectiles(m) {
     for (let i = m.projectiles.length - 1; i >= 0; i--) {
       const p = m.projectiles[i];
-      p.life -= step;
-      if (p.type === 'grenade') {
-        p.age = Math.min(p.duration, p.age + step);
-        p.x = p.origin.x + p.vx * p.age;
+      const grenade = p.type === 'grenade';
+      if (grenade) {
+        // Only horizontal travel is capped. Gravity continues to the arena edge.
+        p.age += step;
+        p.x = p.origin.x + p.vx * Math.min(p.duration, p.age);
         p.y = p.origin.y + p.initialVy * p.age + 9 * p.age * p.age;
         p.vy = p.initialVy + 18 * p.age;
-        p.z = p.vz * p.age - .5 * p.gravity * p.age * p.age;
-        if (p.age >= p.duration) {
-          p.age = p.duration;
-          p.x = p.origin.x + p.vx * p.duration;
-          p.y = p.origin.y + p.initialVy * p.duration + 9 * p.duration * p.duration;
-          p.vx = 0;
-          p.vy = 0;
-        }
       } else {
+        p.life -= step;
         p.x += p.vx * step;
         p.y += p.vy * step;
       }
-      const wall = p.x <= radius || p.x >= size - radius || p.y <= radius || p.y >= size - radius;
-      const target = m.fighters.find(f => f.side !== p.side && f.hp > 0 && !f.smoke &&
-        Math.hypot(f.x - p.x, f.y - p.y) <= radius + .12);
-      const landed = p.type === 'grenade' && p.age >= p.duration - 1e-9;
-      if (landed && !wall && !target) {
-        if (!p.landed) {
-          p.landed = true;
-          p.landedAge = 0;
-          effectAt(m, 'groundDust', p.x, p.y, p.side, .2);
-        }
-        p.landedAge += step;
-        if (p.landedAge >= .2) m.projectiles.splice(i, 1);
-        continue;
+      const edge = grenade ? .19 : radius;
+      const wall = p.x <= edge || p.x >= size-edge || p.y <= edge || p.y >= size-edge;
+      if (grenade && wall) {
+        p.x = Math.max(edge, Math.min(size-edge, p.x));
+        p.y = Math.max(edge, Math.min(size-edge, p.y));
       }
-      if (!(wall || target)) continue;
+      const target = m.fighters.find(f => f.side !== p.side && f.hp > 0 && !f.smoke &&
+        distance(f,p) <= radius + (grenade ? edge : .12));
+      if (!(wall || target || (!grenade && p.life <= 0))) continue;
       if (p.type === 'grenade') {
         explode(m, p);
       } else {
@@ -245,8 +233,7 @@ const Combat = (() => {
       const vy = Math.sin(angle) * 2 / duration - 9 * duration;
       m.projectiles.push({
         type: 'grenade', age: 0, side: f.side, x: f.x, y: f.y,
-        origin: { x:f.x, y:f.y }, duration, initialVy:vy, vx, vy,
-        z: 0, vz: 4, gravity: 12, life:Infinity
+        origin: { x:f.x, y:f.y }, duration, initialVy:vy, vx, vy
       });
       sound(m, 'grenade', f);
     }

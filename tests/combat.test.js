@@ -162,7 +162,7 @@ test('Joe fires at 10 Hz, deals 5 and leaves a short trail without continuous sh
   assert.equal(m.sounds[1].type,'rifle');
 });
 
-test('grenade follows its arc, bursts at a wall, and stuns only within 3.5 cells', () => {
+test('grenade follows its arc, bursts at a wall, and stuns only within 2.5 cells', () => {
   for(const inside of [true,false]){
     const {m,joe,t}=soldier();
     Object.assign(joe,{grenade:0,rifle:2});
@@ -173,12 +173,12 @@ test('grenade follows its arc, bursts at a wall, and stuns only within 3.5 cells
     near(g.vy,-6);
     advance(m,step);
     near(g.vy,-6+18*step);
-    Object.assign(t,{x:inside ? 6.2 : 5.8,dx:0,dy:1});
-    Object.assign(g,{origin:{x:9.6,y:t.y},age:0,initialVy:0});
+    Object.assign(t,{x:inside ? 7.4 : 7.2,dx:0,dy:1});
+    Object.assign(g,{origin:{x:9.8,y:t.y},age:0,initialVy:0});
     advance(m,step);
     assert.equal(m.projectiles.length,0);
-    assert.equal(t.hp,9999);
-    assert.equal(t.stun,0);
+    assert.equal(t.hp,inside ? 9749 : 9999);
+    assert.equal(t.stun,inside ? .5 : 0);
     assert.equal(m.fx.find(e=>e.shape==='blast').reach,2.5);
     assert.deepEqual(m.sounds.map(e=>e.type),['grenade','explosion']);
   }
@@ -221,7 +221,7 @@ test('mist blocks rifle and blast damage including wounds', () => {
   advance(m,step);
   const g=m.projectiles.find(p=>p.type==='grenade');
   t.smoke=2;
-  Object.assign(g,{origin:{x:9.6,y:t.y},age:0,life:Infinity});
+  Object.assign(g,{origin:{x:9.8,y:t.y},age:0,life:Infinity});
   ticks(m,84);
   assert.equal(m.fx.some(e=>e.type==='explosion'),false);
   assert.equal(m.sounds.filter(e=>e.type==='rifle').length,1);
@@ -244,7 +244,7 @@ test('unseen samurai cannot trigger targeting, and is reacquired after mist', ()
   assert.equal(joe.charge,null);
 });
 
-test('grenade stops two cells ahead without exploding until wall or character contact', () => {
+test('grenade keeps falling past two cells until impact at the bottom wall', () => {
   for (const angle of [0,Math.PI/2,Math.PI,-Math.PI/2]) {
     const {m,joe,t}=soldier();
     Object.assign(joe,{x:5,y:5,grenade:0,rifle:10,stun:.1});
@@ -258,7 +258,17 @@ test('grenade stops two cells ahead without exploding until wall or character co
     near(g.x-origin.x,2*Math.cos(aim));
     near(g.y-origin.y,2*Math.sin(aim));
     assert.equal(m.projectiles.length,1);
-    assert.equal(m.fx.some(e=>e.type==='explosion'),false);
+    const x=g.x;
+    for(let i=0;i<150 && m.projectiles.includes(g);i++){
+      const y=g.y;
+      advance(m,step);
+      near(g.x,x);
+      assert.ok(g.y>y);
+    }
+    assert.ok(!m.projectiles.includes(g));
+    near(g.y,9.81);
+    near(m.fx.find(e=>e.type==='explosion').y,9.81);
+    assert.equal(m.sounds.filter(e=>e.type==='explosion').length,1);
   }
 });
 
