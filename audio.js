@@ -135,7 +135,7 @@ const AudioFx = (() => {
   function recordingOutput() {
     const output = ensure().createMediaStreamDestination();
     master.connect(output);
-    return {stream:output.stream, disconnect:()=>master.disconnect(output)};
+    return {time:()=>context.currentTime, stream:output.stream, disconnect:()=>master.disconnect(output)};
   }
   return { unlock: ensure, play, recordingOutput };
 })();

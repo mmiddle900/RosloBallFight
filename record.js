@@ -15,8 +15,14 @@ const Recording = (() => {
     arm.disabled = button.disabled = true;
     arm.parentNode.textContent = '이 브라우저에서는 녹화를 지원하지 않습니다.';
   }
+  function videoScale(elapsed, span) {
+    // Ignore normal capture jitter and discontinuities such as a dropped tail.
+    if (span <= 0 || Math.abs(elapsed-span) < .065) return 1;
+    const rate = elapsed/span;
+    return rate >= .97 && rate <= 1.03 ? rate : 1;
+  }
   // Finalize fragmented recordings locally, copying compressed packets without re-encoding.
-  async function publish(data, mime) {
+  async function publish(data, mime, elapsed) {
     const type = mime.split(';')[0];
     let file = new Blob(data,{type});
     let label = type.includes('mp4') ? 'MP4' : 'WebM';
@@ -31,6 +37,18 @@ const Recording = (() => {
         input = new m.Input({source:new m.BlobSource(file), formats:m.ALL_FORMATS});
         const tracks = [await input.getPrimaryVideoTrack(), await input.getPrimaryAudioTrack()];
         if (!tracks.every(Boolean)) throw Error('Missing track');
+        // Compare last frame onset with the actual audio clock at capture.
+        // Do not stretch video through the still winner screen or a paused tail.
+        const starts = await Promise.all(tracks.map(t=>t.getFirstTimestamp()));
+        let scale = 1;
+        if (elapsed > 3) {
+          const sink = new m.EncodedPacketSink(tracks[0]);
+          let last = starts[0];
+          for await (const p of sink.packets(undefined,undefined,{metadataOnly:true})) {
+            last = Math.max(last,p.timestamp);
+          }
+          scale = videoScale(elapsed,last-starts[0]);
+        }
         const target = new m.BufferTarget();
         const format = type.includes('mp4') ? new m.Mp4OutputFormat({fastStart:'in-memory'}) : new m.WebMOutputFormat();
         const output = new m.Output({format,target});
@@ -44,7 +62,12 @@ const Recording = (() => {
           const decoderConfig = await track.getDecoderConfig();
           let first = true;
           for await (const packet of sink.packets()) {
-            await sources[i].add(packet, first ? {decoderConfig} : undefined);
+            const rate = i === 0 ? scale : 1;
+            const aligned = packet.clone({
+              timestamp:(packet.timestamp-starts[i])*rate,
+              duration:packet.duration*rate
+            });
+            await sources[i].add(aligned, first ? {decoderConfig} : undefined);
             first = false;
           }
           sources[i].close();
@@ -80,6 +103,7 @@ const Recording = (() => {
 
   // Compose a fixed 16:9 frame independent of the device's CSS size.
   function draw(session, result) {
+    session.lastFrame = session.audio.time()-session.origin;
     const c = session.ctx;
     // The backdrop never changes. Only repaint the arena and header.
     c.fillStyle='#0b0d21';
@@ -165,11 +189,12 @@ const Recording = (() => {
         release();
         if(active===s) stop();
         if(s.failed) notice('녹화 오류가 발생했습니다. 다른 브라우저에서 시도해 주세요.');
-        else publish(chunks,chunks[0]?.type || s.rec.mimeType);
+        else publish(chunks,chunks[0]?.type || s.rec.mimeType,s.lastFrame);
       };
+      s.origin=s.audio.time();
       s.rec.start(1000);
       draw(s);
-      s.next=performance.now()+frameMs;
+      s.next=frameMs;
       active=s;
       button.classList.add('active');
       button.textContent='● 녹화 종료';
@@ -187,8 +212,10 @@ const Recording = (() => {
       if(arm.checked) start();
     },
     stop,
-    paint(now) {
-      if (!active || now+1<active.next) return;
+    paint() {
+      if (!active || active.paused || active.ended) return;
+      const now=(active.audio.time()-active.origin)*1000;
+      if (now+1<active.next) return;
       // Preserve fractional frame time on 60/90/120/144 Hz screens.
       active.next += frameMs * (1 + Math.floor((now+1-active.next)/frameMs));
       draw(active);
@@ -196,11 +223,16 @@ const Recording = (() => {
     pause(paused) {
       button.disabled=!supported || (paused && !active);
       if(!active) return;
+      if (!!active.paused===paused) return;
       active.paused=paused;
-      if(paused) active.rec.pause();
-      else {
-        active.next=performance.now();
+      if(paused) {
+        active.pauseAt=active.audio.time();
+        active.rec.pause();
+      } else {
+        active.origin+=active.audio.time()-active.pauseAt;
         active.rec.resume();
+        draw(active);
+        active.next=active.lastFrame*1000+frameMs;
       }
     },
     finish(result) {
