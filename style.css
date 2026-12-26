@@ -207,6 +207,11 @@ h2::after { transform: scaleX(-1); }
 .life { height: clamp(7px,1.2svh,12px); background: #333345; margin: 6px 0; border-radius: 3px; overflow: hidden; }
 .life i { background: var(--team); height: 100%; display: block; }
 .action { font-size: 14px; min-height: 25px; color: #c8c9e0; }
+@container (max-width: 620px) {
+  .player[data-kind="robot333"] { min-width: 0; }
+  .player[data-kind="robot333"] .action { font-size: clamp(10px, 3.1cqw, 14px); }
+  .player[data-kind="robot333"] .fighter { font-size: clamp(11px, 3.6cqw, 18px); }
+}
 .blue .fighter { flex-direction: row-reverse; }
 .blue .life i { margin-left: auto; }
 .blue .action { text-align: right; }

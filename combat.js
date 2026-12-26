@@ -11,7 +11,8 @@ const Combat = (() => {
   const roster = {
     samurai: { name: 'Samuri Man', hp: 2000 },
     target: { name: 'Target', hp: 9999 },
-    majorJoe: { name: 'Major Joe', hp: 2000 }
+    majorJoe: { name: 'Major Joe', hp: 2000 },
+    robot333: { name: 'Robot - 333', hp: 2000 }
   };
   const direction = (a, b) => Math.atan2(b.y - a.y, b.x - a.x);
   const distance = (a, b) => Math.hypot(b.y - a.y, b.x - a.x);
@@ -23,6 +24,7 @@ const Combat = (() => {
       hp: roster[kind].hp, maxHp: roster[kind].hp, bleed: 0, bleedTimer: 0, wounds: [],
       slash: 3, mist: 10, thrust: 8, smoke: 0, used: false,
       rifle: 0, grenade: 8, thrownAt: -1, bayonet: 12, charge: null, dashEnded: -1, stun: 0, pin: 0, aim: null,
+      ...(kind === 'robot333' && { metal: 8, pods: 15, release: 30, salvo: null, arms: null }),
       attack: null, push: null, flash: 0
     };
   }
@@ -54,11 +56,19 @@ const Combat = (() => {
   function attackRange(m, f, shape, extra = {}) {
     effect(m, 'range', f, rangeLife, { shape, ...extra });
   }
-  function damage(m, target, amount, addWound = true) {
+  function damage(m, target, amount, addWound = true, group = null) {
     // Mist form is fully invulnerable while the samurai is transparent.
     if (target.smoke > 0) return;
     target.hp = Math.max(0, target.hp - amount);
-    const light = amount === 5 && addWound;
+    // Keep each hit independent, but combine overlapping numbers from the same volley.
+    if (group) {
+      const recent = m.fx.find(e => e.group === group && e.side === target.side && e.age < .05);
+      if (recent) {
+        recent.count++;
+        return;
+      }
+    }
+    const light = (amount === 5 || group === 'dagger') && addWound;
     target.flash = Math.max(target.flash, light ? .038 : .12);
     if (addWound) {
       const positionAngle = Math.random() * Math.PI * 2;
@@ -74,7 +84,7 @@ const Combat = (() => {
     }
     const heavy = amount >= 300;
     if (!light) effect(m, 'impact', target, 0.31, { heavy });
-    effect(m, 'damage', target, light ? .38 : .87, { amount, light });
+    effect(m, 'damage', target, light ? .38 : .87, { amount, light, group, count: 1 });
     // Normal 150-damage attacks do not pause the simulation; only heavy hits use hitstop.
     m.stop = Math.max(m.stop, heavy ? 0.12 : 0);
     m.shake = Math.max(m.shake, heavy ? 0.26 : light ? .022 : 0.16);
@@ -95,13 +105,14 @@ const Combat = (() => {
   function move(m, f) {
     if (f.stun > 0 || (f.charge?.phase === 'prepare')) return;
     if (f.charge?.phase === 'dash') {
-      f.x += f.dx * 100 * step;
-      f.y += f.dy * 100 * step;
+      const travel = (f.kind === 'robot333' ? 20 : 100) * step;
+      f.x += f.dx * travel;
+      f.y += f.dy * travel;
       // Keep the last segment alive until contact has been checked at the wall.
       f.charge.wall = walls(f);
       return;
     }
-    if (f.attack && f.attack.age < 0.09) return;
+    if (f.attack && f.attack.type !== 'metal' && f.attack.age < 0.09) return;
     const velocity = f.push ? 50 : f.smoke > 0 ? speed * 0.1 : speed;
     f.x += f.dx * velocity * step;
     f.y += f.dy * velocity * step;
@@ -152,7 +163,7 @@ const Combat = (() => {
         p.x += p.vx * step;
         p.y += p.vy * step;
       }
-      const edge = grenade ? .19 : radius;
+      const edge = grenade ? .19 : p.type === 'missile' ? .05 : radius;
       const wall = p.x <= edge || p.x >= size-edge || p.y <= edge || p.y >= size-edge;
       if (grenade && wall) {
         p.x = Math.max(edge, Math.min(size-edge, p.x));
@@ -163,6 +174,9 @@ const Combat = (() => {
       if (!(wall || target || (!grenade && p.life <= 0))) continue;
       if (p.type === 'grenade') {
         explode(m, p);
+      } else if (p.type === 'missile') {
+        if (target) damage(m, target, 5, true, 'missile');
+        if (wall || target) effect(m, 'spark', p, .11, { angle: p.angle });
       } else {
         const length = distance(p.origin, p);
         const start = Math.min(.86, length);
@@ -196,7 +210,17 @@ const Combat = (() => {
       }
     }
     for (const f of m.fighters) {
-      if (f.kind !== 'majorJoe' || f.charge?.phase !== 'dash') continue;
+      if (f.charge?.phase !== 'dash') continue;
+      if (f.kind === 'robot333') {
+        const target = m.fighters[1-f.side];
+        metalStrike(m, f, target);
+        if (f.charge.wall || distance(f,target) <= 2*radius + 1e-9) {
+          if (f.charge.wall) effect(m, 'spark', f, .18, { angle: f.charge.angle });
+          f.charge = null;
+          f.dashEnded = m.time;
+        }
+        continue;
+      }
       const target = m.fighters.find(t => t.side !== f.side && t.hp > 0 && !t.smoke);
       f.charge.trail.length = distance(f.charge.trail, f);
       const hit = target && distance(f, target) <= 2 * radius + 1e-9;
@@ -245,7 +269,7 @@ const Combat = (() => {
     const d = distance(a, b);
     if (d > mistRadius + radius || a.push || b.push) return;
     const attackers = m.fighters.filter(f => f.smoke > 0 && !f.used && !m.fighters[1-f.side].smoke);
-    if (d > 2 * radius && !attackers.length) return;
+    if (d > 2 * radius + 1e-9 && !attackers.length) return;
     const angle = direction(a, b);
     const nx = Math.cos(angle), ny = Math.sin(angle);
     const heldA = a.stun > 0 || a.charge?.phase === 'prepare';
@@ -258,6 +282,8 @@ const Combat = (() => {
     b.x += nx * shiftB;
     b.y += ny * shiftB;
     if (attackers.length) {
+      // A mist capture takes movement control, including the subsequent knockback.
+      for (const f of m.fighters) if (f.kind === 'robot333') f.charge = null;
       for (const f of attackers) {
         f.used = true;
         attackRange(m, f, 'mist', { angle: 0, reach: mistRadius });
@@ -298,7 +324,85 @@ const Combat = (() => {
     }
     if (++c.ticks === 120) m.combo = null;
   }
+  function metalStrike(m, f, target) {
+    const dash = f.charge;
+    if (dash.struck || f.stun || target.smoke || !inArc(f,target,dash.angle,3)) return;
+    dash.struck = true;
+    f.attack = { type:'metal', angle:dash.angle, age:0, duration:.24 };
+    attackRange(m, f, 'slash', { angle:dash.angle, reach:3, halfAngle:halfArc });
+    effect(m, 'metal', f, .23, { angle:dash.angle });
+    sound(m, 'slash', f);
+    damage(m, target, 250);
+  }
+  // Two banks of eight tubes aim independently. Missiles keep their launch velocity.
+  function firePods(m, f, target) {
+    const salvo = f.salvo;
+    const count = Math.min(8, salvo.left);
+    const aim = direction(f, target);
+    const dx = Math.cos(aim), dy = Math.sin(aim);
+    const inside = v => Math.max(.08, Math.min(size-.08, v));
+    for (const bank of [-1, 1]) {
+      const port = { side:f.side, x:inside(f.x - bank*.78*dy), y:inside(f.y + bank*.78*dx) };
+      attackRange(m, port, 'rifle', { angle:direction(port,target), width:.024, length:distance(port,target), life:.12 });
+      for (let i = 0; i < count; i++) {
+        const lane = (i % 4) - 1.5;
+        const offset = bank * (.78 + lane * .12);
+        const along = i < 4 ? .39 : .10;
+        const x = inside(f.x + along*dx - offset*dy);
+        const y = inside(f.y + along*dy + offset*dx);
+        const spread = bank * (.23 + lane * .14);
+        const angle = Math.atan2(target.y + spread*dx - y, target.x - spread*dy - x);
+        m.projectiles.push({
+          type:'missile', side:f.side, x, y, angle, vx:16*Math.cos(angle), vy:16*Math.sin(angle), life:1
+        });
+      }
+    }
+    sound(m, 'missiles', f);
+    salvo.left -= count;
+    salvo.wait = .2;
+    if (!salvo.left) f.salvo = null;
+  }
+  function robotSkills(m, f) {
+    const target = m.fighters[1-f.side];
+    const inReach = !target.smoke && distance(f,target) <= 5;
+    if (f.arms && !inReach) {
+      f.arms.lock = 0;
+      f.arms.wait = 0;
+    }
+    if (f.stun || f.push || f.charge || f.dashEnded === m.time) return;
+    if (!f.metal && !target.smoke) {
+      const angle = direction(f,target);
+      f.metal = 8;
+      f.charge = { phase:'dash', angle, struck:false };
+      Object.assign(f, unit(angle));
+      sound(m,'bayonetDash',f);
+      metalStrike(m,f,target);
+      return;
+    }
+    if (!f.release && !f.arms) {
+      f.arms = { opened:m.time, lock:0, wait:0 };
+      sound(m,'unfold',f);
+    }
+    if (target.smoke) return;
+    if (!f.pods && !f.salvo) {
+      f.pods = 15;
+      f.salvo = { left:100, wait:0 };
+    }
+    if (f.salvo && (f.salvo.wait -= step) <= 1e-9) firePods(m,f,target);
+    if (!f.arms || !inReach || f.arms.opened === m.time) return;
+    const arms = f.arms;
+    arms.lock = Math.min(1, arms.lock + step);
+    if (arms.lock < 1 - 1e-9 || (arms.wait -= step) > 1e-9) return;
+    arms.wait = .5;
+    attackRange(m, target, 'bladeZone', { reach:.72, angle:0, life:.16 });
+    for (let i = 0; i < 4; i++) {
+      damage(m, target, 8, true, 'dagger');
+      effectAt(m, 'dagger', target.x, target.y, f.side, .18, { angle:direction(f,target) + i*Math.PI/2 });
+    }
+    sound(m,'cut',f);
+  }
   function skills(m, f) {
+    if (f.kind === 'robot333') return robotSkills(m, f);
     if (f.kind === 'majorJoe') {
       majorJoeSkills(m, f);
       return;
@@ -336,6 +440,11 @@ const Combat = (() => {
   function tick(m) {
     m.time += step;
     for (const f of m.fighters) {
+      if (f.kind === 'robot333') {
+        for (const key of ['metal','pods','release']) {
+          f[key] = f[key] <= step + 1e-9 ? 0 : f[key] - step;
+        }
+      }
       for (const key of ['slash', 'mist', 'thrust', 'smoke', 'flash', 'rifle', 'grenade', 'bayonet', 'stun', 'pin']) {
         f[key] = f[key] <= step + 1e-9 ? 0 : f[key] - step;
       }
@@ -393,8 +502,9 @@ const Combat = (() => {
   }
   function advance(m, dt) {
     m.elapsed += dt;
-    while (m.elapsed >= step) {
-      m.elapsed -= step;
+    // A whole interval (e.g. 8 s) must include its last tick despite float drift.
+    while (m.elapsed >= step - 1e-10) {
+      m.elapsed = Math.max(0,m.elapsed - step);
       m.shake = Math.max(0, m.shake - step);
       if (m.stop > 0) {
         m.stop = Math.max(0, m.stop - step);

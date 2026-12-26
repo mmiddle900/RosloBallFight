@@ -42,11 +42,13 @@
   const skillsByKind = {
     samurai: [['mist','안개 동화'], ['thrust','찌르기']],
     majorJoe: [['grenade','수류탄'], ['bayonet','총검 돌격']],
+    robot333: [['pods','미사일 포드'], ['release','기계 팔']],
     target: []
   };
   const timers = [];
   function setupTimers(panel, side) {
     const row = panel.querySelector('.cooldowns');
+    panel.dataset.kind = choices[side];
     row.replaceChildren();
     timers[side] = skillsByKind[choices[side]].map(([key, name]) => {
       const item = document.createElement('div');
@@ -70,7 +72,10 @@
       let skill = '';
       for (const {key,value} of timers[f.side]) {
         const tenths = Math.ceil(f[key]*10 - 1e-8);
-        const label = tenths > 0 ? (tenths/10).toFixed(1)+'초' : '준비';
+        let label = tenths > 0 ? (tenths/10).toFixed(1)+'초' : '준비';
+        if (key==='release' && f.arms) {
+          label = f.arms.lock>=1-1e-9 ? '포착' : f.arms.lock>0 ? '인식 중' : '해방';
+        }
         if (value.textContent !== label) {
           value.textContent = label;
           value.classList.toggle('ready', tenths <= 0);
@@ -80,6 +85,11 @@
       else if (f.smoke > 0) skill = '안개 동화';
       else if (f.pin) skill = '고정';
       else if (f.stun) skill = '기절';
+      else if (f.kind === 'robot333') {
+        if (f.charge || f.attack) skill = '메탈 소드 어택';
+        else if (f.salvo && !match.fighters[1-f.side].smoke) skill = '크레벨스 미사일 포드';
+        else if (f.arms && (f.arms.lock || match.time-f.arms.opened<1)) skill = '기계 팔 해방';
+      }
       else if (f.charge) skill = f.charge.phase === 'prepare' ? '돌격 준비' : '총검 돌격';
       else if (f.kind === 'majorJoe' && match.time - f.thrownAt < .76) skill = '수류탄';
       else if (f.attack) skill = f.attack.type==='thrust' ? '찌르기' : '베기';

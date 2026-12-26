@@ -123,6 +123,14 @@ const AudioFx = (() => {
     } else if (type === 'bayonetHit') {
       noise(.12, .12, 2300, 'highpass');
       tone(1800, 220, .14, .07, 'triangle');
+    } else if (type === 'missiles') {
+      // One ignition sound per pair of banks, independent of the rocket count.
+      noise(.16, .11, 1450, 'bandpass');
+      tone(620, 120, .12, .06, 'triangle');
+    } else if (type === 'unfold') {
+      noise(.22, .08, 2700, 'highpass');
+      tone(145, 680, .24, .06, 'sawtooth');
+      tone(830, 390, .09, .08, 'triangle', .23);
     } else if (type === 'mist') {
       noise(.3, .08, 680, 'lowpass');
       tone(120, 42, .28, .05, 'sine');

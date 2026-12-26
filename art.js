@@ -41,6 +41,68 @@ const Art = (() => {
     path(ctx, 'M-.98 -.31Q0 -.16 .98 -.35', null, '#bec88a', .036);
     path(ctx, 'M.19 -1.04L.27 -.84L.5 -.83L.32 -.68L.38 -.46L.19 -.59L0 -.46L.06 -.68L-.12 -.83L.11 -.84Z', '#ffdb73', '#363823', .042);
   }
+  function robot(ctx, side, time) {
+    // Ceramic shell, recessed visor and three illuminated vents.
+    const trim = teams[side].main;
+    oval(ctx,0,0,1,1,'#46516a',ink,.074);
+    oval(ctx,-.05,-.09,.92,.89,'#a2b7ca');
+    path(ctx,'M-.96 -.08Q-.87 -1.02 .06 -.96Q.72 -.89 .93 -.37L.5 -.12L-.44 -.02Z','#edf6ff');
+    path(ctx,'M-.76 -.52Q-.42 -.97 .23 -.9Q-.31 -.79 -.53 -.48Z','#fff');
+    path(ctx,'M-.64 -.72L-.48 -.46L-.26 -.41L-.04 -.25 M.54 -.8L.42 -.52L.23 -.42',null,'#52657a',.035);
+    for (let i=-1;i<=1;i++) {
+      ctx.save();
+      ctx.translate(i*.14,-.68);
+      path(ctx,'M-.057 .077L-.01 -.072H.085L.036 .077Z',trim);
+      ctx.restore();
+    }
+    path(ctx,'M-.89 -.24L-.52 -.36L.16 -.24L.82 -.36L.96 -.2L.82 .18L.41 .39H-.48L-.84 .18Z','#394961',ink,.047);
+    path(ctx,'M-.68 -.21L.16 -.1L.87 -.23L.73 .11L.45 .27H-.39L-.65 .13Z','#071426');
+    const eye=.17+.27*Math.sin(2.1*time);
+    path(ctx,'M-.58 -.095L.18 -.012L.78 -.11L.62 .046L.16 .116L-.38 .051Z','#26dfff');
+    glow(ctx,eye,.03,.38,'#03dbffb8');
+    oval(ctx,eye,.031,.086,.069,'#e8ffff');
+    path(ctx,'M-.75 .44L-.49 .35L-.19 .48H.48L.73 .33L.86 .43Q.62 .93 .13 .93L-.27 .81Z','#d8e6ee',ink,.041);
+    path(ctx,'M-.27 .64L-.15 .55H.46L.56 .64L.42 .83H-.09Z','#394a64');
+    path(ctx,'M-.057 .62H.387M.019 .72H.32',null,'#101829',.047);
+    path(ctx,'M-1.03 -.25L-.78 -.38L-.61 -.2V.24L-.82 .43L-1.03 .31Z','#4d627d',ink,.057);
+    path(ctx,'M-.95 -.16L-.81 -.25L-.72 -.15V.17L-.83 .29L-.95 .21Z',trim);
+    oval(ctx,-.83,.01,.075,.075,'#fff5ba',ink,.031);
+  }
+  function alloy(ctx, x, y, angle, length, dagger=false) {
+    ctx.save();
+    ctx.translate(x,y);
+    ctx.rotate(angle);
+    ctx.scale(length/2,dagger ? .58 : 1);
+    ctx.lineJoin='round';
+    path(ctx,'M-.38 -.065H.24V.065H-.38Z','#596981',ink,.04);
+    path(ctx,'M.17 -.16L1.43 -.16L2 -.065L1.63 .14L.42 .19L.18 .09Z','#95abc0',ink,.052);
+    path(ctx,'M.22 -.11H1.4L1.88 -.062L1.45 .02H.39Z','#374b64');
+    path(ctx,'M.24 .04H1.54L1.98 -.062L1.61 .13L.44 .17Z','#f3fcff');
+    path(ctx,'M.43 -.057H1.39L1.52 -.025H.48Z','#59ecff');
+    path(ctx,'M.04 -.27L.21 -.23L.28 .18L.11 .31L.022 .19Z','#f8b543',ink,.045);
+    oval(ctx,-.07,0,.143,.146,'#384961',ink,.043);
+    oval(ctx,-.07,0,.078,.078,'#b4cada');
+    ctx.restore();
+  }
+  function pod(ctx, side, flash) {
+    ctx.save();
+    ctx.lineJoin='round';
+    path(ctx,'M-.62 -.32L-.39 -.47H.4L.72 -.28V.28L.4 .47H-.39L-.62 .32Z','#61758e',ink,.065);
+    path(ctx,'M-.53 -.32L-.34 -.4H.35L.54 -.29H.03L-.09 -.09H-.53Z','#c8dae5');
+    path(ctx,'M-.47 .04H-.21L-.35 .3H-.56Z',teams[side].main);
+    path(ctx,'M-.13 -.37H.59L.72 -.28V.28L.59 .37H-.13Z','#1a2133',ink,.041);
+    for (let i=0;i<8;i++) {
+      const x=.08+Math.floor(i/4)*.34,y=(i%4-1.5)*.165;
+      oval(ctx,x,y,.102,.073,'#8095a5');
+      oval(ctx,x+.015,y,.078,.051,flash>.5?'#fffab2':'#ec5b32',ink,.02);
+    }
+    if (flash>0) {
+      ctx.globalAlpha*=flash;
+      glow(ctx,.69,0,.82,'#ff9522e0');
+      path(ctx,'M.64 -.25L1.12 -.36L.95 -.1L1.58 0L.94 .08L1.13 .35L.64 .25Z','#fff7b0');
+    }
+    ctx.restore();
+  }
   function body(ctx, kind, side, time, flip, flash=0) {
     ctx.save();
     ctx.lineJoin = 'round';
@@ -52,6 +114,8 @@ const Art = (() => {
       path(ctx, 'M-.58 -.88 Q-.34 -1.30 -.13 -1.64 Q0 -1.76 .13 -1.64 Q.34 -1.30 .58 -.88 Q0 -.75 -.58 -.88Z', '#191a1e', ink, .045);
     } else if (kind === 'majorJoe') {
       soldier(ctx, side);
+    } else if (kind === 'robot333') {
+      robot(ctx,side,time);
     } else {
       oval(ctx, 0, 0, 1, 1, '#183f9e', ink, .07);
       oval(ctx, 0, 0, .72, .72, '#fafaff', '#10152c', .045);
@@ -163,6 +227,19 @@ const Art = (() => {
     ctx.save();
     ctx.translate(190, 111);
     ctx.scale(65, 65);
+    if (kind === 'robot333') {
+      ctx.save();
+      ctx.scale(side ? -1 : 1, 1);
+      for (const sign of [-1,1]) {
+        ctx.save();
+        ctx.translate(1.12*sign,-.60 + Math.sin(time*2.2)*.04);
+        ctx.rotate(-.44);
+        ctx.scale(.87,.87);
+        pod(ctx,side,0);
+        ctx.restore();
+      }
+      ctx.restore();
+    }
     body(ctx, kind, side, time, side === 1);
     if (kind === 'samurai') {
       ctx.scale(side ? -1 : 1, 1);
@@ -171,8 +248,11 @@ const Art = (() => {
       ctx.scale(side ? -1 : 1, 1);
       ctx.translate(.02, .32 + Math.sin(time * 2.2) * .028);
       rifle(ctx, -.18 + Math.sin(time * 2.2) * .018, 0, 0, Math.max(0, Math.cos(time * 1.6)) ** 32 * .66);
+    } else if (kind === 'robot333') {
+      ctx.scale(side ? -1 : 1, 1);
+      alloy(ctx,.71,.65,-.86+Math.sin(time*2.2)*.02,2.4);
     }
     ctx.restore();
   }
-  return { teams, oval, glow, path, portrait, body, sword, rifle, wounds };
+  return { teams, oval, glow, path, portrait, body, sword, rifle, wounds, alloy, pod };
 })();
