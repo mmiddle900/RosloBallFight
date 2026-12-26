@@ -12,7 +12,7 @@ const Combat = (() => {
     samurai: { name: 'Samuri Man', hp: 2000 },
     target: { name: 'Target', hp: 9999 },
     majorJoe: { name: 'Major Joe', hp: 2000 },
-    robot333: { name: 'Robot - 333', hp: 2000 }
+    robot333: { name: 'Robot - 333', hp: 2500 }
   };
   const direction = (a, b) => Math.atan2(b.y - a.y, b.x - a.x);
   const distance = (a, b) => Math.hypot(b.y - a.y, b.x - a.x);

@@ -14,13 +14,14 @@ function duel(opponent = 'target') {
 }
 const near = (a,b) => assert.ok(Math.abs(a-b)<1e-7, a+' != '+b);
 
-test('Robot - 333 has 2000 HP and independent timers on both sides', () => {
+test('Robot - 333 has 2500 HP and independent timers on both sides', () => {
   const m=create('robot333','robot333');
   Object.assign(m.fighters[0], {dx:1,dy:0});
   Object.assign(m.fighters[1], {dx:-1,dy:0});
   ticks(m,959);
   for (const f of m.fighters) {
-    assert.equal(f.hp,2000);
+    assert.equal(f.hp,2500);
+    assert.equal(f.maxHp,2500);
     assert.equal(f.charge,null);
     assert.equal(f.salvo,null);
     assert.equal(f.arms,null);
@@ -34,7 +35,7 @@ test('Robot - 333 has 2000 HP and independent timers on both sides', () => {
   }
   ticks(m,50);
   for (const f of m.fighters) {
-    assert.equal(f.hp,1750);
+    assert.equal(f.hp,2250);
     assert.equal(f.charge,null);
   }
 });
@@ -209,7 +210,7 @@ test('mist breaks lock and blocks targeting, then releases the robot after knock
   ticks(m,195);
   assert.equal(r.charge,null);
   assert.equal(r.push,null);
-  assert.equal(r.hp,1700);
+  assert.equal(r.hp,2200);
   assert.equal(t.hp,2000);
 });
 
