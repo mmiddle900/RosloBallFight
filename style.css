@@ -88,6 +88,16 @@ h1 span::before, h1 span::after {
   transform: skewX(-8deg);
 }
 .logo { display: block; width: 100%; margin-top: .35svh; overflow: visible; }
+.ideas {
+  margin-top: clamp(8px, 1.8svh, 20px);
+  color: #fff;
+  font-size: clamp(15px, 2.2svh, 22px);
+  font-weight: 800;
+  line-height: 1.35;
+  text-shadow: 0 2px 4px #060621;
+}
+.ideas span { display: block; color: #c7d7ff; font-size: .84em; font-weight: 600; }
+.ideas + h2 { margin: 1.5svh 0 2.4svh; }
 h2 {
   font-size: clamp(17px, 2.55svh, 26px);
   font-weight: 800;
