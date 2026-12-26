@@ -59,7 +59,10 @@ const Recording = (() => {
         await output.start();
         await Promise.all(tracks.map(async (track,i) => {
           const sink = new m.EncodedPacketSink(track);
-          const decoderConfig = await track.getDecoderConfig();
+          let decoderConfig = await track.getDecoderConfig();
+          if (i === 0 && decoderConfig) {
+            decoderConfig = {...decoderConfig,displayAspectWidth:16,displayAspectHeight:9};
+          }
           let first = true;
           for await (const packet of sink.packets()) {
             const rate = i === 0 ? scale : 1;
@@ -154,8 +157,9 @@ const Recording = (() => {
   function start() {
     if (!supported || active) return;
     const canvas=document.createElement('canvas');
-    canvas.height=Number($('#quality').value);
-    canvas.width=canvas.height*16/9;
+    const fullHD = $('#quality').value === '1080';
+    canvas.width = fullHD ? 1920 : 1280;
+    canvas.height = fullHD ? 1080 : 720;
     const s={ctx:canvas.getContext('2d',{alpha:false}),next:0,
       panels:[...document.querySelectorAll('.player')]};
     function release() {
