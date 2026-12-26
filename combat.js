@@ -159,6 +159,11 @@ const Combat = (() => {
       const wall = p.x <= radius || p.x >= size - radius || p.y <= radius || p.y >= size - radius;
       const target = m.fighters.find(f => f.side !== p.side && f.hp > 0 && !f.smoke &&
         Math.hypot(f.x - p.x, f.y - p.y) <= radius + .12);
+      const landed = p.type === 'grenade' && p.age >= p.duration - 1e-9;
+      if (landed && !wall && !target) {
+        m.projectiles.splice(i, 1);
+        continue;
+      }
       if (!(wall || target)) continue;
       if (p.type === 'grenade') {
         explode(m, p);

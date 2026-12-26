@@ -257,7 +257,7 @@ test('grenade stops two cells ahead without exploding until wall or character co
     ticks(m,80);
     near(g.x-origin.x,2*Math.cos(aim));
     near(g.y-origin.y,2*Math.sin(aim));
-    assert.equal(m.projectiles.length,1);
+    assert.equal(m.projectiles.length,0);
     assert.equal(m.fx.some(e=>e.type==='explosion'),false);
   }
 });
