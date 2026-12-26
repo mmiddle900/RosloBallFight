@@ -157,6 +157,44 @@ const Arena = (() => {
     }
     ctx.restore();
   }
+  function parryZone(f) {
+    const r=Combat.parryRadius;
+    const progress=limit(1-f.windup.left/Combat.swordWait,0,1);
+    ctx.save();
+    ctx.translate(f.x,f.y);
+    ctx.rotate(f.windup.angle);
+    const field=ctx.createRadialGradient(0,0,.5,0,0,r);
+    field.addColorStop(0,'#42dcff04');
+    field.addColorStop(.87,'#42dcff10');
+    field.addColorStop(1,'#44eaff36');
+    ctx.beginPath();
+    ctx.arc(0,0,r,-pi/2,pi/2);
+    ctx.closePath();
+    ctx.fillStyle=field;
+    ctx.fill();
+    ctx.lineWidth=.018;
+    ctx.strokeStyle='#76dfff80';
+    ctx.stroke();
+    // Fill the two halves of the rim towards the aim point as the slash nears.
+    for (const sign of [-1,1]) {
+      ctx.save();
+      ctx.scale(1,sign);
+      ctx.beginPath();
+      ctx.arc(0,0,r,(1-progress)*pi/2,pi/2);
+      ctx.lineWidth=.043;
+      ctx.strokeStyle='#a6f8ff';
+      ctx.stroke();
+      for (let i=1;i<=6;i++) {
+        ctx.rotate(pi/12);
+        ctx.fillStyle=i===6 ? '#ecffff' : '#66d6f4';
+        ctx.fillRect(r-.105,-.012,.105,.024);
+      }
+      ctx.restore();
+    }
+    ctx.translate(r,0);
+    path(ctx,'M-.19 -.12L.04 0L-.19 .12L-.12 0Z','#ecffff','#36cbf1',.016);
+    ctx.restore();
+  }
   function robotGear(f,m) {
     const target=m.fighters[1-f.side];
     const aim=Combat.direction(f,target);
@@ -170,7 +208,7 @@ const Arena = (() => {
       path(ctx,'M-.86 -.17L-2.74 0L-.86 .17Z','#e1ffff');
       ctx.restore();
     }
-    const lifting=Combat.podsScheduled(f) && !dash && !f.attack && !target.smoke &&
+    const lifting=Combat.podsScheduled(f) && !f.windup && !dash && !f.attack && !target.smoke &&
       f.pods<.22 && !f.stun && !f.push && !m.combo;
     if (volley || lifting) {
       const k=volley?1:1-f.pods/.22;
@@ -197,6 +235,21 @@ const Arena = (() => {
     } else if (f.charge) {
       ctx.rotate(f.charge.angle);
       Art.alloy(ctx,.55,-.68,-Combat.halfArc,2.32);
+    } else if (Combat.guarding(f)) {
+      const elapsed=Combat.swordWait-f.windup.left;
+      const age=f.parry ? m.time-f.parry.time : Infinity;
+      const p=limit(age/.19,0,1);
+      const settle=limit((p-.27)/.73,0,1);
+      const k=settle*settle*(3-2*settle);
+      const delta=p<1 ? f.parry.angle-f.windup.angle : 0;
+      ctx.rotate(f.windup.angle+(1-k)*Math.atan2(Math.sin(delta),Math.cos(delta)));
+      const x=1.05+((f.shield ? 1.74 : 1.27)-1.05)*k, y=.18+.95*k;
+      const raised=-.94-.53*limit(elapsed/.12,0,1)-.08*Math.sin(pi*elapsed);
+      const angle=raised*k+(.82*Math.sin(pi*p)-.2)*(1-k);
+      const reach=p<1 ? Math.max(2.55, f.parry.reach/Combat.radius-.65) : 2.55;
+      const length=reach+(2.55-reach)*k;
+      Art.alloy(ctx,x,y,angle,length);
+      glow(ctx,x+length*Math.cos(angle),y+length*Math.sin(angle),.33,'#7cffffae');
     } else if (!f.salvo && !f.shield) {
       if (m.fighters[1-f.side].smoke ? f.dx<0 : m.fighters[1-f.side].x<f.x) ctx.scale(-1,1);
       Art.alloy(ctx,.72,.62,-.92+Math.sin(m.time*4)*.04,2.08);
@@ -341,6 +394,14 @@ const Arena = (() => {
   function projectile(p) {
     ctx.save();
     ctx.translate(p.x, p.y);
+    if (p.reflected) {
+      ctx.save();
+      ctx.rotate(p.angle);
+      ctx.scale(Math.min(1,p.age*55),1);
+      path(ctx,'M-1.54 0L-.13 -.11L.08 0L-.13 .11Z','#35bfffaa');
+      path(ctx,'M-1.02 0L-.06 -.044L.09 0L-.06 .044Z','#e8ffff');
+      ctx.restore();
+    }
     if (p.type === 'missile') {
       ctx.rotate(p.angle);
       ctx.fillStyle='#ff772a';
@@ -366,8 +427,8 @@ const Arena = (() => {
       }
     } else {
       // Reconstruct the last fraction of the arc using the integrator's gravity.
-      const tail = Math.min(.23, p.age);
-      for (let i=1;i<=9;i++) {
+      const tail = p.reflected ? 0 : Math.min(.23, p.age);
+      for (let i=1;tail && i<=9;i++) {
         const t = tail * i/9;
         const r = .057 - .0045*i;
         ctx.globalAlpha = 1-i/10;
@@ -529,6 +590,18 @@ const Arena = (() => {
     ctx.translate(e.x,e.y);
     ctx.globalAlpha=1-p;
     if(e.type==='slash') slash(e,p,color);
+    if(e.type==='parry') {
+      ctx.rotate(e.angle);
+      glow(ctx,0,0,.65*(1-p)+.14,'#71faffd8');
+      for (let i=0;i<8;i++) {
+        ctx.rotate(pi/4);
+        ctx.fillStyle=i%2 ? '#83f4ff' : '#ffcf64';
+        ctx.fillRect(.13+.64*p,-.02,(1-p)*(i%2 ? .36 : .2),.04);
+      }
+      ctx.rotate(pi/4);
+      ctx.scale(1-p*.8,1-p*.8);
+      path(ctx,'M-.6 0L-.07 -.06L0 -.7L.07 -.06L.6 0L.07 .06L0 .7L-.07 .06Z','#fff');
+    }
     if(e.type==='metal') {
       ctx.rotate(e.angle);
       const reach=2.96;
@@ -589,10 +662,11 @@ const Arena = (() => {
       ctx.fillRect(0,i,10,1/unit);
     }
     for(const e of m.fx) if(['range','slash','metal','thrust','cloud','explosion','rush'].includes(e.type)) effect(e);
+    for(const f of m.fighters) if (Combat.guarding(f) && f.hp) parryZone(f);
     for(const f of m.fighters) if (f.shield && f.hp) tacticalShield(f,m.time);
     for(const p of m.projectiles) projectile(p);
     for(const f of m.fighters) character(f,m);
-    for(const e of m.fx) if(['impact','cut','brass','spark','bayonetHit'].includes(e.type)) effect(e);
+    for(const e of m.fx) if(['impact','cut','brass','spark','bayonetHit','parry'].includes(e.type)) effect(e);
     for(const f of m.fighters) {
       if(!f.hp || f.smoke>0) continue;
       const left=limit(f.x-.55,.03,8.87);

@@ -134,6 +134,10 @@ const AudioFx = (() => {
     } else if (type === 'mist') {
       noise(.3, .08, 680, 'lowpass');
       tone(120, 42, .28, .05, 'sine');
+    } else if (type === 'parry') {
+      noise(.075,.095,3800,'highpass');
+      tone(2150,1750,.15,.052,'triangle');
+      tone(3280,3100,.22,.035,'sine',.009);
     } else if (type === 'block') {
       noise(.05,.047,3200,'bandpass');
       tone(920,510,.09,.028,'triangle');

@@ -87,7 +87,9 @@
       else if (f.pin) skill = '고정';
       else if (f.stun) skill = '기절';
       else if (f.kind === 'robot333') {
-        if (f.charge || f.attack) skill = '메탈 소드 어택';
+        if (f.parry && match.time-f.parry.time<.32) skill = f.parry.projectile ? '투사체 반사' : '피해 반사';
+        else if (Combat.guarding(f)) skill = '반사 대기 '+(Math.ceil(f.windup.left*10-1e-8)/10).toFixed(1)+'초';
+        else if (f.charge || f.attack) skill = '메탈 소드 어택';
         else if (f.salvo && !match.fighters[1-f.side].smoke) skill = '크레벨스 미사일 포드';
         else if (f.shield && match.time-f.shield.opened<1) skill = '전술 방패 활성화';
         else if (f.shield && match.time-f.shield.lastBlock<.4) skill = '방패 방어 · 피해 −'+Combat.shieldReductionPct+'%';

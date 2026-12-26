@@ -8,7 +8,11 @@ const Combat = (() => {
   const shieldReductionPct = 35;
   const shieldSwordPenaltyPct = 40;
   const shieldHalfArc = 3 * Math.PI / 4;
-  const swordCooldown = 8;
+  const swordCooldown = 3;
+  const swordWait = 1;
+  const parryRadius = 3;
+  const parryThreshold = 100;
+  const returnSpeed = 60;
   const halfArc = Math.PI * 75 / 180;
   const rangeLife = 0.34;
   const bleedDamagePerStack = 1;
@@ -28,7 +32,7 @@ const Combat = (() => {
       hp: roster[kind].hp, maxHp: roster[kind].hp, bleed: 0, bleedTimer: 0, wounds: [],
       slash: 3, mist: 10, thrust: 8, smoke: 0, used: false,
       rifle: 0, grenade: 8, thrownAt: -1, bayonet: 12, charge: null, dashEnded: -1, stun: 0, pin: 0, aim: null,
-      ...(kind === 'robot333' && { metal: swordCooldown, pods: 15, shieldIn: 25, salvo: null, shield: null }),
+      ...(kind === 'robot333' && { metal: swordCooldown, windup: null, parry: null, pods: 15, shieldIn: 25, salvo: null, shield: null }),
       attack: null, push: null, flash: 0
     };
   }
@@ -67,9 +71,25 @@ const Combat = (() => {
     const offset = angle - target.shield.angle;
     return Math.cos(offset) >= Math.cos(shieldHalfArc) - 1e-9 ? offset : null;
   }
+  const guarding = f => f.windup?.left > 0;
+  function parry(m, f, contact, projectile) {
+    const angle = direction(f,contact);
+    const reach = Math.min(parryRadius,distance(f,contact));
+    f.parry = { time:m.time, angle, reach, projectile };
+    effectAt(m,'parry',f.x+reach*Math.cos(angle),f.y+reach*Math.sin(angle),
+      f.side,.21,{angle});
+    sound(m,'parry',f);
+  }
   function damage(m, target, amount, source, group = null) {
     // Mist form is fully invulnerable while the samurai is transparent.
-    if (target.smoke > 0) return;
+    if (target.smoke > 0) return false;
+    // Only a fighter's direct hit can be countered here. Swap once, before
+    // mitigation, so a second waiting sword cannot start a reflection loop.
+    const counter = guarding(target) && source?.kind && amount >= parryThreshold;
+    if (counter) {
+      parry(m,target,source,false);
+      [target,source] = [source,target];
+    }
     const light = amount === 5 && !!source;
     // Damage over time has no incoming direction and makes no new wound.
     if (target.shield && source) {
@@ -88,7 +108,7 @@ const Combat = (() => {
       const recent = m.fx.find(e => e.group === group && e.side === target.side && e.amount === amount && e.age < .05);
       if (recent) {
         recent.count++;
-        return;
+        return true;
       }
     }
     target.flash = Math.max(target.flash, light ? .038 : .12);
@@ -111,6 +131,7 @@ const Combat = (() => {
     // Normal 150-damage attacks do not pause the simulation; only heavy hits use hitstop.
     m.stop = Math.max(m.stop, heavy ? 0.12 : 0);
     m.shake = Math.max(m.shake, heavy ? 0.26 : light ? .022 : 0.16);
+    return !counter;
   }
   function walls(f) {
     let touched = false;
@@ -145,6 +166,47 @@ const Combat = (() => {
       m.shake = Math.max(m.shake, 0.12);
     }
   }
+  const projectileDamage = p => p.damage ?? (p.type === 'grenade' ? 250 : 5);
+  function launch(m,p) {
+    m.projectiles.push(p);
+    deflect(m,p,p.x,p.y);
+  }
+  function deflect(m,p,x0,y0) {
+    if (p.reflected || projectileDamage(p) < parryThreshold) return false;
+    const f = m.fighters[1-p.side];
+    if (!guarding(f) || !f.hp) return false;
+
+    // Intersect the flight segment with both the forward half-plane and
+    // the radius. Check the whole segment, including a shot already inside.
+    const {dx,dy} = unit(f.windup.angle);
+    const x=x0-f.x, y=y0-f.y, vx=p.x-x0, vy=p.y-y0;
+    const front=x*dx+y*dy, along=vx*dx+vy*dy;
+    let lo=0, hi=1;
+    if (Math.abs(along)<1e-9) {
+      if (front < -1e-9) return false;
+    } else if (along>0) lo=Math.max(lo,-front/along);
+    else hi=Math.min(hi,-front/along);
+    const a=vx*vx+vy*vy, b=x*vx+y*vy, c=x*x+y*y-parryRadius*parryRadius;
+    if (a>1e-12) {
+      const det=b*b-a*c;
+      if (det < -1e-9) return false;
+      const root=Math.sqrt(Math.max(0,det));
+      lo=Math.max(lo,(-b-root)/a);
+      hi=Math.min(hi,(-b+root)/a);
+    } else if (c>1e-9) return false;
+    if (lo>hi+1e-9) return false;
+
+    p.x=x0+vx*lo;
+    p.y=y0+vy*lo;
+    parry(m,f,p,true);
+    const shooter=m.fighters[p.side];
+    // A grenade can be parried on its spawn tick, at its thrower's center.
+    const angle=direction(distance(p,shooter)<1e-9 ? f : p,shooter);
+    Object.assign(p,{ side:f.side, reflected:true, angle, origin:{x:p.x,y:p.y},
+      age:0, life:Math.SQRT2*size/returnSpeed+step,
+      vx:returnSpeed*Math.cos(angle), vy:returnSpeed*Math.sin(angle) });
+    return true;
+  }
   function shoot(m, f) {
     const target = m.fighters.find(t => t.side !== f.side && t.hp > 0 && !t.smoke);
     if (!target) return;
@@ -152,7 +214,7 @@ const Combat = (() => {
     f.aim = angle;
     f.rifle = .1;
     effect(m, 'brass', f, .29, { angle });
-    m.projectiles.push({
+    launch(m,{
       type: 'bullet', side: f.side, x: f.x, y: f.y, origin: { x: f.x, y: f.y }, angle,
       vx: Math.cos(angle) * 50, vy: Math.sin(angle) * 50, life: .24
     });
@@ -166,7 +228,7 @@ const Combat = (() => {
     for (const target of m.fighters) {
       if (target.side === p.side || !target.hp || target.smoke) continue;
       if (distance(target, p) <= reach) {
-        damage(m, target, 250, p);
+        damage(m, target, projectileDamage(p), p);
         target.stun = Math.max(target.stun, .5);
       }
     }
@@ -175,17 +237,20 @@ const Combat = (() => {
     for (let i = m.projectiles.length - 1; i >= 0; i--) {
       const p = m.projectiles[i];
       const grenade = p.type === 'grenade';
-      if (grenade) {
+      const x0=p.x, y0=p.y;
+      if (grenade && !p.reflected) {
         // Only horizontal travel is capped. Gravity continues to the arena edge.
         p.age += step;
         p.x = p.origin.x + p.vx * Math.min(p.duration, p.age);
         p.y = p.origin.y + p.initialVy * p.age + 9 * p.age * p.age;
         p.vy = p.initialVy + 18 * p.age;
       } else {
+        if (p.reflected) p.age += step;
         p.life -= step;
         p.x += p.vx * step;
         p.y += p.vy * step;
       }
+      if (deflect(m,p,x0,y0)) continue;
       const edge = grenade ? .19 : p.type === 'missile' ? .05 : radius;
       const wall = p.x <= edge || p.x >= size-edge || p.y <= edge || p.y >= size-edge;
       if (grenade && wall) {
@@ -194,18 +259,18 @@ const Combat = (() => {
       }
       const target = m.fighters.find(f => f.side !== p.side && f.hp > 0 && !f.smoke &&
         distance(f,p) <= radius + (grenade ? edge : .12));
-      if (!(wall || target || (!grenade && p.life <= 0))) continue;
+      if (!(wall || target || ((!grenade || p.reflected) && p.life <= 0))) continue;
       if (p.type === 'grenade') {
         explode(m, p);
       } else if (p.type === 'missile') {
-        if (target) damage(m, target, 5, p, 'missile');
+        if (target) damage(m, target, projectileDamage(p), p, 'missile');
         if (wall || target) effect(m, 'spark', p, .11, { angle: p.angle });
       } else {
         const length = distance(p.origin, p);
         const start = Math.min(.86, length);
         effectAt(m, 'range', p.origin.x + Math.cos(p.angle)*start, p.origin.y + Math.sin(p.angle)*start,
           p.side, .12, { shape: 'rifle', length: length - start, width: .065, angle: p.angle });
-        if (target) damage(m, target, 5, p);
+        if (target) damage(m, target, projectileDamage(p), p);
         if ((!target && wall) || (target && !target.smoke)) {
           effect(m, 'spark', p, .135, { angle: p.angle });
         }
@@ -256,7 +321,7 @@ const Combat = (() => {
         effect(m, 'spark', f, .18, { angle: trail.angle });
         continue;
       }
-      damage(m, target, 225, f);
+      if (!damage(m, target, 225, f)) continue;
       // move() already holds the target. Preserve its unit vector for release.
       target.stun = target.pin = 1.25;
       effectAt(m, 'bayonetHit', target.x, target.y, f.side, .32, { angle: trail.angle });
@@ -280,7 +345,7 @@ const Combat = (() => {
       const duration = 2 / 3;
       const vx = Math.cos(angle) * 2 / duration;
       const vy = Math.sin(angle) * 2 / duration - 9 * duration;
-      m.projectiles.push({
+      launch(m,{
         type: 'grenade', age: 0, side: f.side, x: f.x, y: f.y,
         origin: { x:f.x, y:f.y }, duration, initialVy:vy, vx, vy
       });
@@ -339,7 +404,7 @@ const Combat = (() => {
         sound(m, 'cut', f);
       }
       if (c.ticks === 119) {
-        damage(m, victim, 300, f);
+        if (!damage(m, victim, 300, f)) continue;
         Object.assign(victim, unit(angle));
         victim.push = true;
         victim.attack = null;
@@ -375,7 +440,7 @@ const Combat = (() => {
       const port = { side:f.side, x, y };
       const angle = direction(port,target);
       attackRange(m, port, 'rifle', { angle, width:.024, length:distance(port,target), life:.045 });
-      m.projectiles.push({
+      launch(m,{
         type:'missile', side:f.side, x, y, angle, vx:20*Math.cos(angle), vy:20*Math.sin(angle), life:1
       });
       pod.left--;
@@ -396,11 +461,24 @@ const Combat = (() => {
     if (f.charge) f.shield.angle = f.charge.angle;
     else if (!opponent.smoke) f.shield.angle = direction(f,opponent);
   }
+  const podsReady = f => podsScheduled(f) && !f.pods && !f.attack;
+  function swordTiming(m,f,opponent) {
+    if (f.windup) {
+      f.windup.left = f.windup.left <= step+1e-9 ? 0 : f.windup.left-step;
+      return;
+    }
+    // Register both robots' guard windows before resolving any hits this tick.
+    // A salvo due on the same tick takes priority. Once started, a windup
+    // finishes before a new salvo can open.
+    if (f.metal || f.stun || f.push || f.charge || f.salvo || m.combo ||
+        opponent.smoke || podsReady(f)) return;
+    f.windup = { left:swordWait, angle:direction(f,opponent) };
+  }
   function robotSkills(m, f) {
     if (f.stun || f.push || f.charge || f.dashEnded === m.time) return;
     const target = m.fighters[1-f.side];
     if (target.smoke) return;
-    if (podsScheduled(f) && !f.salvo && !f.pods && !f.attack) {
+    if (!f.windup && !f.salvo && podsReady(f)) {
       f.pods = 15;
       f.salvo = [-1,1].map(bank => ({ bank, left:100, wait:0, firedAt:-1, tube:0 }));
     }
@@ -408,7 +486,8 @@ const Combat = (() => {
       firePods(m,f,target);
       return;
     }
-    if (!f.metal) {
+    if (f.windup && !f.windup.left) {
+      f.windup = null;
       const angle = direction(f,target);
       f.metal = f.shield ? swordCooldown * .5 : swordCooldown;
       f.charge = { phase:'dash', angle, struck:false };
@@ -440,8 +519,7 @@ const Combat = (() => {
       effect(m, 'thrust', f, 0.42, { angle });
       sound(m, 'thrust', f);
       for (const t of enemies.filter(t => inLine(f, t, angle))) {
-        damage(m, t, 150 + 25 * t.bleed, f);
-        t.bleed++;
+        if (damage(m, t, 150 + 25 * t.bleed, f)) t.bleed++;
       }
     } else if (f.slash <= 0 && enemies.some(t => inArc(f, t, facing(f), 2))) {
       const angle = facing(f);
@@ -495,11 +573,18 @@ const Combat = (() => {
         }
       }
     }
+    for (const f of m.fighters) {
+      if (f.kind==='robot333') swordTiming(m,f,m.fighters[1-f.side]);
+    }
     if (!m.combo) {
       const before = m.fighters.some(f => f.charge?.phase === 'dash')
         ? m.fighters.map(f => ({ x:f.x, y:f.y })) : null;
       for (const f of m.fighters) move(m, f);
-      for (const f of m.fighters) if (f.shield) faceShield(f,m.fighters[1-f.side]);
+      for (const f of m.fighters) {
+        const opponent = m.fighters[1-f.side];
+        if (f.shield) faceShield(f,opponent);
+        if (guarding(f) && !opponent.smoke) f.windup.angle = direction(f,opponent);
+      }
       if (before) resolveDash(m, before);
       resolveContact(m);
     }
@@ -534,6 +619,6 @@ const Combat = (() => {
       if (!m.over) tick(m);
     }
   }
-  return { create, advance, roster, size, radius, mistRadius, step, halfArc, shieldHalfArc, shieldReductionPct, inArc, inLine, facing, direction, podsScheduled };
+  return { create, advance, roster, size, radius, mistRadius, step, halfArc, swordWait, parryRadius, guarding, shieldHalfArc, shieldReductionPct, inArc, inLine, facing, direction, podsScheduled };
 })();
 if (typeof module !== 'undefined') module.exports = Combat;
