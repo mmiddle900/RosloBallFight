@@ -167,10 +167,10 @@
       }
     } else if (!paused && (overlay.hidden || !match.over)) {
       Combat.advance(match,dt);
-      drainSounds();
       Arena.draw(match,shaking);
       hud();
-      Recording.paint(now);
+      Recording.paint(match.sounds.length > 0);
+      drainSounds();
       if (match.over) {
         pause.disabled = true;
         if (!match.fx.length) {
