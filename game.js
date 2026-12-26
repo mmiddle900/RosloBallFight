@@ -39,6 +39,23 @@
     });
     updatePick(side);
   });
+  const skillsByKind = {
+    samurai: [['mist','안개 동화'], ['thrust','찌르기']],
+    majorJoe: [['grenade','수류탄'], ['bayonet','총검 돌격']],
+    target: []
+  };
+  const timers = [];
+  function setupTimers(panel, side) {
+    const row = panel.querySelector('.cooldowns');
+    row.replaceChildren();
+    timers[side] = skillsByKind[choices[side]].map(([key, name]) => {
+      const item = document.createElement('div');
+      const value = document.createElement('strong');
+      item.append(name, value);
+      row.append(item);
+      return {key, value};
+    });
+  }
   const pad = n => String(Math.floor(n)).padStart(2,'0');
   function hud() {
     const clock = pad(match.time / 60)+':'+pad(match.time % 60);
@@ -51,6 +68,14 @@
         panel.querySelector('i').style.width = f.hp / f.maxHp * 100 + '%';
       }
       let skill = '';
+      for (const {key,value} of timers[f.side]) {
+        const tenths = Math.ceil(f[key]*10 - 1e-8);
+        const label = tenths > 0 ? (tenths/10).toFixed(1)+'초' : '준비';
+        if (value.textContent !== label) {
+          value.textContent = label;
+          value.classList.toggle('ready', tenths <= 0);
+        }
+      }
       if (match.combo?.attackers.includes(f)) skill = '안개 동화 ×' + Math.ceil(match.combo.ticks / 6);
       else if (f.smoke > 0) skill = '안개 동화';
       else if (f.pin) skill = '고정';
@@ -80,6 +105,7 @@
     pause.disabled = false;
     pause.textContent = '일시 정지';
     panels.forEach((panel,i) => {
+      setupTimers(panel,i);
       panel.querySelector('b').textContent = Combat.roster[choices[i]].name;
       panel.querySelector('span').textContent = '';
     });
