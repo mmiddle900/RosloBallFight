@@ -8,8 +8,9 @@ const Combat = (() => {
   const shieldReductionPct = 35;
   const shieldSwordPenaltyPct = 40;
   const shieldHalfArc = 3 * Math.PI / 4;
-  const swordCooldown = 3;
-  const swordWait = 1;
+  const swordCooldown = 6;
+  const swordWait = 2;
+  const shieldTimeScale = .5;
   const parryRadius = 3;
   const parryThreshold = 100;
   const returnSpeed = 60;
@@ -453,7 +454,12 @@ const Combat = (() => {
   }
   function activateShield(m, f) {
     f.salvo = null;
-    f.metal *= .5; // Preserve progress on the current cooldown.
+    // Preserve progress through either phase when the shield comes online.
+    f.metal *= shieldTimeScale;
+    if (f.windup) {
+      f.windup.left *= shieldTimeScale;
+      f.windup.duration *= shieldTimeScale;
+    }
     f.shield = { opened:m.time, angle:facing(f), lastBlock:-Infinity, impact:0 };
     sound(m, 'shield', f);
   }
@@ -463,16 +469,13 @@ const Combat = (() => {
   }
   const podsReady = f => podsScheduled(f) && !f.pods && !f.attack;
   function swordTiming(m,f,opponent) {
-    if (f.windup) {
-      f.windup.left = f.windup.left <= step+1e-9 ? 0 : f.windup.left-step;
-      return;
-    }
     // Register both robots' guard windows before resolving any hits this tick.
     // A salvo due on the same tick takes priority. Once started, a windup
     // finishes before a new salvo can open.
-    if (f.metal || f.stun || f.push || f.charge || f.salvo || m.combo ||
+    if (f.windup || f.metal || f.stun || f.push || f.charge || f.salvo || m.combo ||
         opponent.smoke || podsReady(f)) return;
-    f.windup = { left:swordWait, angle:direction(f,opponent) };
+    const duration = f.shield ? swordWait * shieldTimeScale : swordWait;
+    f.windup = { duration, left:duration, angle:direction(f,opponent) };
   }
   function robotSkills(m, f) {
     if (f.stun || f.push || f.charge || f.dashEnded === m.time) return;
@@ -489,7 +492,7 @@ const Combat = (() => {
     if (f.windup && !f.windup.left) {
       f.windup = null;
       const angle = direction(f,target);
-      f.metal = f.shield ? swordCooldown * .5 : swordCooldown;
+      f.metal = f.shield ? swordCooldown * shieldTimeScale : swordCooldown;
       f.charge = { phase:'dash', angle, struck:false };
       Object.assign(f, unit(angle));
       sound(m,'bayonetDash',f);
@@ -538,6 +541,7 @@ const Combat = (() => {
         for (const key of ['metal','pods','shieldIn']) {
           f[key] = f[key] <= step + 1e-9 ? 0 : f[key] - step;
         }
+        if (f.windup) f.windup.left = f.windup.left <= step+1e-9 ? 0 : f.windup.left-step;
         // Activate before contact, projectile or combo damage, even while stunned.
         if (!f.shieldIn && !f.shield) activateShield(m,f);
       }

@@ -159,7 +159,7 @@ const Arena = (() => {
   }
   function parryZone(f) {
     const r=Combat.parryRadius;
-    const progress=limit(1-f.windup.left/Combat.swordWait,0,1);
+    const progress=limit(1-f.windup.left/f.windup.duration,0,1);
     ctx.save();
     ctx.translate(f.x,f.y);
     ctx.rotate(f.windup.angle);
@@ -236,7 +236,7 @@ const Arena = (() => {
       ctx.rotate(f.charge.angle);
       Art.alloy(ctx,.55,-.68,-Combat.halfArc,2.32);
     } else if (Combat.guarding(f)) {
-      const elapsed=Combat.swordWait-f.windup.left;
+      const elapsed=f.windup.duration-f.windup.left;
       const age=f.parry ? m.time-f.parry.time : Infinity;
       const p=limit(age/.19,0,1);
       const settle=limit((p-.27)/.73,0,1);
@@ -244,7 +244,7 @@ const Arena = (() => {
       const delta=p<1 ? f.parry.angle-f.windup.angle : 0;
       ctx.rotate(f.windup.angle+(1-k)*Math.atan2(Math.sin(delta),Math.cos(delta)));
       const x=1.05+((f.shield ? 1.74 : 1.27)-1.05)*k, y=.18+.95*k;
-      const raised=-.94-.53*limit(elapsed/.12,0,1)-.08*Math.sin(pi*elapsed);
+      const raised=-.94-.53*limit(elapsed/.12,0,1)-.08*Math.sin(pi*elapsed/f.windup.duration);
       const angle=raised*k+(.82*Math.sin(pi*p)-.2)*(1-k);
       const reach=p<1 ? Math.max(2.55, f.parry.reach/Combat.radius-.65) : 2.55;
       const length=reach+(2.55-reach)*k;

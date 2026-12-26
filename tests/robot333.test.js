@@ -17,14 +17,14 @@ const near = (a,b) => assert.ok(Math.abs(a-b)<1e-7, a+' != '+b);
 // Place a sword on the last tick of its wait to test dash behavior in isolation.
 function ready(f) {
   f.metal=0;
-  f.windup={left:step,angle:0};
+  f.windup={duration:2,left:step,angle:0};
 }
 
 test('Robot - 333 has 2250 HP and independent timers on both sides', () => {
   const m=create('robot333','robot333');
   Object.assign(m.fighters[0], {dx:1,dy:0});
   Object.assign(m.fighters[1], {dx:-1,dy:0});
-  ticks(m,479);
+  ticks(m,8*120-1);
   for (const f of m.fighters) {
     assert.ok(guarding(f));
     assert.equal(f.hp,2250);
@@ -36,9 +36,9 @@ test('Robot - 333 has 2250 HP and independent timers on both sides', () => {
   ticks(m,1);
   for (const f of m.fighters) {
     assert.equal(f.charge.phase,'dash');
-    assert.equal(f.metal,3);
-    near(f.pods,11);
-    near(f.shieldIn,21);
+    assert.equal(f.metal,6);
+    near(f.pods,7);
+    near(f.shieldIn,17);
   }
   ticks(m,50);
   for (const f of m.fighters) {
@@ -47,19 +47,19 @@ test('Robot - 333 has 2250 HP and independent timers on both sides', () => {
   }
 });
 
-test('three seconds of cooldown precede exactly one second of parry, then a dash', () => {
+test('six seconds of cooldown precede exactly two seconds of parry, then a dash', () => {
   const {m,r}=duel();
-  ticks(m,359);
+  ticks(m,6*120-1);
   assert.equal(r.windup,null);
   ticks(m,1);
-  near(r.windup.left,1);
-  ticks(m,119);
+  near(r.windup.left,2);
+  ticks(m,2*120-1);
   near(r.windup.left,step);
   assert.equal(r.charge,null);
   ticks(m,1);
   assert.equal(r.windup,null);
   assert.equal(r.charge.phase,'dash');
-  near(m.time,4);
+  near(m.time,8);
 });
 
 test('metal dash travels at 20, slashes once within 3 cells and ends on contact', () => {
@@ -167,10 +167,10 @@ test('a salvo holds a ready sword until the last shot of the slower pod', ctx =>
   assert.equal(r.salvo,null);
   ticks(m,1);
   assert.equal(r.charge,null);
-  near(r.windup.left,1);
-  ticks(m,120);
+  near(r.windup.left,2);
+  ticks(m,2*120);
   assert.equal(r.charge.phase,'dash');
-  assert.equal(r.metal,3);
+  assert.equal(r.metal,6);
 });
 
 test('only the 15s volley fires, and shields take priority at 25s on both sides', () => {
@@ -227,8 +227,8 @@ test('mist blocks targeting, then releases the robot after knockback', () => {
   assert.equal(t.hp,2000);
   t.smoke=0;
   ticks(m,1);
-  near(r.windup.left,1);
-  ticks(m,119);
+  near(r.windup.left,2);
+  ticks(m,2*120-1);
   Object.assign(r,{x:2,y:5,dx:1,dy:0});
   ticks(m,1);
   assert.ok(r.charge);
@@ -251,7 +251,7 @@ test('simultaneous lethal sword attacks resolve as a draw', () => {
   assert.deepEqual(m.fighters.map(f=>f.hp),[0,0]);
 });
 
-test('shield halves the 3s cooldown and leaves the 1s parry intact', () => {
+test('shield shortens the cooldown to 3s and the parry to 1s', () => {
   const {m,r,t}=duel();
   r.shieldIn=step;
   r.metal=2+step;
@@ -260,14 +260,14 @@ test('shield halves the 3s cooldown and leaves the 1s parry intact', () => {
   ticks(m,120);
   near(r.windup.left,1);
   ticks(m,120);
-  assert.equal(r.metal,1.5);
+  assert.equal(r.metal,3);
   assert.equal(r.charge.phase,'dash');
-  ticks(m,179);
+  ticks(m,3*120-1);
   near(r.metal,step);
   ticks(m,1);
   near(r.windup.left,1);
   ticks(m,120);
-  assert.equal(r.metal,1.5);
+  assert.equal(r.metal,3);
   assert.equal(m.sounds.filter(s=>s.type==='shield').length,1);
   ticks(m,60);
   assert.equal(t.hp,9999-2*150);
@@ -297,7 +297,7 @@ test('the 40% sword penalty applies before the 35% frontal guard', () => {
   ticks(m,1);
   for (const f of m.fighters) {
     assert.equal(f.hp,2250-97.5);
-    assert.equal(f.metal,1.5);
+    assert.equal(f.metal,3);
   }
 });
 
@@ -311,7 +311,7 @@ test('a mid-dash activation covers the dash heading without interrupting the att
   shot(m,r,Math.PI);
   ticks(m,1);
   near(r.shield.angle,0);
-  near(r.metal,(3-step)/2);
+  near(r.metal,(6-step)/2);
   assert.ok(r.charge);
   assert.equal(r.hp,2245);
   ticks(m,40);
@@ -459,7 +459,7 @@ test('the shield wins a cooldown tie, never opens pods and starts fresh in a new
   const reset=duel().r;
   assert.equal(reset.shield,null);
   assert.equal(reset.shieldIn,25);
-  assert.equal(reset.metal,3);
+  assert.equal(reset.metal,6);
   assert.equal(podsScheduled(reset),true);
 });
 
@@ -510,7 +510,7 @@ test('fast projectiles are intercepted at entry and retain their damage on the w
   assert.equal(m.projectiles.length,0);
   assert.equal(t.hp,t.maxHp-100);
   assert.equal(r.hp,r.maxHp);
-  ticks(m,116);
+  ticks(m,2*120-4);
   near(r.windup.left,step);
   ticks(m,1);
   assert.equal(r.charge.phase,'dash');
@@ -568,7 +568,7 @@ test('guard works on the first and last wait ticks and ends before the dash', ()
   const first=round(m,r,5,5,100,-2);
   ticks(m,1);
   assert.ok(first.reflected);
-  ticks(m,118);
+  ticks(m,2*120-2);
   Object.assign(r,{x:4-8*step,dx:1,dy:0});
   const last=round(m,r,6,5,100,-2);
   ticks(m,1);
@@ -608,7 +608,7 @@ test('a parried bayonet deals 225 to Joe with no pin and the waiting robot still
   assert.equal(r.hp,2250);
   assert.equal(r.pin,0);
   assert.equal(r.stun,0);
-  ticks(m,120);
+  ticks(m,2*120);
   assert.equal(r.charge.phase,'dash');
 });
 
@@ -636,8 +636,47 @@ test('a sword leaving its own wait is countered exactly once by another waiting 
 
 test('a missile volley takes priority over simultaneous sword readiness at 15 seconds', () => {
   const {m,r}=duel();
+  r.metal=15;
   advance(m,15);
   assert.ok(r.salvo);
   assert.equal(r.windup,null);
-  assert.equal(m.sounds.filter(s=>s.type==='bayonetDash').length,3);
+  assert.equal(m.sounds.filter(s=>s.type==='bayonetDash').length,0);
+});
+
+test('a 14s parry completes at 16s before the pending missile salvo starts', () => {
+  const {m,r}=duel();
+  advance(m,15);
+  assert.equal(r.salvo,null);
+  near(r.windup.left,1);
+  advance(m,1);
+  assert.equal(r.charge.phase,'dash');
+  assert.equal(r.salvo,null);
+  advance(m,1);
+  assert.ok(r.salvo);
+  assert.equal(m.sounds.filter(s=>s.type==='bayonetDash').length,2);
+});
+
+test('shield activation at 25s preserves progress halfway through a parry', () => {
+  const {m,r}=duel();
+  r.metal=24;
+  r.pods=30;
+  advance(m,24);
+  near(r.windup.duration,2);
+  near(r.windup.left,2);
+  advance(m,1);
+  near(r.shield.opened,25);
+  near(r.windup.duration,1);
+  near(r.windup.left,.5);
+  ticks(m,59);
+  near(r.windup.left,step);
+  ticks(m,1);
+  near(m.time,25.5);
+  assert.equal(r.charge.phase,'dash');
+  near(r.metal,3);
+  advance(m,3);
+  near(r.windup.duration,1);
+  near(r.windup.left,1);
+  advance(m,1);
+  near(m.time,29.5);
+  assert.equal(r.charge.phase,'dash');
 });
