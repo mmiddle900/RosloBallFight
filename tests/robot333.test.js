@@ -24,14 +24,14 @@ test('Robot - 333 has 2250 HP and independent timers on both sides', () => {
     assert.equal(f.maxHp,2250);
     assert.equal(f.charge,null);
     assert.equal(f.salvo,null);
-    assert.equal(f.arms,null);
+    assert.equal(f.shield,null);
   }
   ticks(m,1);
   for (const f of m.fighters) {
     assert.equal(f.charge.phase,'dash');
     assert.equal(f.metal,8);
     near(f.pods,7);
-    near(f.release,22);
+    near(f.shieldIn,17);
   }
   ticks(m,50);
   for (const f of m.fighters) {
@@ -155,7 +155,7 @@ test('a salvo holds a ready sword until the last shot of the slower pod', ctx =>
   assert.equal(r.metal,8);
 });
 
-test('only the 15s volley fires, and arms take priority at 30s on both sides', () => {
+test('only the 15s volley fires, and shields take priority at 25s on both sides', () => {
   const m=create('robot333','robot333');
   for (const f of m.fighters) {
     f.metal=100;
@@ -163,33 +163,33 @@ test('only the 15s volley fires, and arms take priority at 30s on both sides', (
   }
   ticks(m,15*120);
   for (const f of m.fighters) assert.ok(f.salvo);
-  ticks(m,14*120);
+  ticks(m,10*120-1);
   for (const f of m.fighters) {
     assert.equal(f.salvo,null);
-    assert.equal(f.arms,null);
+    assert.equal(f.shield,null);
     assert.equal(podsScheduled(f),false);
   }
   const launches=m.sounds.filter(s=>s.type==='missiles').length;
   assert.ok(launches>0);
-  ticks(m,120);
+  ticks(m,1);
   for (const f of m.fighters) {
-    near(f.arms.opened,30);
+    near(f.shield.opened,25);
     assert.equal(f.salvo,null);
   }
   ticks(m,31*120);
   assert.equal(m.sounds.filter(s=>s.type==='missiles').length,launches);
-  assert.equal(m.sounds.filter(s=>s.type==='unfold').length,2);
+  assert.equal(m.sounds.filter(s=>s.type==='shield').length,2);
 });
 
-test('arm release cancels unfinished pods but preserves missiles in flight', () => {
+test('shield activation cancels unfinished pods but preserves missiles in flight', () => {
   const {m,r}=duel();
   r.pods=0;
   ticks(m,1);
   assert.ok(r.salvo);
   const missiles=[...m.projectiles];
-  r.release=0;
+  r.shieldIn=0;
   ticks(m,1);
-  assert.ok(r.arms);
+  assert.ok(r.shield);
   assert.equal(r.salvo,null);
   assert.equal(m.projectiles.length,2);
   for (const p of missiles) assert.ok(m.projectiles.includes(p));
@@ -198,96 +198,12 @@ test('arm release cancels unfinished pods but preserves missiles in flight', () 
   assert.equal(m.sounds.filter(s=>s.type==='missiles').length,1);
 });
 
-function holdAt(m, r, t, n, range=5) {
-  for (let i=0; i<n; i++) {
-    Object.assign(r,{x:t.x-range-8*step,y:t.y,dx:1,dy:0});
-    ticks(m,1);
-  }
-}
-
-test('a sword dash keeps scanning and can land all four blades on the same tick as the sword', () => {
-  const {m,r,t}=duel();
-  r.release=0;
-  holdAt(m,r,t,119,3.1);
-  r.metal=0;
-  ticks(m,1);
-  assert.ok(r.charge);
-  near(r.arms.lock,119/120);
-  ticks(m,1);
-  assert.ok(r.charge);
-  assert.equal(r.attack.type,'metal');
-  assert.equal(r.arms.lock,1);
-  assert.equal(r.arms.wait,.1);
-  assert.equal(t.hp,9999-250-4*8);
-  assert.equal(m.fx.filter(e=>e.type==='dagger').length,4);
-});
-
-test('partial scans accumulate, completed scans persist, and re-entry respects the 0.1s cooldown', () => {
-  const {m,r,t}=duel();
-  r.release=0;
-  const hold=(n,range)=>holdAt(m,r,t,n,range);
-  hold(61);
-  near(r.arms.lock,.5);
-  hold(120,5.01);
-  assert.equal(r.arms.target,null);
-  assert.equal(t.hp,9999);
-  hold(59);
-  assert.equal(t.hp,9999);
-  hold(1);
-  assert.equal(t.hp,9999-32);
-  hold(10,5.01);
-  hold(1);
-  assert.equal(t.hp,9999-32);
-  hold(1);
-  assert.equal(t.hp,9999-64);
-  hold(100,5.01);
-  assert.equal(t.hp,9999-64);
-  hold(1);
-  assert.equal(t.hp,9999-96);
-  assert.equal(r.arms.lock,1);
-});
-
-test('recognition belongs to each individual opponent, including two of the same kind', () => {
-  const {m,r,t}=duel();
-  r.release=0;
-  holdAt(m,r,t,91);
-  const other=duel().t;
-  m.fighters[1]=other;
-  holdAt(m,r,other,30);
-  near(r.arms.lock,.25);
-  assert.equal(other.hp,9999);
-  m.fighters[1]=t;
-  holdAt(m,r,t,30);
-  assert.equal(r.arms.lock,1);
-  assert.equal(t.hp,9999-32);
-  m.fighters[1]=other;
-  holdAt(m,r,other,1);
-  near(r.arms.lock,31/120);
-  assert.equal(other.hp,9999);
-});
-
-test('mist hides a recognized enemy without resetting progress or granting extra hits', () => {
-  const {m,r,t}=duel('samurai');
-  r.release=0;
-  holdAt(m,r,t,121);
-  assert.equal(t.hp,2000-32);
-  t.smoke=2;
-  holdAt(m,r,t,90);
-  assert.equal(t.hp,2000-32);
-  assert.equal(r.arms.target,null);
-  t.smoke=0;
-  holdAt(m,r,t,1);
-  assert.equal(t.hp,2000-64);
-});
-
 test('mist blocks targeting, then releases the robot after knockback', () => {
   const {m,r,t}=duel('samurai');
-  r.release=0;
   ticks(m,1);
-  r.pods=r.metal=0;
+  r.metal=0;
   t.smoke=3;
   ticks(m,1);
-  assert.equal(r.arms.lock,0);
   assert.equal(r.charge,null);
   assert.equal(m.projectiles.length,0);
   assert.equal(t.hp,2000);
@@ -312,109 +228,182 @@ test('simultaneous lethal sword attacks resolve as a draw', () => {
   assert.deepEqual(m.fighters.map(f=>f.hp),[0,0]);
 });
 
-test('all four arms cut every 12 ticks, reversing smoothly for ten volleys per second', () => {
-  const {armPose}=require('../art.js');
+test('shield halves the remaining sword timer once, then grants a four-second cooldown', () => {
   const {m,r,t}=duel();
-  r.release=0;
-  const blades=()=>m.fx.filter(e=>e.type==='dagger');
-  holdAt(m,r,t,120,3);
-  assert.equal(blades().length,0);
-  let previous;
-  for (let volley=1;volley<=10;volley++) {
-    holdAt(m,r,t,1,3);
-    near(m.time,1+step+(volley-1)*.1);
-    assert.equal(t.hp,9999-32*volley);
-    assert.equal(m.sounds.filter(s=>s.type==='daggers').length,volley);
-    assert.deepEqual(blades().map(e=>e.arm),[0,1,2,3]);
-    for (const hit of blades()) {
-      assert.equal(hit.source,r);
-      assert.equal(hit.target,t);
-      const pose=age=>armPose(r,hit.arm,{...hit,age});
-      if (previous) {
-        const end=previous[hit.arm], next=pose(0);
-        for (const key of ['x','y','elbowX','elbowY','extension','blade']) near(next[key],end[key]);
-        assert.equal(next.slashDir,-end.slashDir);
-      }
-      const center=.05+hit.arm*.007;
-      const middle=pose(center);
-      near(middle.extension,1);
-      const tipX=r.x+middle.x+Math.cos(middle.blade)*middle.length;
-      const tipY=r.y+middle.y+Math.sin(middle.blade)*middle.length;
-      assert.ok(Math.hypot(tipX-t.x,tipY-t.y)<.25);
-      assert.ok(Math.abs(pose(center+.02).blade-pose(center-.02).blade)>1);
-      assert.deepEqual(pose(.19),armPose(r,hit.arm));
-    }
-    previous=blades().map(hit=>armPose(r,hit.arm,{...hit,age:.1}));
-    holdAt(m,r,t,11,3);
-    assert.equal(blades().length,4);
-    assert.equal(t.hp,9999-32*volley);
-  }
-  holdAt(m,r,t,13,5.1);
-  assert.equal(blades().length,0);
-  assert.equal(t.hp,9999-320);
-  holdAt(m,r,t,1,3);
-  assert.equal(blades().length,4);
-  assert.ok(blades().every(hit=>!hit.from));
-});
-
-test('parked arms stay tucked against the hull regardless of facing or wall reflections', () => {
-  const {armPose}=require('../art.js');
-  const {r}=duel();
-  for (let i=0;i<4;i++) {
-    const parked=armPose(r,i);
-    assert.ok(Math.hypot(parked.x,parked.y)<.7);
-    assert.ok(Math.hypot(parked.elbowX,parked.elbowY)<.7);
-    const hit={age:.09,angle:Math.PI-.01,x:1,y:5};
-    const extended=armPose(r,i,hit);
-    for (const dir of [0,Math.PI/2,Math.PI,-Math.PI/2]) {
-      r.dx=Math.cos(dir);
-      r.dy=Math.sin(dir);
-      assert.deepEqual(armPose(r,i),parked);
-      assert.deepEqual(armPose(r,i,hit),extended);
-    }
-  }
-});
-
-test('a lost target cannot pull a retracting arm to a new spot or retrigger it', () => {
-  const {armPose}=require('../art.js');
-  const {m,r,t}=duel();
-  r.release=0;
-  holdAt(m,r,t,122,3);
-  const hit=m.fx.find(e=>e.type==='dagger');
-  const point=[hit.x,hit.y];
-  t.x=.51;
-  t.y=.51;
+  r.shieldIn=step;
+  r.metal=6+step;
   ticks(m,1);
-  assert.equal(hit.target,null);
-  // The robot is moving right. Keep this target beyond five cells throughout.
-  t.x=.6;
-  t.y=8.9;
-  ticks(m,10);
-  assert.deepEqual([hit.x,hit.y],point);
-  const pose=armPose(r,hit.arm,hit);
-  assert.ok(Math.hypot(pose.x,pose.y)<=5.9);
-  ticks(m,25);
-  assert.equal(m.fx.some(e=>e.type==='dagger'),false);
-  assert.equal(t.hp,9999-32);
+  near(r.metal,3);
+  ticks(m,359);
+  assert.equal(r.charge,null);
+  ticks(m,1);
+  assert.equal(r.metal,4);
+  assert.equal(r.charge.phase,'dash');
+  ticks(m,479);
+  near(r.metal,step);
+  ticks(m,1);
+  assert.equal(r.metal,4);
+  assert.equal(m.sounds.filter(s=>s.type==='shield').length,1);
+  ticks(m,60);
+  assert.equal(t.hp,9999-500);
 });
 
-test('a brief exit and re-entry resumes at the retracting pose without a jump', () => {
-  const {armPose}=require('../art.js');
+test('a mid-dash activation covers the dash heading without interrupting the attack', () => {
   const {m,r,t}=duel();
-  r.release=0;
-  holdAt(m,r,t,121,3);
-  const hit=m.fx.find(e=>e.type==='dagger');
-  t.x=.51;
-  t.y=.51;
-  ticks(m,16);
-  assert.equal(hit.target,null);
-  assert.equal(t.hp,9999-32);
-  t.x=r.x;
-  t.y=r.y+3;
+  Object.assign(r,{metal:0,shieldIn:2*step,x:4});
   ticks(m,1);
-  const next=m.fx.find(e=>e.type==='dagger');
-  assert.equal(t.hp,9999-64);
-  const last=armPose(r,0,hit), first=armPose(r,0,next);
-  assert.ok(last.extension>0 && last.extension<1);
-  for (const key of ['x','y','elbowX','elbowY','blade']) near(first[key],last[key]);
+  assert.equal(r.charge.angle,0);
+  t.x=1;
+  shot(m,r,Math.PI);
+  ticks(m,1);
+  near(r.shield.angle,0);
+  near(r.metal,(8-step)/2);
+  assert.ok(r.charge);
+  assert.equal(r.hp,2245);
+  ticks(m,40);
+  assert.equal(r.charge,null);
+  near(Math.abs(r.shield.angle),Math.PI);
+});
+
+test('the shield has no automatic dagger damage even in sustained contact range', () => {
+  const {m,r,t}=duel();
+  Object.assign(r,{shieldIn:0,metal:60,dx:0,dy:1,x:5});
+  ticks(m,1200);
+  assert.equal(t.hp,t.maxHp);
+  assert.deepEqual(m.sounds.map(s=>s.type),['shield']);
+});
+
+function shot(m,r,angle,type='missile') {
+  const vx=-Math.cos(angle)*(type==='bullet'?50:20), vy=-Math.sin(angle)*(type==='bullet'?50:20);
+  const origin={x:r.x-vx*.05,y:r.y-vy*.05};
+  m.projectiles.push({type,side:1-r.side,origin,angle:angle+Math.PI,vx,vy,life:1,
+    x:r.x-vx*(step+.009),y:r.y-vy*(step+.009)});
+}
+
+test('a front hit on tick 3000 is reduced, even while stunned, and the previous tick is not', () => {
+  const {m,r}=duel();
+  r.stun=60;
+  ticks(m,2998);
+  shot(m,r,0,'bullet');
+  ticks(m,1);
+  assert.equal(r.hp,2245);
+  assert.equal(r.shield,null);
+  shot(m,r,0,'bullet');
+  ticks(m,1);
+  near(m.time,25);
+  assert.equal(r.hp,2242.5);
+  assert.equal(r.shield.lastBlock,m.time);
+  assert.equal(m.shake,.022);
+  assert.equal(m.stop,0);
+  assert.equal(m.fx.filter(e=>e.type==='damage').at(-1).amount,2.5);
+});
+
+test('both robots guard 270 degrees relative to aim, leaving a 90 degree rear gap', () => {
+  for (const side of [0,1]) for (const type of ['missile','bullet']) {
+    for (const degrees of [-180,-136,-135,-90,0,90,135,136,180]) {
+      const m=side ? create('target','robot333') : create('robot333','target');
+      const r=m.fighters[side], t=m.fighters[1-side];
+      const angle=side ? Math.PI-.02 : .06;
+      Object.assign(r,{x:5,y:5,stun:2,shieldIn:0,dx:-1,dy:0});
+      Object.assign(t,{x:5+3*Math.cos(angle),y:5+3*Math.sin(angle),stun:1});
+      shot(m,r,angle+degrees*Math.PI/180,type);
+      ticks(m,1);
+      const guarded=Math.abs(degrees)<=135;
+      near(r.shield.angle,angle);
+      assert.equal(r.hp,2250-(guarded ? 2.5 : 5));
+      assert.equal(m.sounds.some(s=>s.type==='block'),guarded);
+    }
+  }
+});
+
+test('simultaneous front and rear missile damage numbers remain distinct', () => {
+  const {m,r}=duel();
+  Object.assign(r,{shieldIn:0,stun:1});
+  for (const angle of [0,Math.PI,0]) shot(m,r,angle);
+  ticks(m,1);
+  assert.equal(r.hp,2240);
+  assert.deepEqual(m.fx.filter(e=>e.type==='damage').map(e=>[e.amount,e.count]),[[2.5,2],[5,1]]);
+});
+
+test('grenade protection depends on the blast center and preserves stun', () => {
+  for (const rear of [true,false]) {
+    const {m,r,t}=duel();
+    Object.assign(r,{shieldIn:0,x:rear ? 2 : 8,y:5,dx:0,dy:1});
+    t.x=9.4; t.y=6;
+    const x=rear ? .1 : 9.9;
+    m.projectiles.push({type:'grenade',age:0,origin:{x,y:5},side:1,vx:0,initialVy:0,duration:1});
+    ticks(m,1);
+    assert.equal(r.hp,2250-(rear ? 250 : 125));
+    assert.equal(r.stun,.5);
+  }
+});
+
+test('a visible enemy is tracked, smoke holds the last angle and bleed ignores the shield', () => {
+  const {m,r,t}=duel('samurai');
+  Object.assign(r,{shieldIn:0,x:5,y:5,stun:10,bleed:3,bleedTimer:1-step});
+  ticks(m,1);
+  near(r.shield.angle,0);
+  assert.equal(r.hp,2247);
+  assert.equal(r.wounds.length,0);
+  t.x=5; t.y=2;
+  ticks(m,1);
+  near(r.shield.angle,-Math.PI/2);
+  t.smoke=1;
+  t.y=8;
+  ticks(m,1);
+  near(r.shield.angle,-Math.PI/2);
+  t.smoke=0;
+  ticks(m,1);
+  near(r.shield.angle,Math.PI/2);
+});
+
+test('shield halves slash, thrust and sword damage but preserves bleed stacks', () => {
+  for (const [kind,attack,amount] of [['samurai','slash',150],['samurai','thrust',175],['robot333','metal',250]]) {
+    const {m,r,t}=duel(kind);
+    Object.assign(r,{shieldIn:0,stun:2,bleed:1});
+    Object.assign(t,{stun:0,x:4,dx:-1,dy:0,[attack]:0});
+    ticks(m,1);
+    assert.equal(r.hp,2250-amount/2);
+    assert.equal(r.bleed,attack==='thrust' ? 2 : 1);
+  }
+});
+
+test('a shielded bayonet still pins and preserves half-point damage', () => {
+  const {m,r,t}=duel('majorJoe');
+  Object.assign(r,{shieldIn:0,stun:2});
+  Object.assign(t,{x:4,stun:0,bayonet:0});
+  ticks(m,183);
+  assert.equal(r.hp,2250-112.5);
+  assert.ok(r.pin>1);
+});
+
+test('shield activates during the mist combo and mitigates only a covered finisher', () => {
+  for(const rear of [false,true]){
+    const {m,r,t}=duel('samurai');
+    Object.assign(r,{x:5,dx:1,dy:0,stun:3,shieldIn:.5});
+    Object.assign(t,{x:rear?4:6,smoke:3});
+    ticks(m,59);
+    assert.equal(r.shield,null);
+    assert.ok(m.combo);
+    ticks(m,1);
+    near(r.shield.opened,.5);
+    ticks(m,60);
+    assert.equal(r.hp,2250-(rear ? 300 : 150));
+    assert.ok(r.push);
+  }
+});
+
+test('the shield wins a cooldown tie, never opens pods and starts fresh in a new battle', () => {
+  const {m,r}=duel();
+  r.pods=r.shieldIn=step;
+  ticks(m,120);
+  assert.ok(r.shield);
+  assert.equal(r.salvo,null);
+  assert.equal(m.projectiles.length,0);
+  assert.equal(m.sounds.some(s=>s.type==='missiles'),false);
+  const reset=duel().r;
+  assert.equal(reset.shield,null);
+  assert.equal(reset.shieldIn,25);
+  assert.equal(reset.metal,8);
+  assert.equal(podsScheduled(reset),true);
 });

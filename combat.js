@@ -5,7 +5,8 @@ const Combat = (() => {
   const mistRadius = 1;
   const speed = 8;
   const step = 1 / 120;
-  const daggerInterval = .1;
+  const shieldHalfArc = 3 * Math.PI / 4;
+  const swordCooldown = 8;
   const halfArc = Math.PI * 75 / 180;
   const rangeLife = 0.34;
   const bleedDamagePerStack = 1;
@@ -25,7 +26,7 @@ const Combat = (() => {
       hp: roster[kind].hp, maxHp: roster[kind].hp, bleed: 0, bleedTimer: 0, wounds: [],
       slash: 3, mist: 10, thrust: 8, smoke: 0, used: false,
       rifle: 0, grenade: 8, thrownAt: -1, bayonet: 12, charge: null, dashEnded: -1, stun: 0, pin: 0, aim: null,
-      ...(kind === 'robot333' && { metal: 8, pods: 15, release: 30, salvo: null, arms: null }),
+      ...(kind === 'robot333' && { metal: swordCooldown, pods: 15, shieldIn: 25, salvo: null, shield: null }),
       attack: null, push: null, flash: 0
     };
   }
@@ -57,21 +58,39 @@ const Combat = (() => {
   function attackRange(m, f, shape, extra = {}) {
     effect(m, 'range', f, rangeLife, { shape, ...extra });
   }
-  function damage(m, target, amount, addWound = true, group = null) {
+  function shieldImpact(target, source) {
+    // A shot can arrive from behind even if the shooter is now in front.
+    const angle = source.type === 'bullet' || source.type === 'missile'
+      ? Math.atan2(-source.vy, -source.vx) : direction(target, source);
+    const offset = angle - target.shield.angle;
+    return Math.cos(offset) >= Math.cos(shieldHalfArc) - 1e-9 ? offset : null;
+  }
+  function damage(m, target, amount, source, group = null) {
     // Mist form is fully invulnerable while the samurai is transparent.
     if (target.smoke > 0) return;
+    const light = amount === 5 && !!source;
+    // Damage over time has no incoming direction and makes no new wound.
+    if (target.shield && source) {
+      const offset = shieldImpact(target, source);
+      if (offset !== null) {
+        amount *= .5;
+        const shield = target.shield;
+        if (m.time - shield.lastBlock > .075) sound(m, 'block', target);
+        shield.lastBlock = m.time;
+        shield.impact = offset;
+      }
+    }
     target.hp = Math.max(0, target.hp - amount);
     // Keep each hit independent, but combine overlapping numbers from the same volley.
     if (group) {
-      const recent = m.fx.find(e => e.group === group && e.side === target.side && e.age < .05);
+      const recent = m.fx.find(e => e.group === group && e.side === target.side && e.amount === amount && e.age < .05);
       if (recent) {
         recent.count++;
         return;
       }
     }
-    const light = (amount === 5 || group === 'dagger') && addWound;
     target.flash = Math.max(target.flash, light ? .038 : .12);
-    if (addWound) {
+    if (source) {
       const positionAngle = Math.random() * Math.PI * 2;
       const positionRadius = Math.sqrt(Math.random()) * .48;
       target.wounds.push({
@@ -85,7 +104,7 @@ const Combat = (() => {
     }
     const heavy = amount >= 300;
     if (!light) effect(m, 'impact', target, 0.31, { heavy });
-    const numberLife = group === 'dagger' ? .22 : light ? .38 : .87;
+    const numberLife = light ? .38 : .87;
     effect(m, 'damage', target, numberLife, { amount, light, group, count: 1 });
     // Normal 150-damage attacks do not pause the simulation; only heavy hits use hitstop.
     m.stop = Math.max(m.stop, heavy ? 0.12 : 0);
@@ -145,7 +164,7 @@ const Combat = (() => {
     for (const target of m.fighters) {
       if (target.side === p.side || !target.hp || target.smoke) continue;
       if (distance(target, p) <= reach) {
-        damage(m, target, 250);
+        damage(m, target, 250, p);
         target.stun = Math.max(target.stun, .5);
       }
     }
@@ -177,14 +196,14 @@ const Combat = (() => {
       if (p.type === 'grenade') {
         explode(m, p);
       } else if (p.type === 'missile') {
-        if (target) damage(m, target, 5, true, 'missile');
+        if (target) damage(m, target, 5, p, 'missile');
         if (wall || target) effect(m, 'spark', p, .11, { angle: p.angle });
       } else {
         const length = distance(p.origin, p);
         const start = Math.min(.86, length);
         effectAt(m, 'range', p.origin.x + Math.cos(p.angle)*start, p.origin.y + Math.sin(p.angle)*start,
           p.side, .12, { shape: 'rifle', length: length - start, width: .065, angle: p.angle });
-        if (target) damage(m, target, 5);
+        if (target) damage(m, target, 5, p);
         if ((!target && wall) || (target && !target.smoke)) {
           effect(m, 'spark', p, .135, { angle: p.angle });
         }
@@ -235,7 +254,7 @@ const Combat = (() => {
         effect(m, 'spark', f, .18, { angle: trail.angle });
         continue;
       }
-      damage(m, target, 225);
+      damage(m, target, 225, f);
       // move() already holds the target. Preserve its unit vector for release.
       target.stun = target.pin = 1.25;
       effectAt(m, 'bayonetHit', target.x, target.y, f.side, .32, { angle: trail.angle });
@@ -318,7 +337,7 @@ const Combat = (() => {
         sound(m, 'cut', f);
       }
       if (c.ticks === 119) {
-        damage(m, victim, 300);
+        damage(m, victim, 300, f);
         Object.assign(victim, unit(angle));
         victim.push = true;
         victim.attack = null;
@@ -334,10 +353,10 @@ const Combat = (() => {
     attackRange(m, f, 'slash', { angle:dash.angle, reach:3, halfAngle:halfArc });
     effect(m, 'metal', f, .23, { angle:dash.angle });
     sound(m, 'slash', f);
-    damage(m, target, 250);
+    damage(m, target, 250, f);
   }
-  // A cooldown ending on the release tick never opens the pods.
-  const podsScheduled = f => !f.arms && f.pods + 1e-9 < f.release;
+  // The shield takes priority even if the pods become ready on the same tick.
+  const podsScheduled = f => !f.shield && f.pods + 1e-9 < f.shieldIn;
   // Each pod has its own clock. Even a zero delay waits for the next simulation tick.
   function firePods(m, f, target) {
     const inside = v => Math.max(.08, Math.min(size-.08, v));
@@ -363,56 +382,17 @@ const Combat = (() => {
     if (fired) sound(m, 'missiles', f);
     if (f.salvo.every(pod => !pod.left)) f.salvo = null;
   }
-  function robotArms(m, f) {
-    const arms = f.arms;
-    arms.wait = Math.max(0, arms.wait-step);
-    arms.target = null;
-    arms.lock = 0;
-    if (f.stun || f.push || arms.opened === m.time) return;
-
-    // Remember each individual opponent, even if another fighter has the same kind.
-    // Leaving range or entering mist only suspends tracking, never erases it.
-    let nearest = Infinity;
-    for (const enemy of m.fighters) {
-      if (enemy.side === f.side || !enemy.hp || enemy.smoke) continue;
-      const range = distance(f,enemy);
-      if (range > 5) continue;
-      const progress = (arms.recognition.get(enemy) || 0) + step;
-      const lock = progress >= 1 - 1e-9 ? 1 : progress;
-      arms.recognition.set(enemy,lock);
-      if (lock > arms.lock || (lock === arms.lock && range < nearest)) {
-        arms.target = enemy;
-        arms.lock = lock;
-        nearest = range;
-      }
-    }
-    if (arms.lock < 1 || arms.wait > 1e-9) return;
-    const target = arms.target;
-    arms.wait = daggerInterval;
-    // Keep just one stroke per joint. A follow-up reverses the blade from
-    // its last position, even if the robot bounced during the previous cut.
-    const old = m.fx.find(e => e.type === 'dagger' && e.source === f);
-    const angle = old ? old.angle : direction(f,target);
-    const from = old && { x:old.x, y:old.y, age:old.age };
-    if (old) m.fx = m.fx.filter(e => e.type !== 'dagger' || e.source !== f);
-    attackRange(m, target, 'bladeZone', { reach:.72, angle:0, life:.065 });
-    for (let i = 0; i < 4; i++) {
-      damage(m, target, 8, true, 'dagger');
-      effectAt(m, 'dagger', target.x, target.y, f.side, daggerInterval+.09, {
-        arm:i, angle, source:f, target, from, reverse:old ? !old.reverse : false
-      });
-    }
-    sound(m,'daggers',target);
+  function activateShield(m, f) {
+    f.salvo = null;
+    f.metal *= .5; // Preserve progress on the current cooldown.
+    f.shield = { opened:m.time, angle:facing(f), lastBlock:-Infinity, impact:0 };
+    sound(m, 'shield', f);
+  }
+  function faceShield(f, opponent) {
+    if (f.charge) f.shield.angle = f.charge.angle;
+    else if (!opponent.smoke) f.shield.angle = direction(f,opponent);
   }
   function robotSkills(m, f) {
-    // At 30 s the arms replace the pods before the second salvo can start.
-    if (!f.release && !f.arms) {
-      f.salvo = null;
-      f.arms = { opened:m.time, recognition:new WeakMap(), target:null, lock:0, wait:0 };
-      sound(m,'unfold',f);
-    }
-    // Arms scan and strike independently, including on every tick of a sword dash.
-    if (f.arms) robotArms(m,f);
     if (f.stun || f.push || f.charge || f.dashEnded === m.time) return;
     const target = m.fighters[1-f.side];
     if (target.smoke) return;
@@ -426,7 +406,7 @@ const Combat = (() => {
     }
     if (!f.metal) {
       const angle = direction(f,target);
-      f.metal = 8;
+      f.metal = f.shield ? swordCooldown * .5 : swordCooldown;
       f.charge = { phase:'dash', angle, struck:false };
       Object.assign(f, unit(angle));
       sound(m,'bayonetDash',f);
@@ -456,7 +436,7 @@ const Combat = (() => {
       effect(m, 'thrust', f, 0.42, { angle });
       sound(m, 'thrust', f);
       for (const t of enemies.filter(t => inLine(f, t, angle))) {
-        damage(m, t, 150 + 25 * t.bleed);
+        damage(m, t, 150 + 25 * t.bleed, f);
         t.bleed++;
       }
     } else if (f.slash <= 0 && enemies.some(t => inArc(f, t, facing(f), 2))) {
@@ -466,16 +446,18 @@ const Combat = (() => {
       attackRange(m, f, 'slash', { angle, reach: 3, halfAngle: halfArc });
       effect(m, 'slash', f, 0.26, { angle });
       sound(m, 'slash', f);
-      for (const t of enemies.filter(t => inArc(f, t, angle, 3))) damage(m, t, 150);
+      for (const t of enemies.filter(t => inArc(f, t, angle, 3))) damage(m, t, 150, f);
     }
   }
   function tick(m) {
     m.time += step;
     for (const f of m.fighters) {
       if (f.kind === 'robot333') {
-        for (const key of ['metal','pods','release']) {
+        for (const key of ['metal','pods','shieldIn']) {
           f[key] = f[key] <= step + 1e-9 ? 0 : f[key] - step;
         }
+        // Activate before contact, projectile or combo damage, even while stunned.
+        if (!f.shieldIn && !f.shield) activateShield(m,f);
       }
       for (const key of ['slash', 'mist', 'thrust', 'smoke', 'flash', 'rifle', 'grenade', 'bayonet', 'stun', 'pin']) {
         f[key] = f[key] <= step + 1e-9 ? 0 : f[key] - step;
@@ -485,7 +467,7 @@ const Combat = (() => {
         f.bleedTimer += step;
         while (f.bleedTimer >= 1) {
           f.bleedTimer -= 1;
-          damage(m, f, f.bleed * bleedDamagePerStack, false);
+          damage(m, f, f.bleed * bleedDamagePerStack, null);
         }
       }
       if (f.attack && (f.attack.age += step) >= f.attack.duration) f.attack = null;
@@ -513,6 +495,7 @@ const Combat = (() => {
       const before = m.fighters.some(f => f.charge?.phase === 'dash')
         ? m.fighters.map(f => ({ x:f.x, y:f.y })) : null;
       for (const f of m.fighters) move(m, f);
+      for (const f of m.fighters) if (f.shield) faceShield(f,m.fighters[1-f.side]);
       if (before) resolveDash(m, before);
       resolveContact(m);
     }
@@ -542,22 +525,11 @@ const Combat = (() => {
         m.stop = Math.max(0, m.stop - step);
         continue;
       }
-      for (const e of m.fx) {
-        e.age += step;
-        if (e.type !== 'dagger' || !e.target) continue;
-        // Finish a committed stroke at its last point instead of chasing a lost target.
-        const t=e.target, f=e.source;
-        if (!t.hp || t.smoke || f.stun || f.push || m.combo || distance(f,t)>5) {
-          e.target = null;
-        } else {
-          e.x = t.x;
-          e.y = t.y;
-        }
-      }
+      for (const e of m.fx) e.age += step;
       m.fx = m.fx.filter(e => e.age < e.life);
       if (!m.over) tick(m);
     }
   }
-  return { create, advance, roster, size, radius, mistRadius, step, halfArc, inArc, inLine, facing, direction, podsScheduled };
+  return { create, advance, roster, size, radius, mistRadius, step, halfArc, shieldHalfArc, inArc, inLine, facing, direction, podsScheduled };
 })();
 if (typeof module !== 'undefined') module.exports = Combat;

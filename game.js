@@ -42,7 +42,7 @@
   const skillsByKind = {
     samurai: [['mist','안개 동화'], ['thrust','찌르기']],
     majorJoe: [['grenade','수류탄'], ['bayonet','총검 돌격']],
-    robot333: [['pods','미사일 포드'], ['release','기계 팔']],
+    robot333: [['pods','미사일 포드'], ['shieldIn','전술 방패']],
     target: []
   };
   const timers = [];
@@ -76,9 +76,7 @@
         const podsOff = key==='pods' && !f.salvo && !Combat.podsScheduled(f);
         if (podsOff) label = '종료';
         else if (key==='pods' && f.salvo) label = '연사 중';
-        if (key==='release' && f.arms) {
-          label = f.arms.lock===1 ? '포착' : f.arms.lock>0 ? '인식 중' : '해방';
-        }
+        if (key==='shieldIn' && f.shield) label = '활성';
         if (value.textContent !== label) {
           value.textContent = label;
           value.classList.toggle('ready', !podsOff && tenths <= 0);
@@ -91,7 +89,8 @@
       else if (f.kind === 'robot333') {
         if (f.charge || f.attack) skill = '메탈 소드 어택';
         else if (f.salvo && !match.fighters[1-f.side].smoke) skill = '크레벨스 미사일 포드';
-        else if (f.arms && (f.arms.lock || match.time-f.arms.opened<1)) skill = '기계 팔 해방';
+        else if (f.shield && match.time-f.shield.opened<1) skill = '전술 방패 활성화';
+        else if (f.shield && match.time-f.shield.lastBlock<.4) skill = '방패 방어 · 피해 −50%';
       }
       else if (f.charge) skill = f.charge.phase === 'prepare' ? '돌격 준비' : '총검 돌격';
       else if (f.kind === 'majorJoe' && match.time - f.thrownAt < .76) skill = '수류탄';

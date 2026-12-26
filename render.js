@@ -87,77 +87,74 @@ const Arena = (() => {
     rifle(ctx,angle,dash ? .38 : -.24*ready - .18*recoil**2,Math.sqrt(flash),
       dash ? 1 : ready*(.58+.42*Math.cos(ready*6*pi)));
   }
-  function armLink(x,y,u,v) {
-    const length = Math.hypot(u-x,v-y);
-    ctx.save();
-    ctx.translate(x,y);
-    ctx.rotate(Math.atan2(v-y,u-x));
-    ctx.fillStyle='#080b1a';
-    ctx.fillRect(0,-.084,length,.168);
-    ctx.fillStyle='#738ea6';
-    ctx.fillRect(0,-.059,length,.118);
-    ctx.fillStyle='#dbeeff';
-    ctx.fillRect(0,-.052,length,.033);
-    ctx.fillStyle='#364459';
-    ctx.fillRect(.03,-.08,length*.49,.16);
-    ctx.fillStyle='#5cf0ff';
-    ctx.fillRect(.05,-.033,length*.32,.025);
-    ctx.restore();
-  }
-  function robotArms(f,m,blades) {
-    const {target,lock}=f.arms;
+  function tacticalShield(f,time) {
+    const shield=f.shield;
+    const k=1-Math.pow(1-limit((time-shield.opened)/.24,0,1),3);
+    const flash=limit(1-(time-shield.lastBlock)/.16,0,1);
+    const trim=teams[f.side].main;
+    const ink='#070e1d';
     ctx.save();
     ctx.translate(f.x,f.y);
-    if (target && !target.smoke && !m.combo && lock>0 && lock<1) {
+    ctx.rotate(shield.angle);
+    const size=Combat.radius*(.8+.2*k);
+    ctx.scale(size,size);
+    ctx.lineJoin='round';
+    ctx.lineCap='round';
+
+    // Two articulated plates per flank. Their outer tips mark the rear gap.
+    const front=.5, span=(Combat.shieldHalfArc-front)/2;
+    function rail(r,a,b,width,color) {
       ctx.beginPath();
-      ctx.arc(target.x-f.x,target.y-f.y,.7,-pi/2,-pi/2+2*pi*lock);
-      ctx.lineWidth=.033;
-      ctx.strokeStyle='#74e7ffaa';
+      ctx.arc(0,0,r,a,b);
+      ctx.strokeStyle=color;
+      ctx.lineWidth=width;
       ctx.stroke();
     }
-    for (let i=0;i<4;i++) {
-      const hit=m.fx.find(e=>e.type==='dagger' && e.source===f && e.arm===i);
-      const a=Art.armPose(f,i,hit);
-      armLink(a.shoulderX,a.shoulderY,a.elbowX,a.elbowY);
-      armLink(a.elbowX,a.elbowY,a.x,a.y);
-      oval(ctx,a.elbowX,a.elbowY,.115,.115,'#8fa9bd','#121626',.031);
-      oval(ctx,a.elbowX,a.elbowY,.062,.062,teams[f.side].main,'#1d2b41',.022);
-      // Keep the metalwork behind both fighters, but let the blade cross the target.
-      if (a.extension>.85) blades.push({f,a});
-      else Art.alloy(ctx,a.x,a.y,a.blade,a.length,true);
-    }
-    ctx.restore();
-  }
-  function daggerBlade(f,a) {
-    ctx.save();
-    ctx.translate(f.x,f.y);
-    if (a.cut>0 && a.cut<.073) {
-      // Leave space for the return cut on the next tenth of a second.
-      const fade=limit((.073-a.cut)/.033,0,1);
-      const end=2*a.sweep-1;
-      const start=Math.max(-1,end-1.86);
-      const curve=y=>-.13+.30*y*y;
+    for (const sign of [-1,1]) {
       ctx.save();
-      ctx.translate(a.cx,a.cy);
-      ctx.rotate(a.radial);
-      ctx.scale(1,a.slashDir*1.15);
-      const middle=(start+end)*.5;
-      const bend=-.13+.30*start*end;
-      for (const [width,color,opacity] of [[.24,'#169cf8',.33],[.117,'#62eeff',.92],[.052,'#ffffff',1]]) {
-        ctx.globalAlpha=fade*opacity;
-        ctx.beginPath();
-        ctx.moveTo(curve(start),start);
-        ctx.quadraticCurveTo(bend-width,middle,curve(end),end);
-        ctx.quadraticCurveTo(bend+width,middle,curve(start),start);
-        ctx.fillStyle=color;
-        ctx.fill();
+      ctx.scale(1,sign);
+      ctx.globalAlpha=k;
+      rail(1.23,front-.05,front+2*span*k,.12,ink);
+      for (let i=1;i>=0;i--) {
+        ctx.save();
+        ctx.rotate(front+(i+.5)*span*k);
+        ctx.scale(1,.22+.78*k);
+        path(ctx,'M1.02 -.51L1.23 -.6L1.43 -.39L1.43 .32L1.27 .59L1.03 .49L1.13 .18V-.24Z','#647f9f',ink,.056);
+        path(ctx,'M1.05 -.46L1.2 -.52L1.31 -.31V.27L1.19 .48L1.06 .42L1.16 .16V-.22Z','#182d46');
+        path(ctx,'M1.25 -.53L1.41 -.38V.29L1.34 .4V-.29Z','#dbefff');
+        path(ctx,'M1.34 -.32V.26L1.26 .41',null,'#50eaff',.052);
+        for (const y of [-.32,.31]) oval(ctx,1.2,y,.046,.046,'#cbe3f4',ink,.02);
+        if (i===1) path(ctx,'M1.08 .44L1.2 .49L1.28 .34L1.33 .38L1.23 .55L1.06 .49Z','#ffbc4e');
+        ctx.restore();
       }
-      ctx.translate(curve(end),end);
-      ctx.globalAlpha=fade;
-      path(ctx,'M-.26 0L-.046 -.038L0 -.23L.038 -.04L.27 0L.036 .04L0 .23L-.047 .035Z','#ffffd8');
       ctx.restore();
     }
-    Art.alloy(ctx,a.x,a.y,a.blade,a.length,true);
+
+    // Reinforced front plate with a recessed viewport and team markings.
+    ctx.save();
+    ctx.translate((1-k)*-.16,0);
+    ctx.scale(1,.55+.45*k);
+    path(ctx,'M.99 -.67L1.28 -.83L1.55 -.56V.56L1.28 .83L.99 .67L1.07 .34V-.34Z','#9fb9cf',ink,.064);
+    path(ctx,'M1.04 -.6L1.25 -.72L1.45 -.49V.49L1.25 .72L1.04 .6L1.12 .3V-.3Z','#203751');
+    path(ctx,'M1.28 -.74L1.5 -.53V.53L1.28 .74L1.4 .49V-.49Z','#f1fbff');
+    path(ctx,'M1.54 -.5V.5',null,'#76f6ff',.052);
+    for (const sign of [-1,1]) {
+      ctx.save();
+      ctx.scale(1,sign);
+      path(ctx,'M1.14 .39L1.34 .39V.51L1.23 .63L1.11 .56Z',trim,ink,.027);
+      ctx.restore();
+    }
+    path(ctx,'M1.1 -.34H1.39L1.46 -.25V.25L1.39 .34H1.1Z',ink);
+    path(ctx,'M1.22 -.27H1.35L1.39 -.21V.21L1.35 .27H1.22Z','#1bb0e9');
+    path(ctx,'M1.32 -.2V.2',null,'#ecffff',.056);
+    ctx.restore();
+
+    if (flash>0) {
+      ctx.rotate(shield.impact);
+      ctx.globalAlpha=flash;
+      glow(ctx,1.51,0,.58,'#49f5ffed');
+      path(ctx,'M1.06 0L1.47 -.08L1.54 -.46L1.61 -.08L1.97 0L1.61 .08L1.54 .46L1.47 .08Z','#f5ffff');
+    }
     ctx.restore();
   }
   function robotGear(f,m) {
@@ -200,7 +197,7 @@ const Arena = (() => {
     } else if (f.charge) {
       ctx.rotate(f.charge.angle);
       Art.alloy(ctx,.55,-.68,-Combat.halfArc,2.32);
-    } else if (!f.salvo && !f.arms) {
+    } else if (!f.salvo && !f.shield) {
       if (m.fighters[1-f.side].smoke ? f.dx<0 : m.fighters[1-f.side].x<f.x) ctx.scale(-1,1);
       Art.alloy(ctx,.72,.62,-.92+Math.sin(m.time*4)*.04,2.08);
     }
@@ -242,7 +239,8 @@ const Arena = (() => {
     const joe = f.kind === 'majorJoe';
     const aim = joe ? joeAim(f,m) : 0;
     const opponent = m.fighters[1-f.side];
-    const flip = f.kind==='robot333' && !opponent.smoke ? opponent.x<f.x : joe ? Math.cos(aim)<0 : f.dx<0;
+    const flip = f.shield ? Math.cos(f.shield.angle)<0 :
+      f.kind==='robot333' && !opponent.smoke ? opponent.x<f.x : joe ? Math.cos(aim)<0 : f.dx<0;
     if (f.kind==='robot333') robotGear(f,m);
     body(ctx,f.kind,f.side,m.time,flip,f.flash/.12);
     wounds(ctx, f.wounds, m.time);
@@ -477,8 +475,8 @@ const Arena = (() => {
     ctx.fillStyle = '#ff263f';
     ctx.strokeStyle = '#ff6874';
     ctx.lineWidth = .018;
-    if (e.shape === 'blast' || e.shape === 'mist' || e.shape === 'bladeZone') {
-      ctx.globalAlpha = fade * (e.shape === 'bladeZone' ? .16 : .32);
+    if (e.shape === 'blast' || e.shape === 'mist') {
+      ctx.globalAlpha = fade * .32;
       oval(ctx,0,0,e.reach,e.reach,'#ff233b','#ff7676',.04);
     } else if (e.shape === 'rifle') {
       ctx.globalAlpha = fade * .30;
@@ -591,18 +589,16 @@ const Arena = (() => {
       ctx.fillRect(0,i,10,1/unit);
     }
     for(const e of m.fx) if(['range','slash','metal','thrust','cloud','explosion','rush'].includes(e.type)) effect(e);
-    const blades=[];
-    for(const f of m.fighters) if (f.arms && f.hp) robotArms(f,m,blades);
+    for(const f of m.fighters) if (f.shield && f.hp) tacticalShield(f,m.time);
     for(const p of m.projectiles) projectile(p);
     for(const f of m.fighters) character(f,m);
-    for(const {f,a} of blades) daggerBlade(f,a);
     for(const e of m.fx) if(['impact','cut','brass','spark','bayonetHit'].includes(e.type)) effect(e);
     for(const f of m.fighters) {
       if(!f.hp || f.smoke>0) continue;
       const left=limit(f.x-.55,.03,8.87);
       let y=f.kind==='samurai' ? f.y-1.12 : f.kind==='majorJoe' ? f.y-.87 : f.y>.77 ? f.y-.71 : f.y+.62;
-      if (f.kind==='robot333' && (f.arms || f.salvo || (Combat.podsScheduled(f) && f.pods<.22))) {
-        const gap=f.arms ? .95 : 1.24;
+      if (f.kind==='robot333' && (f.shield || f.salvo || (Combat.podsScheduled(f) && f.pods<.22))) {
+        const gap=f.shield ? .96 : 1.24;
         y=f.y>gap+.03 ? f.y-gap : f.y+gap-.07;
       }
       if(y<.03) y=f.y+1.08;

@@ -127,18 +127,16 @@ const AudioFx = (() => {
       // Short, quiet ignition for the two independent streams of missiles.
       noise(.062, .042, 1450, 'bandpass');
       tone(620, 120, .045, .019, 'triangle');
-    } else if (type === 'unfold') {
+    } else if (type === 'shield') {
       noise(.22, .08, 2700, 'highpass');
       tone(145, 680, .24, .06, 'sawtooth');
       tone(830, 390, .09, .08, 'triangle', .23);
     } else if (type === 'mist') {
       noise(.3, .08, 680, 'lowpass');
       tone(120, 42, .28, .05, 'sine');
-    } else if (type === 'daggers') {
-      // One short, layered swish per four-knife beat, clear of the return stroke.
-      noise(.066,.082,2650,'highpass',.019);
-      noise(.048,.088,4850,'bandpass',.039);
-      tone(2350,480,.052,.035,'triangle',.037);
+    } else if (type === 'block') {
+      noise(.05,.047,3200,'bandpass');
+      tone(920,510,.09,.028,'triangle');
     } else if (type === 'cut') {
       noise(.07, .05, 3000, 'highpass');
       tone(2100, 650, .08, .03, 'triangle');
