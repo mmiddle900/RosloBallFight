@@ -116,6 +116,7 @@ const Combat = (() => {
     if (!target) return;
     const angle = direction(f, target);
     f.aim = angle;
+    f.rifle = .1;
     effect(m, 'brass', f, .29, { angle });
     m.projectiles.push({
       type: 'bullet', side: f.side, x: f.x, y: f.y, origin: { x: f.x, y: f.y }, angle,
@@ -377,11 +378,15 @@ const Combat = (() => {
     updateProjectiles(m);
     if (m.combo) flurry(m);
     // Resolve both attacks in the same tick before checking for a draw.
-    else for (const f of m.fighters) {
-      skills(m, f);
-      if (f.kind === 'majorJoe' && !f.stun && !f.charge && f.dashEnded !== m.time && f.rifle <= 0) {
-        shoot(m, f);
-        f.rifle = .1;
+    else {
+      // Resolve mist before attacks regardless of the player's side.
+      const order = m.fighters[1].kind === 'samurai' && !m.fighters[1].mist
+        ? [m.fighters[1], m.fighters[0]] : m.fighters;
+      for (const f of order) {
+        skills(m, f);
+        if (f.kind === 'majorJoe' && !f.stun && !f.charge && f.dashEnded !== m.time && f.rifle <= 0) {
+          shoot(m, f);
+        }
       }
     }
     m.over = m.fighters.some(f => f.hp <= 0);

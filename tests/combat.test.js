@@ -254,6 +254,26 @@ test('mist blocks rifle and blast damage including wounds', () => {
   assert.equal(t.wounds.length,0);
 });
 
+test('mist suppresses rifle recoil timer and firing on either side until reacquisition', () => {
+  for (const side of [0,1]) {
+    const m = side ? create('samurai','majorJoe') : create('majorJoe','samurai');
+    const joe=m.fighters[side], s=m.fighters[1-side];
+    s.mist=0;
+    joe.stun=.0;
+    s.dx=joe.dx=0;
+    s.dy=joe.dy=1;
+    for(let i=0;i<360;i++){
+      advance(m,step);
+      assert.equal(joe.rifle,0);
+      assert.ok(!m.fx.some(e=>e.type==='brass'));
+    }
+    assert.ok(!m.sounds.some(e=>e.type==='rifle'));
+    advance(m,step);
+    assert.equal(joe.rifle,.1);
+    assert.equal(m.sounds.filter(e=>e.type==='rifle').length,1);
+  }
+});
+
 test('unseen samurai cannot trigger targeting, and is reacquired after mist', () => {
   const {m,joe,t}=soldier('samurai');
   t.smoke=2;

@@ -25,10 +25,10 @@ const Arena = (() => {
     let aim=Combat.facing(f);
     const a=f.attack;
     const combo=m.combo?.attackers.includes(f);
-    const ready=f.thrust<.27 && !f.smoke;
+    const ready=f.thrust<.27 && !f.smoke && !m.fighters[1-f.side].smoke;
     if (combo) aim=m.combo.angle+f.side*pi;
     else if (a) aim=a.angle;
-    else if (ready && !m.fighters[1-f.side].smoke) aim=Combat.direction(f,m.fighters[1-f.side]);
+    else if (ready) aim=Combat.direction(f,m.fighters[1-f.side]);
     const mirror = Math.cos(aim)<0 ? -1:1;
     ctx.save();
     ctx.rotate(aim);
@@ -128,7 +128,10 @@ const Arena = (() => {
     if(f.kind==='samurai') {
       if(combo) ctx.globalAlpha=1;
       blade(f,m);
-    } else if (joe) joeWeapon(f, aim);
+    } else if (joe) {
+      if (m.fighters[1-f.side].smoke) rifle(ctx,aim);
+      else joeWeapon(f, aim);
+    }
     status(f,m.time);
     ctx.restore();
   }
