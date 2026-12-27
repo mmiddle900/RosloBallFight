@@ -23,7 +23,7 @@ test('Green ground stays at cast location, pulses within 1.5 cells, persists bey
   assert.deepEqual(notices(m),['Green ground']);
   Object.assign(a,{x:z.x<5?9:1,y:9,stun:20});
   Object.assign(b,{x:z.x+(z.x<5?1.5:-1.5),y:z.y});
-  advance(m,2.5-step);
+  advance(m,0.25-step);
   assert.equal(a.fission,0);
   advance(m,step);
   assert.equal(a.fission,5);
@@ -33,7 +33,7 @@ test('Green ground stays at cast location, pulses within 1.5 cells, persists bey
   assert.equal(a.fission,5);
   assert.equal(m.zones[0],z);
 });
-test('Little boy passes through fighters and leaves permanent fallout pulsing every 2.5s on a wall',()=>{
+test('Little boy passes through fighters and leaves permanent fallout pulsing every 0.25s on a wall',()=>{
   const {m,a,b}=setup();
   Object.assign(a,{littleBoy:0,ground:60});
   advance(m,step);
@@ -48,7 +48,7 @@ test('Little boy passes through fighters and leaves permanent fallout pulsing ev
   assert.equal(z.radius,6);
   assert.equal(b.hp,b.maxHp-500);
   m.stop=0;
-  advance(m,2.5-step);
+  advance(m,0.25-step);
   assert.equal(a.fission,0);
   assert.equal(b.hp,b.maxHp-500);
   advance(m,step);
@@ -56,11 +56,11 @@ test('Little boy passes through fighters and leaves permanent fallout pulsing ev
   assert.equal(b.hp,b.maxHp-505);
   advance(m,10);
   assert.equal(m.zones[0],z);
-  assert.equal(a.fission,5);
-  assert.equal(b.hp,b.maxHp-525);
+  assert.equal(a.fission,41);
+  assert.equal(b.hp,b.maxHp-705);
   a.fission=99;
-  advance(m,2.5);
-  assert.equal(b.hp,b.maxHp-2530);
+  advance(m,0.25);
+  assert.equal(b.hp,b.maxHp-2710);
   assert.equal(a.hp,0);
   assert.ok(notices(m).includes('Manhattan Project'));
 });
@@ -88,11 +88,11 @@ test('same-kind team members own separate clocks and only earn points for their 
   assert.equal(m.zones.length,2);
   Object.assign(a,{stun:10,x:8,y:4});
   ally.stun=10;
-  advance(m,2.5);
+  advance(m,0.25);
   assert.deepEqual([a.fission,b.fission,ally.fission],[0,0,5]);
   assert.equal(a.hp,1500);
   assert.equal(enemy.hp,enemy.maxHp-75);
-  assert.ok(b.ground>7 && b.ground<8);
+  assert.ok(b.ground>9 && b.ground<10);
   assert.equal(create(planner,planner).zones.length,0);
 });
 test('Manhattan hits self, allies, smoke, armor and active guard for fixed damage',()=>{
@@ -135,7 +135,7 @@ test('reflected Little boy still only detonates at a wall and changes owner',()=
   assert.equal(a.hp,1100);
   assert.equal(b.hp,2250);
 });
-test('two Green grounds pulse independently every 2.5s and stack damage and fission',()=>{
+test('two Green grounds pulse independently every 0.25s and stack damage and fission',()=>{
   const {m,a,b}=setup();
   Object.assign(a,{ground:0,littleBoy:60});
   advance(m,step);
@@ -147,12 +147,12 @@ test('two Green grounds pulse independently every 2.5s and stack damage and fiss
   assert.equal(m.zones.length,2);
   Object.assign(a,{stun:60,x:9});
   Object.assign(b,{x:z.x,y:z.y});
-  advance(m,2.5-step);
+  advance(m,0.25-step);
   assert.equal(b.hp,9999);
   advance(m,step);
   assert.equal(b.hp,9849);
   assert.equal(a.fission,10);
-  advance(m,2.5);
+  advance(m,0.25);
   assert.equal(b.hp,9699);
   assert.equal(a.fission,20);
   assert.equal(create(planner,planner).zones.length,0);
@@ -164,7 +164,7 @@ test('hazmat reduces radiation, bleed and incoming shots but only announces once
   advance(m,step);
   Object.assign(b,{x:a.x,y:a.y,bleed:1,bleedTimer:1-step});
   Object.assign(a,{x:9,stun:60});
-  advance(m,.6);
+  advance(m,.1);
   assert.equal(b.hp,1499.2);
   assert.equal(a.fission,0);
   assert.deepEqual(notices(m),['Green ground','hazmat suit']);
@@ -175,7 +175,7 @@ test('hazmat reduces radiation, bleed and incoming shots but only announces once
   assert.equal(m.fx.find(e=>e.name==='방호복').count,1);
   assert.equal(a.hazmatShown,undefined);
   b.bleed=0;
-  advance(m,1.9-step);
+  advance(m,.15-step);
   assert.equal(b.hp,1435.2);
   assert.equal(a.fission,5);
 });

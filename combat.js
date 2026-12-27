@@ -297,7 +297,7 @@ const Combat = (() => {
       }
     }
   }
-  const falloutInterval = Math.round(2.5 / step);
+  const falloutInterval = Math.round(0.25 / step);
   // Each zone owns its clock and caster. Team decides hostility, never character kind.
   function fallout(m, owner, position, large) {
     m.zones.push({
