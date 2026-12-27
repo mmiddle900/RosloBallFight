@@ -301,7 +301,7 @@ const Combat = (() => {
   function fallout(m, owner, position, large) {
     m.zones.push({
       owner, side:owner.side, x:position.x, y:position.y, radius:large ? 6 : 1.5,
-      amount:large ? 5 : 75, gain:1, ticks:0,
+      amount:large ? 5 : 75, gain:large ? 0.5 : 1, ticks:0,
       interval:Math.round((large ? .05 : .25)/step)
     });
   }
