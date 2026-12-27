@@ -11,6 +11,8 @@ const Combat = (() => {
   const knightDashSpeed = 20;
   const cleaveDepth = 3;
   const knightPrepTicks = Math.round(.5 / step);
+  const daggerCooldown = 3;
+  const stormReductionPerDagger = .25;
   const stormRadius = 2.5;
   const stormInterval = Math.round(.1 / step);
   const shieldReductionPct = 25;
@@ -51,7 +53,7 @@ const Combat = (() => {
       hp: roster[kind].hp, maxHp: roster[kind].hp, bleed: 0, bleedTimer: 0, wounds: [],
       slash: 3, mist: 10, thrust: 8, smoke: 0, used: false,
       rifle: 0, grenade: 8, bundle: bundleCooldown, bundleAt: -1, thrownAt: -1, bayonet: 12, charge: null, dashEnded: -1, stun: 0, pin: 0, aim: null,
-      ...(kind === 'lastKnight' && {lastSword:5, dagger:8, daggerAt:-1, storm:20, knight:null}),
+      ...(kind === 'lastKnight' && {lastSword:5, dagger:daggerCooldown, daggerAt:-1, storm:20, knight:null}),
       ...(kind === 'nuclearPlanner' && { ground:10, littleBoy:20, smr:30, fission:0, reactor:false, reactorTicks:0 }),
       ...(kind === 'robot333' && { metal: swordCooldown, windup: null, parry: null, pods: 15, shieldIn: 25, salvo: null, shield: null }),
       attack: null, push: null, flash: 0
@@ -454,6 +456,10 @@ const Combat = (() => {
   function drain(m,owner,victim,amount,source,ratio) {
     const hp=victim.hp;
     if (!damage(m,victim,amount,source,source.type==='dagger'?'dagger':'storm') || !owner.hp) return;
+    // Count each landed blade even if the heal is capped or damage labels merge.
+    if (source.type==='dagger' && owner.kind==='lastKnight') {
+      owner.storm=Math.max(0,owner.storm-stormReductionPerDagger);
+    }
     const gained=Math.min(owner.maxHp-owner.hp,(hp-victim.hp)*ratio);
     if (gained<=0) return;
     owner.hp+=gained;
@@ -532,6 +538,10 @@ const Combat = (() => {
       k.arrived=m.time;
     }
   }
+  function daggerLocked(m,f) {
+    return !!(f.knight || f.attack || f.stun || f.push || m.combo ||
+      m.projectiles.some(p=>p.type==='crescent' && p.owner===f));
+  }
   function knightSkills(m,f,castHp) {
     if (f.stun || f.push) return;
     const k=f.knight;
@@ -598,13 +608,14 @@ const Combat = (() => {
       }
       return;
     }
-    if (f.attack || (f.lastSword && f.dagger)) return;
+    // A dagger hit can make Storm ready after this tick's storm-start pass.
+    if (!f.storm || f.attack || (f.lastSword && f.dagger)) return;
     const target=nearest(m,f);
     if (!target) return;
     const angle=direction(f,target);
-    if (!f.dagger && castHp>50) {
+    if (!f.dagger && castHp>50 && !daggerLocked(m,f)) {
       f.hp=Math.max(0,f.hp-50);
-      f.dagger=8;
+      f.dagger=daggerCooldown;
       f.daggerAt=m.time;
       for (const offset of [-1,0,1]) bloodShot(m,f,angle+offset*Math.PI/12,true);
       sound(m,'thrust',f);
@@ -1087,6 +1098,6 @@ const Combat = (() => {
       if (!m.over) tick(m);
     }
   }
-  return { create, advance, lastSwordReach, cleaveDepth, knightPrepTicks, stormRadius, noticeColor, skillEnglish, roster, size, radius, mistRadius, step, halfArc, swordWait, parryRadius, guarding, shieldHalfArc, shieldReductionPct, inArc, inLine, facing, direction, podsScheduled };
+  return { create, advance, daggerLocked, lastSwordReach, cleaveDepth, knightPrepTicks, stormRadius, noticeColor, skillEnglish, roster, size, radius, mistRadius, step, halfArc, swordWait, parryRadius, guarding, shieldHalfArc, shieldReductionPct, inArc, inLine, facing, direction, podsScheduled };
 })();
 if (typeof module !== 'undefined') module.exports = Combat;

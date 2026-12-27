@@ -93,12 +93,14 @@
         const tenths = Math.ceil(f[key]*10 - 1e-8);
         let label = tenths > 0 ? (tenths/10).toFixed(1)+'초' : '준비';
         const podsOff = key==='pods' && !f.salvo && !Combat.podsScheduled(f);
-        if (podsOff) label = '종료';
+        const daggerWaiting = key==='dagger' && !tenths && Combat.daggerLocked(match,f);
+        if (daggerWaiting) label = '대기';
+        else if (podsOff) label = '종료';
         else if (key==='pods' && f.salvo) label = '연사 중';
         if ((key==='shieldIn' && f.shield) || (key==='smr' && f.reactor)) label = '활성';
         if (value.textContent !== label) {
           value.textContent = label;
-          value.classList.toggle('ready', !podsOff && tenths <= 0);
+          value.classList.toggle('ready', !podsOff && !daggerWaiting && tenths <= 0);
         }
       }
       if (match.combo?.attackers.includes(f)) skill = '안개 동화 ×' + Math.ceil(match.combo.ticks / 6);

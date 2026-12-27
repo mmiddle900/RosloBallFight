@@ -12,8 +12,9 @@ const near=(x,y)=>assert.ok(Math.abs(x-y)<1e-8,x+' vs '+y);
 const notices=m=>m.fx.filter(e=>e.type==='notice').map(e=>skillEnglish[e.name]);
 test('Last Sword pays 75 at five seconds, and a miss cannot start a lunge',()=>{
   const {m,a,b}=setup();
-  assert.deepEqual([a.hp,a.maxHp,a.lastSword,a.dagger,a.storm],[1750,1750,5,8,20]);
+  assert.deepEqual([a.hp,a.maxHp,a.lastSword,a.dagger,a.storm],[1750,1750,5,3,20]);
   assert.ok(a.daggerAt<0);
+  a.dagger=6; // Isolate the five-second sword cost.
   advance(m,5-step);
   assert.equal(a.hp,1750);
   Object.assign(a,{x:2,y:5,dx:1,dy:0});
@@ -137,7 +138,7 @@ test('Blood Dagger pays once and heals all three hits after hazmat reduction',()
   advance(m,step);
   assert.equal(a.hp,950);
   assert.equal(a.daggerAt,m.time);
-  assert.equal(a.dagger,8);
+  assert.equal(a.dagger,3);
   assert.deepEqual(notices(m),['Blood Dagger']);
   assert.deepEqual(m.projectiles.map(p=>Math.round(p.angle*180/Math.PI)),[-15,0,15]);
   advance(m,.2);
@@ -215,7 +216,9 @@ test('Duplicate knights only heal their own damage and never target teammates',(
   b.x=3.7;
   advance(m,.25);
   assert.deepEqual([a.hp,b.hp],[1200,1600]);
-  assert.ok(b.dagger>7);
+  near(b.dagger,3-m.time);
+  near(b.storm,20-m.time);
+  near(a.storm,20-m.time-.75);
 });
 test('Insufficient health holds charged skills without killing the knight',()=>{
   const {m,a}=setup();
@@ -288,6 +291,7 @@ test('Storm leaves friendly projectiles alone and blocks hostile launches inside
   advance(m,step);
   assert.deepEqual(m.projectiles,[own,ally]);
   assert.equal(m.fx.filter(e=>e.type==='stormBlock').length,3);
+  near(b.storm,20-step);
 });
 test('A blocked Little Boy cannot burst at the wall, protection ends with the spin',()=>{
   const {m,a,b}=setup();
@@ -303,4 +307,79 @@ test('A blocked Little Boy cannot burst at the wall, protection ends with the sp
   m.projectiles.push(projectile(b,'bullet',a.x,a.y,0));
   advance(m,step);
   assert.equal(a.hp,hp-50);
+});
+test('Blood Dagger starts at 3 seconds and repeats 3 seconds from actual cast',()=>{
+  const {m,a}=setup();
+  a.lastSword=10;
+  advance(m,3-step);
+  assert.ok(a.daggerAt<0);
+  advance(m,step);
+  near(a.daggerAt,3);
+  near(a.dagger,3);
+  advance(m,3-step);
+  near(a.daggerAt,3);
+  advance(m,step);
+  near(a.daggerAt,6);
+  near(a.dagger,3);
+});
+test('One landed dagger reduces Storm by 0.25s and two missed blades give nothing',()=>{
+  const {m,a,b}=setup();
+  a.dagger=0;
+  b.x=7;
+  advance(m,.8);
+  assert.equal(b.hp,9949);
+  assert.equal(m.projectiles.length,0);
+  near(a.storm,20-m.time-.25);
+});
+test('Three hits reduce Storm by 0.75s even when two heals are capped',()=>{
+  const {m,a,b}=setup();
+  a.dagger=0;
+  b.x=3.6;
+  advance(m,.25);
+  assert.deepEqual([a.hp,b.hp],[1750,9849]);
+  near(a.storm,20-m.time-.75);
+});
+test('A ready dagger waits through the opening, lunge, both windups and the crescent',()=>{
+  const {m,a,b}=setup();
+  Object.assign(a,{lastSword:0,dagger:step*2});
+  b.x=5.5;
+  advance(m,16*step+1);
+  assert.equal(a.dagger,0);
+  assert.equal(a.daggerAt,-1);
+  assert.equal(a.hp,1675);
+  assert.equal(m.projectiles[0].type,'crescent');
+  advance(m,step);
+  assert.equal(a.daggerAt,-1);
+  advance(m,step);
+  assert.equal(m.projectiles.filter(p=>p.type==='dagger').length,3);
+  assert.equal(a.hp,1625);
+  assert.equal(a.dagger,3);
+});
+test('Storm wins a cooldown tie and the waiting volley fires only after wall contact',()=>{
+  const {m,a,b}=setup();
+  Object.assign(a,{storm:0,dagger:0,x:1.5-8*step});
+  b.x=8;
+  advance(m,step);
+  b.y=9;
+  advance(m,2);
+  assert.equal(a.knight,null);
+  assert.equal(a.daggerAt,-1);
+  assert.equal(a.hp,1750);
+  assert.equal(a.dagger,0);
+  advance(m,step);
+  assert.equal(a.daggerAt,m.time);
+  assert.equal(a.dagger,3);
+  assert.equal(a.hp,1700);
+});
+test('Dagger reduction stops at zero and Storm takes priority on the next step',()=>{
+  const {m,a,b}=setup();
+  Object.assign(a,{storm:.12,lastSword:step,dagger:step});
+  m.projectiles.push(projectile(a,'dagger',b.x,b.y,0));
+  advance(m,step);
+  assert.equal(a.storm,0);
+  assert.equal(a.daggerAt,-1);
+  advance(m,step);
+  assert.equal(a.knight.mode,'storm');
+  assert.equal(a.storm,20);
+  assert.equal(a.daggerAt,-1);
 });
