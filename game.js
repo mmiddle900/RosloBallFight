@@ -103,6 +103,7 @@
       }
       if (match.combo?.attackers.includes(f)) skill = '안개 동화 ×' + Math.ceil(match.combo.ticks / 6);
       else if (f.smoke > 0) skill = '안개 동화';
+      else if (f.push?.ticks) skill='날아가는 중 '+(Math.ceil(f.push.ticks*Combat.step*10)/10).toFixed(1)+'초';
       else if (f.pin) skill = '고정';
       else if (f.stun) skill = '기절';
       else if (f.kind === 'robot333') {

@@ -862,6 +862,12 @@ const Arena = (() => {
     ctx.save();
     ctx.translate(e.x,e.y);
     ctx.globalAlpha=1-p;
+    if(e.type==='stormBlock') {
+      ctx.rotate(e.angle);
+      glow(ctx,0,0,.54,'#ff4468ce');
+      ctx.scale(1-p*.55,1+p*.75);
+      path(ctx,'M-.44 0L-.07 -.06L0 -.47L.07 -.06L.44 0L.07 .06L0 .47L-.07 .06Z','#fff7ce');
+    }
     if(e.type==='slash') slash(e,p);
     if(e.type==='parry') parryImpact(e,p);
     if(e.type==='metal') {
@@ -931,8 +937,16 @@ const Arena = (() => {
     for(const f of m.fighters) if (Combat.guarding(f) && f.hp) parryZone(f);
     for(const f of m.fighters) if (f.shield && f.hp) tacticalShield(f,m.time);
     for(const p of m.projectiles) projectile(p);
+    for (const f of m.fighters) if (f.hp && f.push?.ticks) {
+      ctx.save();
+      ctx.translate(f.x,f.y);
+      ctx.rotate(Combat.facing(f));
+      path(ctx,'M-.1 -.37L-1.96 0L-.1 .37Z','#ee284d70');
+      path(ctx,'M-.3 -.24L-1.68 -.19L-.32 -.13Z M-.34 .09L-2.21 .18L-.29 .22Z','#fff3dcbd');
+      ctx.restore();
+    }
     for(const f of m.fighters) character(f,m);
-    for(const e of m.fx) if(['impact','cut','brass','spark','waveAfterimage','bayonetHit','parry','manhattan'].includes(e.type)) effect(e);
+    for(const e of m.fx) if(['impact','cut','brass','spark','stormBlock','waveAfterimage','bayonetHit','parry','manhattan'].includes(e.type)) effect(e);
     for(const f of m.fighters) {
       if(!f.hp || f.smoke>0) continue;
       const left=limit(f.x-.55,.03,8.87);

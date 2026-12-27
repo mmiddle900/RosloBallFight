@@ -152,7 +152,7 @@ test('Blood Dagger cannot overheal or siphon overkill damage',()=>{
     assert.equal(a.hp,result);
   }
 });
-test('Storm travels through the target at 4 cells/s, hitting every 0.1s until the wall',()=>{
+test('Storm travels at 4 cells/s and keeps hitting every 0.1s when a target returns',()=>{
   const {m,a,b}=setup();
   Object.assign(a,{x:1.5-8*step,storm:0,hp:1000});
   b.x=3.35;
@@ -163,7 +163,13 @@ test('Storm travels through the target at 4 cells/s, hitting every 0.1s until th
   assert.equal(b.hp,9999);
   advance(m,step);
   assert.deepEqual([b.hp,a.hp],[9949,1025]);
-  advance(m,.9);
+  // Force re-entry on each pulse independently of random wall bounces.
+  for (let tick=2;tick<=10;tick++) {
+    advance(m,.1-step);
+    Object.assign(b,{x:a.x+.8,y:5,dx:1,dy:0});
+    advance(m,step);
+    assert.equal(b.push.ticks,240-12*(tick-1));
+  }
   near(a.x,5.5);
   assert.deepEqual([b.hp,a.hp],[9499,1250]);
   advance(m,1-step);
@@ -189,8 +195,9 @@ test('Storm includes enemies on the 2.5 cell boundary',()=>{
   Object.assign(b,{x:a.x+.4,y:a.y+2.5});
   advance(m,.1);
   assert.equal(b.hp,9949);
-  advance(m,.1);
-  assert.equal(b.hp,9949);
+  near(b.dy,1);
+  advance(m,step);
+  near(b.y,7.5+50*step);
 });
 test('Simultaneous mirror slashes can draw regardless of casting order',()=>{
   const {m,a,b}=setup('lastKnight');
@@ -215,4 +222,85 @@ test('Insufficient health holds charged skills without killing the knight',()=>{
   Object.assign(a,{hp:50,lastSword:0,dagger:0});
   advance(m,step);
   assert.deepEqual([a.hp,a.attack,m.projectiles.length],[50,null,0]);
+});
+test('Storm flings outward for 240 steps including wall bounces and outlasts the caster dash',()=>{
+  const {m,a,b}=setup();
+  Object.assign(a,{storm:0,x:6});
+  Object.assign(b,{x:8,stun:0,dx:-1,dy:0});
+  advance(m,step+.1);
+  const start=b.x;
+  assert.equal(b.push.ticks,240);
+  near(b.dx,1);
+  advance(m,step);
+  near(b.x-start,50*step);
+  advance(m,.05);
+  assert.ok(b.dx<0);
+  advance(m,2-.05-2*step);
+  assert.equal(a.knight,null);
+  assert.equal(b.push.ticks,1);
+  advance(m,step);
+  assert.equal(b.push,null);
+});
+test('Simultaneous storms knock both knights back on the same tick',()=>{
+  const {m,a,b}=setup('lastKnight');
+  for (const f of [a,b]) Object.assign(f,{storm:0,stun:0});
+  advance(m,step+.1);
+  assert.deepEqual([a.push.ticks,b.push.ticks],[240,240]);
+  assert.ok(a.dx<0 && b.dx>0);
+});
+function projectile(owner,type,x,y,vx=-50) {
+  return {type,side:owner.side,owner,x,y,vx,vy:0,angle:Math.PI,life:1,age:0,
+    origin:{x,y},initialVy:0,duration:1,damage:type==='crescent'?125:50};
+}
+test('Storm blocks every hostile projectile class without damage, splash or fallout',()=>{
+  const {m,a,b}=setup();
+  a.storm=0;
+  b.x=9;
+  for (const type of ['bullet','missile','grenade','littleBoy','dagger','crescent']) {
+    m.projectiles.push(projectile(b,type,4.7,5));
+  }
+  advance(m,step);
+  assert.equal(m.projectiles.length,0);
+  assert.equal(m.fx.filter(e=>e.type==='stormBlock').length,6);
+  assert.equal(m.fx.some(e=>e.type==='explosion'),false);
+  assert.deepEqual([a.hp,a.stun,m.zones.length],[1750,0,0]);
+});
+test('A reflected shot crossing the entire moving storm is stopped, a near miss passes',()=>{
+  const {m,a,b}=setup();
+  Object.assign(a,{x:5,storm:0});
+  b.x=9;
+  advance(m,step);
+  const shot=projectile(b,'bullet',9,5,-960);
+  shot.reflected=true;
+  const outside=projectile(b,'bullet',9,7.51,-960);
+  m.projectiles.push(shot,outside);
+  advance(m,step);
+  assert.deepEqual(m.projectiles,[outside]);
+  assert.equal(m.fx.filter(e=>e.type==='stormBlock').length,1);
+});
+test('Storm leaves friendly projectiles alone and blocks hostile launches inside the radius',()=>{
+  const {m,a,b}=setup('lastKnight');
+  Object.assign(a,{storm:0});
+  Object.assign(b,{stun:0,dagger:0});
+  const own=projectile(a,'dagger',2.7,6,18);
+  const ally=projectile({side:2,team:a.team},'dagger',2.7,4,18);
+  m.projectiles.push(own,ally);
+  advance(m,step);
+  assert.deepEqual(m.projectiles,[own,ally]);
+  assert.equal(m.fx.filter(e=>e.type==='stormBlock').length,3);
+});
+test('A blocked Little Boy cannot burst at the wall, protection ends with the spin',()=>{
+  const {m,a,b}=setup();
+  Object.assign(a,{x:8.25,storm:0});
+  b.x=9.5;
+  m.projectiles.push(projectile(b,'littleBoy',9.99,5,12));
+  advance(m,step);
+  assert.equal(m.zones.length,0);
+  assert.equal(m.projectiles.length,0);
+  advance(m,.4);
+  assert.equal(a.knight,null);
+  const hp=a.hp;
+  m.projectiles.push(projectile(b,'bullet',a.x,a.y,0));
+  advance(m,step);
+  assert.equal(a.hp,hp-50);
 });

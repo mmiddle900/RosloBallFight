@@ -220,7 +220,25 @@ const Combat = (() => {
     }
     return touched;
   }
+  // Keep the unused part of a step after a wall bounce so the full trip is 100 cells.
+  function moveBlownFighter(f) {
+    let travel=50*step;
+    const edge=size-radius;
+    while (travel>1e-9) {
+      const tx=f.dx ? ((f.dx>0 ? edge : radius)-f.x)/f.dx : Infinity;
+      const ty=f.dy ? ((f.dy>0 ? edge : radius)-f.y)/f.dy : Infinity;
+      const d=Math.max(0,Math.min(travel,tx,ty));
+      f.x+=f.dx*d;
+      f.y+=f.dy*d;
+      if (d===tx) f.x=f.dx>0 ? edge : radius;
+      if (d===ty) f.y=f.dy>0 ? edge : radius;
+      travel-=d;
+      if (!walls(f)) break;
+    }
+    if (!--f.push.ticks) f.push=null;
+  }
   function move(m, f) {
+    if (f.push?.ticks) return moveBlownFighter(f);
     if (f.stun > 0 || (f.charge?.phase === 'prepare')) return;
     if (f.knight && !f.push) return moveKnight(m,f);
     if (f.charge?.phase === 'dash') {
@@ -242,7 +260,47 @@ const Combat = (() => {
     }
   }
   const projectileDamage = p => p.damage ?? (p.type === 'grenade' ? 250 : 5);
+  function beginStorm(m,f) {
+    if (f.storm || f.knight || f.attack || f.stun || f.push || !f.hp) return;
+    const target=nearest(m,f);
+    if (!target) return;
+    const angle=direction(f,target);
+    f.storm=20;
+    f.knight={mode:'storm',angle,ticks:0,started:m.time,launched:new Set(),lastBlock:-1};
+    Object.assign(f,unit(angle));
+    sound(m,'bayonetDash',f);
+    notifySkill(m,f,'폭풍의 눈',50);
+  }
+  // Test relative motion so a moving storm catches a shot even between frames.
+  function stormBlocks(m,p,x0,y0) {
+    for (const f of m.fighters) {
+      const k=f.knight;
+      if (k?.mode!=='storm' || !f.hp) continue;
+      const team=p.owner?.team ?? m.fighters.find(t=>t.side===p.side)?.team ?? p.side;
+      if (team===f.team) continue;
+      const start=x0!==undefined && k.moved===m.time;
+      const x=(x0??p.x)-(start?k.fromX:f.x), y=(y0??p.y)-(start?k.fromY:f.y);
+      const dx=p.x-f.x-x, dy=p.y-f.y-y;
+      const a=dx*dx+dy*dy, b=x*dx+y*dy, c=x*x+y*y-stormRadius*stormRadius;
+      let t=0;
+      if (c>1e-9) {
+        const det=b*b-a*c;
+        if (!a || b>=0 || det<0) continue;
+        t=(-b-Math.sqrt(det))/a;
+        if (t>1+1e-9) continue;
+      }
+      const bx=(x0??p.x)*(1-t)+p.x*t, by=(y0??p.y)*(1-t)+p.y*t;
+      effectAt(m,'stormBlock',bx,by,f.side,.17,{angle:Math.atan2(by-f.y,bx-f.x)});
+      if (m.time-k.lastBlock>.075) {
+        sound(m,'block',f);
+        k.lastBlock=m.time;
+      }
+      return true;
+    }
+    return false;
+  }
   function launch(m,p) {
+    if (stormBlocks(m,p)) return;
     m.projectiles.push(p);
     deflect(m,p,p.x,p.y);
   }
@@ -413,6 +471,7 @@ const Combat = (() => {
     p.x+=p.vx*step;
     p.y+=p.vy*step;
     p.age+=step;
+    if (stormBlocks(m,p,x,y)) return true;
     if (deflect(m,p,x,y)) return false;
     const dagger=p.type==='dagger';
     const c=Math.cos(p.angle),s=Math.sin(p.angle);
@@ -447,6 +506,9 @@ const Combat = (() => {
       return;
     }
     if (k.mode==='storm') {
+      k.fromX=f.x;
+      k.fromY=f.y;
+      k.moved=m.time;
       // Snap the final partial step to the boundary, even after a long diagonal.
       for (const axis of ['x','y']) {
         const v=f['d'+axis];
@@ -490,10 +552,15 @@ const Combat = (() => {
         return;
       }
       if (k.mode==='storm') {
+        if (k.started===m.time) return;
         if (++k.ticks%stormInterval===0) {
           let hit=false;
           for (const t of m.fighters) if (foe(f,t) && distance(f,t)<=stormRadius+1e-9) {
             drain(m,f,t,50,f,.5);
+            if (t.hp && !k.launched.has(t)) {
+              k.launched.add(t);
+              t.blowAngle=distance(f,t)<1e-9 ? k.angle : direction(f,t);
+            }
             hit=true;
           }
           if (hit) sound(m,'cut',f);
@@ -531,17 +598,11 @@ const Combat = (() => {
       }
       return;
     }
-    if (f.attack || (f.lastSword && f.dagger && f.storm)) return;
+    if (f.attack || (f.lastSword && f.dagger)) return;
     const target=nearest(m,f);
     if (!target) return;
     const angle=direction(f,target);
-    if (!f.storm) {
-      f.storm=20;
-      f.knight={mode:'storm',angle,ticks:0};
-      Object.assign(f,unit(angle));
-      sound(m,'bayonetDash',f);
-      notifySkill(m,f,'폭풍의 눈',50);
-    } else if (!f.dagger && castHp>50) {
+    if (!f.dagger && castHp>50) {
       f.hp=Math.max(0,f.hp-50);
       f.dagger=8;
       f.daggerAt=m.time;
@@ -573,7 +634,8 @@ const Combat = (() => {
         p.x+=p.vx*dt;
         p.y+=p.vy*dt;
         p.age+=dt;
-        if (!deflect(m,p,x0,y0) && Math.min(tx,ty)<=step+1e-9) {
+        if (stormBlocks(m,p,x0,y0)) m.projectiles.splice(i,1);
+        else if (!deflect(m,p,x0,y0) && Math.min(tx,ty)<=step+1e-9) {
           m.projectiles.splice(i,1);
           wallBurst(m,p);
         }
@@ -590,6 +652,10 @@ const Combat = (() => {
         p.life -= step;
         p.x += p.vx * step;
         p.y += p.vy * step;
+      }
+      if (stormBlocks(m,p,x0,y0)) {
+        m.projectiles.splice(i,1);
+        continue;
       }
       if (deflect(m,p,x0,y0)) continue;
       const edge = grenade ? .19 : p.type === 'missile' ? .05 : radius;
@@ -670,7 +736,7 @@ const Combat = (() => {
     }
   }
   function majorJoeSkills(m, f) {
-    if (f.stun > 0 || f.charge || f.dashEnded === m.time) return;
+    if (f.stun > 0 || f.push?.ticks || f.charge || f.dashEnded === m.time) return;
     const target = m.fighters.find(t => t.side !== f.side && t.hp > 0 && !t.smoke);
     if (!target) return;
     if (f.bayonet <= 0) {
@@ -971,6 +1037,8 @@ const Combat = (() => {
       resolveContact(m);
     }
     updateFallout(m);
+    // Establish both players' guards before any projectile can hit on the cast tick.
+    if (!m.combo) for (const f of m.fighters) if (f.kind==='lastKnight') beginStorm(m,f);
     updateProjectiles(m);
     if (m.combo) flurry(m);
     // Resolve both attacks in the same tick before checking for a draw.
@@ -982,13 +1050,22 @@ const Combat = (() => {
       for (const f of order) if (f.kind==='lastKnight') f.castHp=f.hp;
       for (const f of order) {
         skills(m, f);
-        if (f.kind === 'majorJoe' && !f.stun && !f.charge && f.dashEnded !== m.time && f.rifle <= 0) {
+        if (f.kind === 'majorJoe' && !f.push?.ticks && !f.stun && !f.charge && f.dashEnded !== m.time && f.rifle <= 0) {
           shoot(m, f);
         }
       }
     }
     // Resolve simultaneous triggers before deciding a winner.
     for (const f of m.fighters) {
+      // Apply after both skill passes so simultaneous Storm hits are symmetric.
+      if (f.blowAngle!==undefined) {
+        Object.assign(f,unit(f.blowAngle));
+        delete f.blowAngle;
+        f.push={ticks:Math.round(2/step)};
+        f.attack=null;
+        f.charge=null;
+        if (f.knight) f.knight=null;
+      }
       if (f.fission>=100 && !f.detonated) manhattan(m,f);
       // All hits on this tick share the parry, spending one attack.
       if (f.parry?.time === m.time) consumeSword(f);
