@@ -54,6 +54,7 @@
     samurai: [['mist','안개 동화'], ['thrust','찌르기']],
     majorJoe: [['grenade','수류탄'], ['bayonet','총검 돌격'], ['bundle','수류탄 묶음']],
     robot333: [['pods','미사일 포드'], ['shieldIn','전술 방패']],
+    nuclearPlanner: [['ground','초록생 땅'], ['littleBoy','작은 남자'], ['smr','소형 핵분열기']],
     target: []
   };
   const timers = [];
@@ -64,7 +65,13 @@
     timers[side] = skillsByKind[choices[side]].map(([key, name]) => {
       const item = document.createElement('div');
       const value = document.createElement('strong');
-      item.append(name, value);
+      const title = document.createElement('em');
+      title.className = 'skill-name';
+      const english = document.createElement('small');
+      english.lang = 'en';
+      english.textContent = Combat.skillEnglish[name];
+      title.append(name, english);
+      item.append(title, value);
       row.append(item);
       return {key, value};
     });
@@ -87,7 +94,7 @@
         const podsOff = key==='pods' && !f.salvo && !Combat.podsScheduled(f);
         if (podsOff) label = '종료';
         else if (key==='pods' && f.salvo) label = '연사 중';
-        if (key==='shieldIn' && f.shield) label = '활성';
+        if ((key==='shieldIn' && f.shield) || (key==='smr' && f.reactor)) label = '활성';
         if (value.textContent !== label) {
           value.textContent = label;
           value.classList.toggle('ready', !podsOff && tenths <= 0);
@@ -105,6 +112,7 @@
         else if (f.shield && match.time-f.shield.opened<1) skill = '전술 방패 활성화';
         else if (f.shield && match.time-f.shield.lastBlock<.4) skill = '방패 방어 · 피해 −'+Combat.shieldReductionPct+'%';
       }
+      else if (f.kind==='nuclearPlanner') skill = '☢ '+Math.min(100,f.fission)+' / 100' + (f.reactor ? ' · SMR +1/s' : '');
       else if (f.charge) skill = f.charge.phase === 'prepare' ? '돌격 준비' : '총검 돌격';
       else if (f.kind === 'majorJoe' && match.time - f.bundleAt < .76) skill = '수류탄 묶음';
       else if (f.kind === 'majorJoe' && match.time - f.thrownAt < .76) skill = '수류탄';

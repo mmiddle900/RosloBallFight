@@ -52,7 +52,7 @@ const Recording = (() => {
           let first = true;
           for await (const packet of sink.packets()) {
             const aligned = packet.clone({timestamp:packet.timestamp-origin});
-            await sources/[i].add(aligned, first ? {decoderConfig} : undefined);
+            await sources[i].add(aligned, first ? {decoderConfig} : undefined);
             first = false;
           }
           sources[i].close();
@@ -96,7 +96,7 @@ const Recording = (() => {
     c.drawImage(arena,500,150,920,920);
     function label(value,x,y,size,color,align='left') {
       c.fillStyle=color;
-      c.font='bold '+size+'px Arial, sans-serif';
+      c.font='bold '+size+'px Arial, "Noto Sans CJK KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif';
       c.textAlign=align;
       c.fillText(value,x,y);
     }
@@ -117,16 +117,14 @@ const Recording = (() => {
         const start=x+(i ? slots.length-1-n : n)*stride;
         const value=slot.querySelector('strong');
         c.fillStyle='#1d2038';
-        c.fillRect(start,79,compact ? 126 : 190,35);
-        if (compact) {
-          label(slot.firstChild.textContent,start+63,94,16,'#dfe3ff','center');
-          label(value.textContent,start+63,111,16,value.classList.contains('ready')?'#75efb0':'white','center');
-          return;
-        }
-        label(slot.firstChild.textContent,start+7,104,21,'#dfe3ff');
-        label(value.textContent,start+182,104,21,value.classList.contains('ready')?'#75efb0':'white','right');
+        const title=slot.querySelector('.skill-name');
+        const center=start+(compact ? 63 : 95);
+        c.fillRect(start,76,compact ? 126 : 190,51);
+        label(title.firstChild.textContent,center,92,16,'#eef0ff','center');
+        label(title.querySelector('small').textContent,center,107,14,'#b8c2e2','center');
+        label(value.textContent,center,123,15,value.classList.contains('ready')?'#75efb0':'white','center');
       });
-      label(panel.querySelector('.action').textContent,x+195,139,20,'#dddff7','center');
+      label(panel.querySelector('.action').textContent,x+195,145,17,'#dddff7','center');
     });
     if (result) {
       c.fillStyle='#040415bb';

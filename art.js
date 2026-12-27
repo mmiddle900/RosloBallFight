@@ -118,6 +118,47 @@ const Art = (() => {
     path(ctx,'M-1.36 -.35Q0 -.45 1.36 -.35L1.42 -.24Q0 -.14 -1.42 -.24Z','#795432',ink,.05);
     ctx.restore();
   }
+  // Vector trefoil stays legible on devices without the radiation glyph.
+  function trefoil(ctx,x,y,r,color) {
+    ctx.save();
+    ctx.translate(x,y);
+    ctx.scale(r,r);
+    oval(ctx,0,0,.21,.21,color);
+    for (let i=0;i<3;i++) {
+      ctx.beginPath();
+      ctx.arc(0,0,1,-Math.PI/3,0);
+      ctx.arc(0,0,.34,0,-Math.PI/3,true);
+      ctx.closePath();
+      ctx.fillStyle=color;
+      ctx.fill();
+      ctx.rotate(tau/3);
+    }
+    ctx.restore();
+  }
+  function planner(ctx,side,time) {
+    // Yellow containment hood, tinted faceplate and one compact filter.
+    oval(ctx,0,0,1,1,'#b46e25',ink,.065);
+    oval(ctx,-.04,-.06,.93,.91,'#ffc849');
+    path(ctx,'M-.8 -.45Q-.55 -.96 .17 -.92Q-.34 -.83 -.55 -.53Z','#fff4b4');
+    path(ctx,'M-.98 -.29L-.65 -.33V.21L-.99 .25Z','#424659',ink,.045);
+    path(ctx,'M-.95 -.17L-.74 -.19V.08L-.95 .12Z',teams[side].main);
+    path(ctx,'M-.67 -.35Q-.55 -.6 .65 -.52Q1.08 -.49 .97 .08Q.93 .38 .17 .34Q-.77 .37 -.67 -.35Z','#173241',ink,.064);
+    path(ctx,'M-.59 -.31Q-.46 -.54 .64 -.45Q.95 -.44 .91 -.14Q.62 .09 -.58 .12Z','#377476');
+    path(ctx,'M-.51 -.27Q-.44 -.43 .03 -.4L-.35 -.04H-.53ZM.19 -.39L.34 -.38L.02 -.08H-.1Z','#baf4dd');
+    oval(ctx,.44,.58,.33,.31,'#525969',ink,.05);
+    oval(ctx,.44,.58,.22,.21,'#192435',ink,.03);
+    path(ctx,'M.30 .52H.58M.30 .63H.58',null,'#86959c',.048);
+    trefoil(ctx,-.33,.57,.22,ink);
+    glow(ctx,.76,-.07,.21+.04*Math.sin(time*4),'#98ff72bf');
+    oval(ctx,.76,-.07,.055,.055,'#e5ffb1');
+  }
+  function littleBoy(ctx) {
+    path(ctx,'M-.48 -.07L-.65 -.23H-.4L-.22 -.11V.11L-.4 .23H-.65L-.48 .07Z','#89b84d',ink,.035);
+    path(ctx,'M-.45 -.15H.19Q.42 -.14 .61 0Q.42 .14 .19 .15H-.45Z','#e5e8c9',ink,.035);
+    path(ctx,'M.23 -.14Q.43 -.13 .60 0Q.43 .13 .23 .14Z','#ffb82c');
+    path(ctx,'M-.38 -.14H-.26V.14H-.38Z','#354452');
+    trefoil(ctx,-.025,0,.12,ink);
+  }
   function body(ctx, kind, side, time, flip, flash=0) {
     ctx.save();
     ctx.lineJoin = 'round';
@@ -128,6 +169,8 @@ const Art = (() => {
       soldier(ctx, side);
     } else if (kind === 'robot333') {
       robot(ctx,side,time);
+    } else if (kind === 'nuclearPlanner') {
+      planner(ctx,side,time);
     } else {
       oval(ctx, 0, 0, 1, 1, '#183f9e', ink, .07);
       oval(ctx, 0, 0, .72, .72, '#fafaff', '#10152c', .045);
@@ -252,6 +295,15 @@ const Art = (() => {
       }
       ctx.restore();
     }
+    if (kind === 'nuclearPlanner') {
+      ctx.save();
+      ctx.scale(side ? -1 : 1,1);
+      ctx.translate(-1.13,-.32+.035*Math.sin(time*2));
+      ctx.rotate(-1.98);
+      ctx.scale(1.92,1.92);
+      littleBoy(ctx);
+      ctx.restore();
+    }
     body(ctx, kind, side, time, side === 1);
     if (kind === 'samurai') {
       ctx.scale(side ? -1 : 1, 1);
@@ -266,6 +318,6 @@ const Art = (() => {
     }
     ctx.restore();
   }
-  return { teams, oval, glow, path, portrait, body, sword, rifle, wounds, alloy, pod };
+  return { teams, trefoil, littleBoy, oval, glow, path, portrait, body, sword, rifle, wounds, alloy, pod };
 })();
 if (typeof module !== 'undefined') module.exports = Art;

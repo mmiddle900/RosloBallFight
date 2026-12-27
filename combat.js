@@ -18,10 +18,18 @@ const Combat = (() => {
   const halfArc = Math.PI * 75 / 180;
   const rangeLife = 0.34;
   const bleedDamagePerStack = 1;
+  const skillEnglish = {
+    '안개 동화':'Mist Form', '찌르기':'Thrust', '안개 베기':'Mist Slash',
+    '수류탄':'Grenade', '총검 돌격':'Bayonet Charge', '수류탄 묶음':'Grenade Bundle',
+    '미사일 포드':'Missile Pods', '전술 방패':'Tactical Shield', '패링 성공!':'Parry!',
+    '맨해튼 프로젝트':'Manhattan Project', '초록생 땅':'Green ground',
+    '작은 남자':'Little boy', '소형 핵분열기':'SMR'
+  };
   const roster = {
     samurai: { name: 'Samuri Man', hp: 2000 },
     target: { name: 'Target', hp: 9999 },
     majorJoe: { name: 'Major Joe', hp: 2000 },
+    nuclearPlanner: { name: 'Nuclear Planner', hp: 1500 },
     robot333: { name: 'Robot - 333', hp: 2250 }
   };
   const direction = (a, b) => Math.atan2(b.y - a.y, b.x - a.x);
@@ -30,17 +38,18 @@ const Combat = (() => {
   const unit = angle => ({ dx: Math.cos(angle), dy: Math.sin(angle) });
   function fighter(kind, side) {
     return {
-      kind, side, x: side ? 8 : 2, y: 5, ...unit(Math.random() * 2 * Math.PI),
+      kind, side, team:side, x: side ? 8 : 2, y: 5, ...unit(Math.random() * 2 * Math.PI),
       hp: roster[kind].hp, maxHp: roster[kind].hp, bleed: 0, bleedTimer: 0, wounds: [],
       slash: 3, mist: 10, thrust: 8, smoke: 0, used: false,
       rifle: 0, grenade: 8, bundle: bundleCooldown, bundleAt: -1, thrownAt: -1, bayonet: 12, charge: null, dashEnded: -1, stun: 0, pin: 0, aim: null,
+      ...(kind === 'nuclearPlanner' && { ground:10, littleBoy:20, smr:30, fission:0, reactor:false, reactorTicks:0 }),
       ...(kind === 'robot333' && { metal: swordCooldown, windup: null, parry: null, pods: 15, shieldIn: 25, salvo: null, shield: null }),
       attack: null, push: null, flash: 0
     };
   }
   function create(left, right) {
     return {
-      fighters: [fighter(left, 0), fighter(right, 1)], time: 0, fx: [], sounds: [], projectiles: [],
+      fighters: [fighter(left, 0), fighter(right, 1)], time: 0, zones: [], fx: [], sounds: [], projectiles: [],
       stop: 0, shake: 0, combo: null, over: false, elapsed: 0
     };
   }
@@ -104,8 +113,8 @@ const Combat = (() => {
     notifySkill(m, f, '패링 성공!');
   }
   function damage(m, target, amount, source, group = null) {
-    // Mist form is fully invulnerable while the samurai is transparent.
-    if (target.smoke > 0) return false;
+    // Manhattan has no attacking source for counter or shield calculations.
+    if (target.smoke > 0 && group !== 'manhattan') return false;
     // Only a fighter's direct hit can be countered here. Swap once, before
     // mitigation, so a second waiting sword cannot start a reflection loop.
     const counter = guarding(target) && source?.kind && amount >= parryThreshold;
@@ -113,7 +122,7 @@ const Combat = (() => {
       parry(m,target,source,false);
       [target,source] = [source,target];
     }
-    const light = amount === 5 && !!source;
+    const light = amount === 5 && (!!source || group === 'radiation');
     // Damage over time has no incoming direction and makes no new wound.
     if (target.shield && source) {
       const offset = shieldImpact(target, source);
@@ -214,8 +223,13 @@ const Combat = (() => {
   }
   function deflect(m,p,x0,y0) {
     if (p.reflected || projectileDamage(p) < parryThreshold) return false;
-    const f = m.fighters[1-p.side];
-    if (!guarding(f) || !f.hp) return false;
+    for (const f of m.fighters) {
+      if (!f.hp || !guarding(f) || f.team === (p.owner?.team ?? p.side)) continue;
+      if (tryDeflect(m,p,x0,y0,f)) return true;
+    }
+    return false;
+  }
+  function tryDeflect(m,p,x0,y0,f) {
 
     // Intersect the flight segment with both the forward half-plane and
     // the radius. Check the whole segment, including a shot already inside.
@@ -240,7 +254,8 @@ const Combat = (() => {
     p.x=x0+vx*lo;
     p.y=y0+vy*lo;
     parry(m,f,p,true);
-    const shooter=m.fighters[p.side];
+    const shooter=p.owner ?? m.fighters[p.side];
+    if (p.owner) p.owner=f;
     // A grenade can be parried on its spawn tick, at its thrower's center.
     const angle=direction(distance(p,shooter)<1e-9 ? f : p,shooter);
     Object.assign(p,{ side:f.side, reflected:true, angle, origin:{x:p.x,y:p.y},
@@ -274,11 +289,97 @@ const Combat = (() => {
       }
     }
   }
+  // Each zone owns its clock and caster. Team decides hostility, never character kind.
+  function fallout(m, owner, position, large) {
+    m.zones.push({
+      owner, side:owner.side, x:position.x, y:position.y, radius:large ? 6 : 1.5,
+      amount:large ? 5 : 75, gain:large ? 1 : 5, interval:Math.round((large ? .1 : 1)/step),
+      ticks:0, duration:Math.round(10/step)
+    });
+  }
+  function plannerSkills(m,f) {
+    if (f.stun || f.push || (f.ground && f.littleBoy)) return;
+    let target;
+    for (const t of m.fighters) {
+      if (!t.hp || t.team===f.team || t.smoke) continue;
+      if (!target || distance(f,t)<distance(f,target)) target=t;
+    }
+    if (!f.ground) {
+      f.ground=10;
+      fallout(m,f,f,false);
+      notifySkill(m,f,'초록생 땅',75);
+    }
+    if (!f.littleBoy && target) {
+      f.littleBoy=20;
+      const angle=direction(f,target);
+      const {dx,dy}=unit(angle);
+      notifySkill(m,f,'작은 남자',500);
+      sound(m,'missiles',f);
+      launch(m,{type:'littleBoy',owner:f,side:f.side,x:f.x,y:f.y,angle,
+        vx:12*dx,vy:12*dy,damage:500,age:0});
+    }
+  }
+  function wallBurst(m,p) {
+    fallout(m,p.owner,p,true);
+    effect(m,'explosion',p,.8,{radius:6});
+    sound(m,'explosion',p);
+    for (const t of m.fighters) {
+      if (t.hp && t.team!==p.owner.team && distance(t,p)<=6) damage(m,t,p.damage,p);
+    }
+  }
+  function updateFallout(m) {
+    for (let i=m.zones.length-1;i>=0;i--) {
+      const z=m.zones[i];
+      if (++z.ticks%z.interval===0) {
+        for (const t of m.fighters) {
+          if (!t.hp || t.team===z.owner.team || distance(t,z)>z.radius) continue;
+          if (damage(m,t,z.amount,null,'radiation') && z.owner.kind==='nuclearPlanner') {
+            z.owner.fission+=z.gain;
+          }
+        }
+      }
+      if (z.ticks>=z.duration) m.zones.splice(i,1);
+    }
+  }
+  function plannerClock(m,f) {
+    for (const key of ['ground','littleBoy','smr']) f[key]=f[key]<=step+1e-9 ? 0 : f[key]-step;
+    if (!f.smr && !f.reactor) {
+      f.reactor=true;
+      notifySkill(m,f,'소형 핵분열기');
+    } else if (f.reactor && ++f.reactorTicks===Math.round(1/step)) {
+      f.reactorTicks=0;
+      f.fission++;
+    }
+  }
+  function manhattan(m,f) {
+    f.fission=100;
+    f.detonated=true;
+    notifySkill(m,f,'맨해튼 프로젝트',2000);
+    effectAt(m,'manhattan',size/2,size/2,f.side,1.5,{});
+    sound(m,'explosion',f);
+    for (const t of m.fighters) {
+      damage(m,t,2000,null,'manhattan');
+    }
+  }
   function updateProjectiles(m) {
     for (let i = m.projectiles.length - 1; i >= 0; i--) {
       const p = m.projectiles[i];
       const grenade = p.type === 'grenade';
       const x0=p.x, y0=p.y;
+      if (p.type==='littleBoy') {
+        // Clip the segment to the first wall. A fighter can parry it, never detonate it.
+        const tx=p.vx>0 ? (size-x0)/p.vx : p.vx<0 ? -x0/p.vx : Infinity;
+        const ty=p.vy>0 ? (size-y0)/p.vy : p.vy<0 ? -y0/p.vy : Infinity;
+        const dt=Math.min(step,tx,ty);
+        p.x+=p.vx*dt;
+        p.y+=p.vy*dt;
+        p.age+=dt;
+        if (!deflect(m,p,x0,y0) && Math.min(tx,ty)<=step+1e-9) {
+          m.projectiles.splice(i,1);
+          wallBurst(m,p);
+        }
+        continue;
+      }
       if (grenade && !p.reflected) {
         // Only horizontal travel is capped. Gravity continues to the arena edge.
         p.age += step;
@@ -561,6 +662,7 @@ const Combat = (() => {
     }
   }
   function skills(m, f) {
+    if (f.kind==='nuclearPlanner') return plannerSkills(m,f);
     if (f.kind === 'robot333') return robotSkills(m, f);
     if (f.kind === 'majorJoe') {
       majorJoeSkills(m, f);
@@ -600,6 +702,7 @@ const Combat = (() => {
   function tick(m) {
     m.time += step;
     for (const f of m.fighters) {
+      if (f.kind==='nuclearPlanner') plannerClock(m,f);
       if (f.kind === 'robot333') {
         for (const key of ['metal','pods','shieldIn']) {
           f[key] = f[key] <= step + 1e-9 ? 0 : f[key] - step;
@@ -655,6 +758,7 @@ const Combat = (() => {
       if (before) resolveDash(m, before);
       resolveContact(m);
     }
+    updateFallout(m);
     updateProjectiles(m);
     if (m.combo) flurry(m);
     // Resolve both attacks in the same tick before checking for a draw.
@@ -669,8 +773,10 @@ const Combat = (() => {
         }
       }
     }
-    // All hits on this tick share the parry. It spends the attack in place of a dash.
+    // Resolve simultaneous triggers before deciding a winner.
     for (const f of m.fighters) {
+      if (f.fission>=100 && !f.detonated) manhattan(m,f);
+      // All hits on this tick share the parry, spending one attack.
       if (f.parry?.time === m.time) consumeSword(f);
     }
     m.over = m.fighters.some(f => f.hp <= 0);
@@ -690,6 +796,6 @@ const Combat = (() => {
       if (!m.over) tick(m);
     }
   }
-  return { create, advance, noticeColor, roster, size, radius, mistRadius, step, halfArc, swordWait, parryRadius, guarding, shieldHalfArc, shieldReductionPct, inArc, inLine, facing, direction, podsScheduled };
+  return { create, advance, noticeColor, skillEnglish, roster, size, radius, mistRadius, step, halfArc, swordWait, parryRadius, guarding, shieldHalfArc, shieldReductionPct, inArc, inLine, facing, direction, podsScheduled };
 })();
 if (typeof module !== 'undefined') module.exports = Combat;

@@ -425,7 +425,12 @@ const Arena = (() => {
       path(ctx,'M-1.02 0L-.06 -.044L.09 0L-.06 .044Z','#e8ffff');
       ctx.restore();
     }
-    if (p.type === 'missile') {
+    if (p.type === 'littleBoy') {
+      ctx.rotate(p.angle);
+      path(ctx,'M-.45 -.12L-1.45 0L-.45 .12Z','#afff4777');
+      path(ctx,'M-.42 -.07L-1.05 0L-.42 .07Z','#feffb3');
+      Art.littleBoy(ctx);
+    } else if (p.type === 'missile') {
       ctx.rotate(p.angle);
       ctx.fillStyle='#ff772a';
       ctx.fillRect(-.36,-.023,.27,.046);
@@ -595,6 +600,82 @@ const Arena = (() => {
     ctx.strokeText(str,x*unit,y*unit);
     ctx.fillText(str,x*unit,y*unit);
   }
+  function radiationZone(z) {
+    ctx.save();
+    ctx.translate(z.x,z.y);
+    const r=z.radius, t=z.ticks*Combat.step;
+    ctx.globalAlpha=Math.min(1,(z.duration-z.ticks)/55,.6+t*3);
+    const fog=ctx.createRadialGradient(0,0,0,0,0,r);
+    fog.addColorStop(0,'#94ff362c');
+    fog.addColorStop(.8,'#5df73918');
+    fog.addColorStop(1,'#b6ff5462');
+    oval(ctx,0,0,r,r,fog,'#b3fc6d',.031);
+    ctx.setLineDash([.17,.16]);
+    ctx.lineDashOffset=-t*.35;
+    oval(ctx,0,0,r-.09,r-.09,null,teams[z.side].light,.035);
+    ctx.setLineDash([]);
+    Art.trefoil(ctx,0,0,Math.min(.83,r*.29),'#bcff636e');
+    for (let i=0;i<(r>2 ? 54 : 12);i++) {
+      const a=i*2.4, d=r*(.14+.77*((i*37%53)/53));
+      const phase=(i*.37+t*.52)%1;
+      const s=.039*Math.sin(phase*pi);
+      oval(ctx,Math.cos(a)*d,Math.sin(a)*d-.31*phase,s,s,'#d6ff87');
+    }
+    ctx.restore();
+  }
+  function gauge(f, fighters) {
+    ctx.save();
+    const n=Math.min(100,f.fission);
+    const crowded = fighters.some(t=>t!==f && t.x>=f.x && t.x-f.x<3.8 && Math.abs(t.y-f.y)<1.15);
+    const left = f.x>8.02 || (f.x>1.98 && crowded);
+    ctx.translate(f.x+(left ? -1 : 1)*1.29,limit(f.y+.18,.32,9.68));
+    ctx.lineCap='round';
+    ctx.beginPath();
+    ctx.moveTo(-.4,0);
+    ctx.lineTo(.4,0);
+    ctx.lineWidth=.55;
+    ctx.strokeStyle='#101727f5';
+    ctx.stroke();
+    const color=n>=90 ? '#ffac4e' : '#c2ff67';
+    Art.trefoil(ctx,-.36,0,.195,color);
+    ctx.beginPath();
+    ctx.arc(-.36,0,.24,-pi/2,-pi/2+n*pi/50);
+    ctx.lineWidth=.032;
+    ctx.strokeStyle=color;
+    ctx.stroke();
+    ctx.scale(1/unit,1/unit);
+    ctx.fillStyle=color;
+    ctx.font='900 '+Math.round(.37*unit)+'px Arial,sans-serif';
+    ctx.textAlign='center';
+    ctx.textBaseline='middle';
+    ctx.fillText(n,.195*unit,.02*unit,.71*unit);
+    ctx.restore();
+  }
+  function manhattanCloud(p) {
+    const expand=1-(1-Math.min(1,p*2.2))**3;
+    const fade=Math.min(1,(1-p)*2.2);
+    ctx.globalAlpha=fade;
+    glow(ctx,0,0,1+expand*10,'#ff8f21fc');
+    oval(ctx,0,0,7.2*expand,7.2*expand,null,'#fff7ab',.18*(1-p));
+    ctx.scale(.12+expand,.12+expand);
+    ctx.translate(0,.9-p*1.9);
+    for (let i=0;i<9;i++) {
+      const y=2.72-.62*i;
+      const w=.53+.34*Math.cos(i*.78);
+      oval(ctx,0,y,w,.92,'#af4222');
+      oval(ctx,0,y,w*.67,.69,'#ffbd38');
+    }
+    for (let i=0;i<15;i++) {
+      const a=2*pi*i/15;
+      const x=2.24*Math.cos(a), y=-1.56+1.04*Math.sin(a);
+      const r=.9+.15*Math.sin(5*i+p*7);
+      oval(ctx,x,y,r,r,'#9a3b23');
+      oval(ctx,x*.96,y-.14,r*.83,r*.84,'#ff9025');
+    }
+    oval(ctx,0,-1.68,2.6,1.19,'#ffcd46');
+    glow(ctx,0,-1.54,2.5,'#ffffb8ff');
+    Art.trefoil(ctx,0,-1.54,.94,'#4a261a');
+  }
   function drawNotices(m) {
     const rows = [0,0];
     for (const e of m.fx) {
@@ -606,21 +687,28 @@ const Arena = (() => {
       ctx.globalAlpha = fade;
       const label = e.name + (e.count>1 ? ' ×'+e.count : '');
       ctx.font = '900 '+Math.round(.38*unit)+'px "Noto Sans KR", "Noto Sans CJK KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif';
-      const w = Math.min(4.6*unit,ctx.measureText(label).width+1.08*unit);
+      const english=Combat.skillEnglish[e.name];
+      const mainFont=ctx.font, titleWidth=ctx.measureText(label).width;
+      ctx.font='bold '+Math.round(.31*unit)+'px Arial,sans-serif';
+      const w=Math.min(4.65*unit,Math.max(titleWidth,ctx.measureText(english).width)+1.16*unit);
+      ctx.font=mainFont;
       const x = e.side ? canvas.width-w-.14*unit : .14*unit;
-      const y = (.48 + rows[e.side]++*.69 - .16*entry)*unit;
+      const y = (.62 + rows[e.side]++*1.02 - .12*entry)*unit;
       ctx.translate(x,y);
       ctx.lineCap = 'round';
-      ctx.lineWidth = .62*unit;
+      ctx.lineWidth = .93*unit;
       ctx.strokeStyle = '#08091ce6';
       ctx.beginPath();
-      ctx.moveTo(.31*unit,0);
-      ctx.lineTo(w-.31*unit,0);
+      ctx.moveTo(.465*unit,0);
+      ctx.lineTo(w-.465*unit,0);
       ctx.stroke();
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillStyle = e.color;
-      ctx.fillText(label,(w+.62*unit)/2,0,w-1.02*unit);
+      ctx.fillText(label,(w+.62*unit)/2,-.154*unit,w-1.08*unit);
+      ctx.font='bold '+Math.round(.31*unit)+'px Arial,sans-serif';
+      ctx.fillStyle='#e0e5f6';
+      ctx.fillText(english,(w+.62*unit)/2,.195*unit,w-1.08*unit);
       ctx.fillStyle = teams[e.side].light;
       ctx.font = 'bold '+Math.round(.28*unit)+'px Arial, sans-serif';
       ctx.fillText('P'+(e.side+1),.38*unit,0);
@@ -628,12 +716,16 @@ const Arena = (() => {
     }
   }
   function damage(e,p) {
-    const heavy=e.amount===300;
+    const heavy=e.amount>=300;
     const pop=Math.sin(Math.min(1,p*4)*pi);
     const size=e.light ? .29 + pop*.04 : (heavy ? .62 : .49)+pop*.13;
     const dir = e.light ? (e.x < 1.55 ? 1 : e.x > 8.45 ? -1 : e.side ? 1 : -1) : e.side ? 1 : -1;
     const x = e.light ? e.x+dir*(.78+.52*p) : limit(e.x+dir*.27*p,.98,9.02);
-    const y = e.light ? e.y+.27-p*.82 : e.y<1.72 ? e.y+1.13+p*.72 : e.y-1.13-p*.72;
+    let y = e.y<1.72 ? e.y+1.13+p*.72 : e.y-1.13-p*.72;
+    if (e.light) {
+      y = e.y+.27-p*.82;
+      if (e.group==='radiation') y=e.y>8.5 ? e.y-.85-p*.42 : e.y+.85+p*.42;
+    }
     ctx.save();
     ctx.setTransform(1,0,0,1,0,0);
     ctx.globalAlpha=limit((1-p)*2.8,0,1);
@@ -694,6 +786,7 @@ const Arena = (() => {
     }
     if(e.type==='thrust') thrust(e,p,color);
     if(e.type==='explosion') explosion(e,p);
+    if(e.type==='manhattan') manhattanCloud(p);
     if(e.type==='rush') rush(e,p);
     if(e.type==='brass') brass(e,p);
     if(e.type==='spark' || e.type==='bayonetHit') sparks(e,p);
@@ -735,12 +828,13 @@ const Arena = (() => {
       ctx.fillRect(i,0,1/unit,10);
       ctx.fillRect(0,i,10,1/unit);
     }
+    for(const z of m.zones) radiationZone(z);
     for(const e of m.fx) if(['range','slash','metal','thrust','cloud','explosion','rush'].includes(e.type)) effect(e,m.fighters);
     for(const f of m.fighters) if (Combat.guarding(f) && f.hp) parryZone(f);
     for(const f of m.fighters) if (f.shield && f.hp) tacticalShield(f,m.time);
     for(const p of m.projectiles) projectile(p);
     for(const f of m.fighters) character(f,m);
-    for(const e of m.fx) if(['impact','cut','brass','spark','bayonetHit','parry'].includes(e.type)) effect(e);
+    for(const e of m.fx) if(['impact','cut','brass','spark','bayonetHit','parry','manhattan'].includes(e.type)) effect(e);
     for(const f of m.fighters) {
       if(!f.hp || f.smoke>0) continue;
       const left=limit(f.x-.55,.03,8.87);
@@ -757,6 +851,9 @@ const Arena = (() => {
     }
     ctx.restore();
     for(const e of m.fx) if(e.type==='damage') effect(e);
+    for (const f of m.fighters) {
+      if (f.hp && f.kind==='nuclearPlanner') gauge(f,m.fighters);
+    }
     drawNotices(m);
   }
   return {draw};
