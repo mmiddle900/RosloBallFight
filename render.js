@@ -578,6 +578,38 @@ const Arena = (() => {
     ctx.strokeText(str,x*unit,y*unit);
     ctx.fillText(str,x*unit,y*unit);
   }
+  function drawNotices(m) {
+    const rows = [0,0];
+    for (const e of m.fx) {
+      if (e.type !== 'notice') continue;
+      ctx.save();
+      ctx.setTransform(1,0,0,1,0,0);
+      const fade = limit((e.life-e.age)/.2,0,1);
+      const entry = (1-limit(e.age/.11,0,1))**2;
+      ctx.globalAlpha = fade;
+      const label = e.name + (e.count>1 ? ' ×'+e.count : '');
+      ctx.font = '900 '+Math.round(.38*unit)+'px "Noto Sans KR", "Noto Sans CJK KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif';
+      const w = Math.min(4.6*unit,ctx.measureText(label).width+1.08*unit);
+      const x = e.side ? canvas.width-w-.14*unit : .14*unit;
+      const y = (.48 + rows[e.side]++*.69 - .16*entry)*unit;
+      ctx.translate(x,y);
+      ctx.lineCap = 'round';
+      ctx.lineWidth = .62*unit;
+      ctx.strokeStyle = '#08091ce6';
+      ctx.beginPath();
+      ctx.moveTo(.31*unit,0);
+      ctx.lineTo(w-.31*unit,0);
+      ctx.stroke();
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = e.color;
+      ctx.fillText(label,(w+.62*unit)/2,0,w-1.02*unit);
+      ctx.fillStyle = teams[e.side].light;
+      ctx.font = 'bold '+Math.round(.28*unit)+'px Arial, sans-serif';
+      ctx.fillText('P'+(e.side+1),.38*unit,0);
+      ctx.restore();
+    }
+  }
   function damage(e,p) {
     const heavy=e.amount===300;
     const pop=Math.sin(Math.min(1,p*4)*pi);
@@ -695,6 +727,7 @@ const Arena = (() => {
     }
     ctx.restore();
     for(const e of m.fx) if(e.type==='damage') effect(e);
+    drawNotices(m);
   }
   return {draw};
 })();

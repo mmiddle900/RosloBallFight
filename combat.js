@@ -59,6 +59,22 @@ const Combat = (() => {
   function effectAt(m, type, x, y, side, life, extra = {}) {
     m.fx.push({ type, x, y, side, life, age: 0, ...extra });
   }
+  // Cast labels use per-hit power before mitigation. Negative amounts denote healing.
+  function noticeColor(amount) {
+    if (amount < 0) return '#63f59a';
+    if (!amount) return '#85eaff';
+    return amount < 100 ? '#ffe460' : amount < 250 ? '#ff9c42' : '#ff545c';
+  }
+  function notifySkill(m, f, name, amount = 0) {
+    // Simultaneous deflections share a single readable callout.
+    const repeat = m.fx.find(e => e.type === 'notice' && e.side === f.side && e.name === name);
+    if (repeat) {
+      repeat.age = 0;
+      repeat.count++;
+      return;
+    }
+    effect(m, 'notice', f, .96, { name, color:noticeColor(amount), count:1 });
+  }
   function sound(m, type, f) {
     m.sounds.push({ type, side: f.side, x: f.x });
   }
@@ -81,6 +97,7 @@ const Combat = (() => {
     effectAt(m,'parry',f.x+reach*Math.cos(angle),f.y+reach*Math.sin(angle),
       f.side,.21,{angle});
     sound(m,'parry',f);
+    notifySkill(m, f, '패링 성공!');
   }
   function damage(m, target, amount, source, group = null) {
     // Mist form is fully invulnerable while the samurai is transparent.
@@ -356,6 +373,7 @@ const Combat = (() => {
       f.bayonet = 12;
       f.charge = { phase: 'prepare', age: 0 };
       sound(m, 'bayonetReady', f);
+      notifySkill(m, f, '총검 돌격', 225);
       return;
     }
     if (f.bundle <= 0) {
@@ -381,6 +399,7 @@ const Combat = (() => {
       });
     }
     sound(m, 'grenade', f);
+    notifySkill(m, f, ranges.length > 1 ? '수류탄 묶음' : '수류탄', projectileDamage({type:'grenade'}));
   }
   function resolveContact(m) {
     const [a, b] = m.fighters;
@@ -404,6 +423,7 @@ const Combat = (() => {
       for (const f of m.fighters) if (f.kind === 'robot333') f.charge = null;
       for (const f of attackers) {
         f.used = true;
+        notifySkill(m, f, '안개 베기', 300);
         attackRange(m, f, 'mist', { angle: 0, reach: mistRadius });
       }
       // Hold both at the point of contact. Each participating blade gets 20 cuts.
@@ -498,6 +518,7 @@ const Combat = (() => {
     }
     f.shield = { opened:m.time, angle:facing(f), lastBlock:-Infinity, impact:0 };
     sound(m, 'shield', f);
+    notifySkill(m, f, '전술 방패');
   }
   function faceShield(f, opponent) {
     if (f.charge) f.shield.angle = f.charge.angle;
@@ -519,6 +540,7 @@ const Combat = (() => {
     if (target.smoke) return;
     if (!f.windup && !f.salvo && podsReady(f)) {
       f.pods = 15;
+      notifySkill(m, f, '미사일 포드', projectileDamage({type:'missile'}));
       f.salvo = [-1,1].map(bank => ({ bank, left:100, wait:0, firedAt:-1, tube:0 }));
     }
     if (f.salvo) {
@@ -549,6 +571,7 @@ const Combat = (() => {
       f.used = false;
       effect(m, 'cloud', f, 0.56);
       sound(m, 'mist', f);
+      notifySkill(m, f, '안개 동화');
     } else if (f.thrust <= 0 && enemies.some(t => inLine(f, t, facing(f), 10))) {
       const target = enemies.find(t => inLine(f, t, facing(f), 10));
       const angle = direction(f, target);
@@ -557,6 +580,7 @@ const Combat = (() => {
       attackRange(m, f, 'thrust', { angle, length: 10, width: 1 });
       effect(m, 'thrust', f, 0.42, { angle });
       sound(m, 'thrust', f);
+      notifySkill(m, f, '찌르기', 150 + 25 * target.bleed);
       for (const t of enemies.filter(t => inLine(f, t, angle))) {
         if (damage(m, t, 150 + 25 * t.bleed, f)) t.bleed++;
       }
@@ -659,6 +683,6 @@ const Combat = (() => {
       if (!m.over) tick(m);
     }
   }
-  return { create, advance, roster, size, radius, mistRadius, step, halfArc, swordWait, parryRadius, guarding, shieldHalfArc, shieldReductionPct, inArc, inLine, facing, direction, podsScheduled };
+  return { create, advance, noticeColor, roster, size, radius, mistRadius, step, halfArc, swordWait, parryRadius, guarding, shieldHalfArc, shieldReductionPct, inArc, inLine, facing, direction, podsScheduled };
 })();
 if (typeof module !== 'undefined') module.exports = Combat;
