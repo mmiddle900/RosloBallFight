@@ -311,22 +311,28 @@ const Arena = (() => {
     status(f,m.time);
     ctx.restore();
   }
-  function slash(e, p, color) {
+  function slash(e, p) {
+    // Follow the blade through its 150-degree sweep, then retract the tail.
     ctx.rotate(e.angle);
-    const start=-.85+p*.28, end=-.12+p*1.42;
-    ctx.globalAlpha=(1-p)*.74;
-    ctx.lineCap='round';
-    ctx.beginPath();
-    ctx.arc(0,0,1.75,start,end);
-    ctx.strokeStyle=color;
-    ctx.lineWidth=.042;
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.arc(0,0,1.70,start+.06,end-.06);
-    ctx.strokeStyle='#e4e6e8';
-    ctx.lineWidth=.018;
-    ctx.stroke();
-    ctx.globalAlpha=1;
+    const end = swing(e.age);
+    const start = -Combat.halfArc + (end + Combat.halfArc) * p * p;
+    const fade = 1 - p * p;
+    function crescent(radius, width, alpha) {
+      ctx.globalAlpha = fade * alpha;
+      ctx.fillStyle = '#fff';
+      ctx.beginPath();
+      ctx.arc(0,0,radius,start,end);
+      for (let i=19;i>=0;i--) {
+        const t = i/20, angle = start + t*(end-start);
+        const r = radius - width * Math.sin(pi*t) * (.45 + t);
+        ctx.lineTo(r*Math.cos(angle),r*Math.sin(angle));
+      }
+      ctx.closePath();
+      ctx.fill();
+    }
+    crescent(2.96,.49,.16);
+    crescent(2.96,.145,1);
+    crescent(2.68,.038,.68);
   }
   function thrust(e,p,color) {
     ctx.save();
@@ -527,7 +533,7 @@ const Arena = (() => {
       ctx.fillRect(d,-.031,(1-p)*(.32+.13*Math.cos(i)),.062);
     }
   }
-  function range(e, p, color) {
+  function range(e, p, fighter) {
     const fade = Math.max(0, 1 - p);
     ctx.save();
     ctx.translate(e.x, e.y);
@@ -543,12 +549,17 @@ const Arena = (() => {
       ctx.globalAlpha = fade * .30;
       ctx.fillRect(0,-e.width/2,e.length,e.width);
     } else if (e.shape === 'slash') {
+      const white = fighter?.kind === 'samurai';
+      if (white) {
+        ctx.fillStyle = ctx.strokeStyle = '#fff';
+        ctx.globalAlpha = fade * .10;
+      }
       ctx.beginPath();
       ctx.moveTo(0, 0);
       ctx.arc(0, 0, e.reach, -e.halfAngle, e.halfAngle);
       ctx.closePath();
       ctx.fill();
-      ctx.globalAlpha = fade * .72;
+      ctx.globalAlpha = fade * (white ? .26 : .72);
       ctx.stroke();
     } else {
       ctx.fillRect(0, -e.width / 2, e.length, e.width);
@@ -581,15 +592,15 @@ const Arena = (() => {
     textAt('−'+e.amount+hits,hits ? limit(x,.58,9.42) : x,limit(y,.4,9.6),size,heavy?'#ffae52':'#fff5b7');
     ctx.restore();
   }
-  function effect(e) {
+  function effect(e, fighters) {
     const p=e.age/e.life;
     const color=teams[e.side].glow;
     if(e.type==='damage') return damage(e,p);
-    if(e.type==='range') return range(e,p,color);
+    if(e.type==='range') return range(e,p,fighters[e.side]);
     ctx.save();
     ctx.translate(e.x,e.y);
     ctx.globalAlpha=1-p;
-    if(e.type==='slash') slash(e,p,color);
+    if(e.type==='slash') slash(e,p);
     if(e.type==='parry') {
       ctx.rotate(e.angle);
       glow(ctx,0,0,.65*(1-p)+.14,'#71faffd8');
@@ -628,8 +639,9 @@ const Arena = (() => {
     if(e.type==='cut') {
       ctx.rotate(e.angle);
       ctx.scale(1.15+p*.3,1-p);
-      path(ctx,'M-1.4 0 0 -.14 1.4 0 0 .14Z',color);
-      path(ctx,'M-1.6 0 0 -.055 1.6 0 0 .055Z','#fff');
+      path(ctx,'M-1.5 0Q0 -.32 1.5 0Q0 .28 -1.5 0Z','#ffffff36');
+      path(ctx,'M-1.6 0L.26 -.065L1.6 0L.26 .065Z','#fff');
+      path(ctx,'M-.94 .09L.48 .11L-.2 .14Z','#ffffffbd');
     }
     if(e.type==='impact') {
       const force=e.heavy?1.25:1;
@@ -661,7 +673,7 @@ const Arena = (() => {
       ctx.fillRect(i,0,1/unit,10);
       ctx.fillRect(0,i,10,1/unit);
     }
-    for(const e of m.fx) if(['range','slash','metal','thrust','cloud','explosion','rush'].includes(e.type)) effect(e);
+    for(const e of m.fx) if(['range','slash','metal','thrust','cloud','explosion','rush'].includes(e.type)) effect(e,m.fighters);
     for(const f of m.fighters) if (Combat.guarding(f) && f.hp) parryZone(f);
     for(const f of m.fighters) if (f.shield && f.hp) tacticalShield(f,m.time);
     for(const p of m.projectiles) projectile(p);

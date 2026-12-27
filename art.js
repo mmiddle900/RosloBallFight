@@ -52,6 +52,7 @@ const Art = (() => {
     for (let i=-1;i<=1;i++) {
       ctx.save();
       ctx.translate(i*.14,-.68);
+      path(ctx,'M-.057 .077L-.01 -.072H.085L.036 .077Z',trim);
       ctx.restore();
     }
     path(ctx,'M-.89 -.24L-.52 -.36L.16 -.24L.82 -.36L.96 -.2L.82 .18L.41 .39H-.48L-.84 .18Z','#394961',ink,.047);
@@ -64,6 +65,7 @@ const Art = (() => {
     path(ctx,'M-.27 .64L-.15 .55H.46L.56 .64L.42 .83H-.09Z','#394a64');
     path(ctx,'M-.057 .62H.387M.019 .72H.32',null,'#101829',.047);
     path(ctx,'M-1.03 -.25L-.78 -.38L-.61 -.2V.24L-.82 .43L-1.03 .31Z','#4d627d',ink,.057);
+    path(ctx,'M-.95 -.16L-.81 -.25L-.72 -.15V.17L-.83 .29L-.95 .21Z',trim);
     oval(ctx,-.83,.01,.075,.075,'#fff5ba',ink,.031);
   }
   function alloy(ctx, x, y, angle, length) {
@@ -102,45 +104,18 @@ const Art = (() => {
     }
     ctx.restore();
   }
-  function wanderer(ctx, side, time) {
-    const cloth = side ? '#456b8d' : '#984442';
-    const shade = side ? '#243d58' : '#582931';
-    const draw = (d, fill, stroke, width) => path(ctx,d,fill,stroke,width);
-    // Two frayed ends trail behind the knot.
+  function wanderer(ctx, side) {
+    // The same plain ball as Joe, with a low straw hat and a team ribbon.
+    oval(ctx, 0, 0, 1, 1, '#c8cdab', ink, .062);
+    oval(ctx, -.06, -.08, .92, .92, '#f7f3d9');
+    path(ctx,'M-.96 -.31Q-.04 .12 .99 -.13L.89 -.52H-.83Z','#b8af8c');
     ctx.save();
-    ctx.translate(-.78,.24);
-    ctx.scale(.71,.78);
-    ctx.rotate(Math.sin(time*2.3)*.055);
-    draw('M0 0Q-.42 .46 -.94 .37L-1.43 .51L-1.19 .28L-1.38 .26Q-.59 .26 -.12 -.16Z',shade,ink,.04);
-    ctx.rotate(Math.sin(time*3+.7)*.075);
-    draw('M0 .04Q-.51 -.3 -1 -.12Q-1.49 .06 -1.97 -.32L-1.7 -.29L-1.85 -.5Q-1.38 -.27 -1.07 -.43Q-.57 -.65 .08 -.21Z',cloth,ink,.05);
-    ctx.restore();
-
-    oval(ctx,0,0,1,1,'#222a3b',ink,.065);
-    draw('M-.96 -.27Q-1 .53 -.35 .91L-.52 .54L.3 .99Q.78 .86 .95 .33L.56 .06Z','#485569');
-    draw('M-.73 .35L.17 .97L.74 .37L.19 .65Z','#d3c5a7');
-    draw('M-.78 .43L-.12 .98L.17 1L.63 .56L.08 .83Z','#121929');
-    // Windblown hair and eyes beneath the brim.
-    draw('M-.91 -.55Q-1.04 -.12 -1.34 .04L-1 .02L-1.18 .36L-.81 .18L-.9 .56L-.43 .21L-.56 -.27L-.24 .09L-.18 -.19L.06 .04L.1 -.26L.97 .05L.85 -.58Z','#0c101c');
-    draw('M-.17 -.06L.34 .045Q.17 .21 -.17 -.06M.59 .055L.91 -.075Q.81 .16 .59 .055','#f1ead9');
-    draw('M-.94 .01Q-.37 .26 .06 .29Q.58 .17 1 .11Q1 .48 .78 .61L.21 .78Q-.61 .64 -.99 .35Z',shade,ink,.045);
-    draw('M-.94 .07Q-.18 .46 .68 .34L.94 .18Q.82 .54 .16 .61Q-.68 .46 -.94 .07',cloth);
-    oval(ctx,-.88,.23,.2,.18,cloth,ink,.04);
-
-    // Weathered woven kasa with a chipped edge and a dark underside.
-    ctx.save();
-    ctx.translate(0,-.18);
-    ctx.rotate(.105);
-    draw('M-1.58 -.08Q-.35 .33 1.51 .02L.6 -.5L-.87 -.53Z','#412f29',ink,.055);
-    draw('M-1.63 -.08L-1.28 -.36L-1.16 -.35L-1.17 -.44L-.18 -1.18Q-.06 -1.27 .1 -1.2L1.57 .02Q.97 -.01 .64 -.035L.49 -.14L.52 -.04Q-.42 -.1 -1.63 -.08Z','#ab8859',ink,.055);
-    draw('M-.09 -1.2L-.78 -.15L-1.49 -.125L-1.22 -.31L-1.08 -.28L-1.12 -.43Z','#c8a875');
-    draw('M.01 -1.2L.36 -.16L1.45 -.03L.68 -.66Z','#896544');
-    for(let i=-3;i<=3;i++) {
-      const x=i*.36;
-      draw(`M${x*.13-.04} -1.08L${x} ${-.13+x*.035}`,null,'#50351959',.02);
-    }
-    draw('M-1.24 -.27Q-.39 -.47 1.27 -.17',null,'#5b382b',.032);
-    draw('M-.41 -1L-.19 -1.19Q-.04 -1.27 .1 -1.19L.38 -.96Q-.06 -1.05 -.41 -1','#3e3131');
+    ctx.rotate(.06);
+    path(ctx,'M-1.35 -.31L-.14 -1.24Q0 -1.32 .14 -1.24L1.35 -.31Q0 -.06 -1.35 -.31Z','#ad814d',ink,.065);
+    path(ctx,'M-1.18 -.37L-.11 -1.2Q0 -1.26 .11 -1.2L.75 -.34Q0 -.26 -1.18 -.37Z','#ddbb79');
+    path(ctx,'M-.85 -.55L-.15 -1.13L-.58 -.59Z','#f6dea0');
+    path(ctx,'M-.42 -1.03Q0 -1.11 .42 -1.03L.62 -.87Q0 -.96 -.62 -.87Z',teams[side].main,ink,.04);
+    path(ctx,'M-1.36 -.35Q0 -.45 1.36 -.35L1.42 -.24Q0 -.14 -1.42 -.24Z','#795432',ink,.05);
     ctx.restore();
   }
   function body(ctx, kind, side, time, flip, flash=0) {
@@ -148,7 +123,7 @@ const Art = (() => {
     ctx.lineJoin = 'round';
     if (flip) ctx.scale(-1, 1);
     if (kind === 'samurai') {
-      wanderer(ctx, side, time);
+      wanderer(ctx, side);
     } else if (kind === 'majorJoe') {
       soldier(ctx, side);
     } else if (kind === 'robot333') {
