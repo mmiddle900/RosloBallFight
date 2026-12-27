@@ -23,7 +23,7 @@ const Combat = (() => {
     '수류탄':'Grenade', '총검 돌격':'Bayonet Charge', '수류탄 묶음':'Grenade Bundle',
     '미사일 포드':'Missile Pods', '전술 방패':'Tactical Shield', '패링 성공!':'Parry!',
     '맨해튼 프로젝트':'Manhattan Project', '초록생 땅':'Green ground',
-    '작은 남자':'Little boy', '소형 핵분열기':'SMR'
+    '작은 남자':'Little boy', '소형 핵분열기':'SMR', '방호복':'hazmat suit'
   };
   const roster = {
     samurai: { name: 'Samuri Man', hp: 2000 },
@@ -132,6 +132,14 @@ const Combat = (() => {
         if (m.time - shield.lastBlock > .075) sound(m, 'block', target);
         shield.lastBlock = m.time;
         shield.impact = offset;
+      }
+    }
+    if (target.kind==='nuclearPlanner' && group!=='manhattan') {
+      // Apply to each hit, including small DoT ticks, without rounding to whole HP.
+      amount=amount*80/100;
+      if (!target.hazmatShown) {
+        target.hazmatShown=true;
+        notifySkill(m,target,'방호복');
       }
     }
     target.hp = Math.max(0, target.hp - amount);
@@ -293,8 +301,8 @@ const Combat = (() => {
   function fallout(m, owner, position, large) {
     m.zones.push({
       owner, side:owner.side, x:position.x, y:position.y, radius:large ? 6 : 1.5,
-      amount:large ? 5 : 75, gain:large ? 1 : 5, interval:Math.round((large ? .1 : 1)/step),
-      ticks:0, duration:Math.round(10/step)
+      amount:large ? 5 : 75, gain:large ? 1 : 5, interval:Math.round((large ? .1 : .6)/step),
+      ticks:0, duration:large ? Math.round(10/step) : Infinity
     });
   }
   function plannerSkills(m,f) {

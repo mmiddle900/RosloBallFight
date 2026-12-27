@@ -11,7 +11,7 @@ function setup(kind='target') {
 }
 const notices=m=>m.fx.filter(e=>e.type==='notice').map(e=>skillEnglish[e.name]);
 
-test('Green ground stays at cast location, pulses within 1.5 cells, expires at ten seconds',()=>{
+test('Green ground stays at cast location, pulses within 1.5 cells, persists beyond ten seconds',()=>{
   const {m,a,b}=setup();
   assert.equal(a.hp,1500);
   advance(m,10-step);
@@ -21,17 +21,17 @@ test('Green ground stays at cast location, pulses within 1.5 cells, expires at t
   assert.equal(z.owner,a);
   assert.deepEqual([z.x,z.y,z.radius],[a.x,a.y,1.5]);
   assert.deepEqual(notices(m),['Green ground']);
-  Object.assign(a,{x:9,y:9,stun:20});
+  Object.assign(a,{x:z.x<5?9:1,y:9,stun:20});
   Object.assign(b,{x:z.x+(z.x<5?1.5:-1.5),y:z.y});
-  advance(m,1-step);
+  advance(m,.6-step);
   assert.equal(a.fission,0);
   advance(m,step);
   assert.equal(a.fission,5);
   assert.equal(b.hp,b.maxHp-75);
   b.y+=.2;
-  advance(m,9);
+  advance(m,10);
   assert.equal(a.fission,5);
-  assert.equal(m.zones.length,0);
+  assert.equal(m.zones[0],z);
 });
 test('Little boy passes through fighters and creates exactly 100 ticks on a wall',()=>{
   const {m,a,b}=setup();
@@ -127,6 +127,46 @@ test('reflected Little boy still only detonates at a wall and changes owner',()=
   advance(m,.08);
   assert.equal(m.zones[0].owner,b);
   assert.ok(Math.abs(m.zones[0].x)<1e-7);
-  assert.equal(a.hp,1000);
+  assert.equal(a.hp,1100);
   assert.equal(b.hp,2250);
+});
+test('two Green grounds pulse independently every 0.6s and stack damage and fission',()=>{
+  const {m,a,b}=setup();
+  Object.assign(a,{ground:0,littleBoy:60});
+  advance(m,step);
+  const z=m.zones[0];
+  Object.assign(a,{stun:60,x:9});
+  advance(m,12-step);
+  Object.assign(a,{stun:0,x:2,dx:1,dy:0});
+  advance(m,step);
+  assert.equal(m.zones.length,2);
+  Object.assign(a,{stun:60,x:9});
+  Object.assign(b,{x:z.x,y:z.y});
+  advance(m,.6-step);
+  assert.equal(b.hp,9999);
+  advance(m,step);
+  assert.equal(b.hp,9849);
+  assert.equal(a.fission,10);
+  advance(m,.6);
+  assert.equal(b.hp,9699);
+  assert.equal(a.fission,20);
+  assert.equal(create(planner,planner).zones.length,0);
+});
+
+test('hazmat reduces radiation, bleed and incoming shots but only announces once',()=>{
+  const {m,a,b}=setup(planner);
+  a.ground=0;
+  advance(m,step);
+  Object.assign(b,{x:a.x,y:a.y,bleed:1,bleedTimer:1-step});
+  Object.assign(a,{x:9,stun:60});
+  advance(m,.6);
+  assert.equal(b.hp,1439.2);
+  assert.equal(a.fission,5);
+  assert.deepEqual(notices(m),['Green ground','hazmat suit']);
+  m.projectiles.push({type:'bullet',x:b.x,y:b.y,vx:0,vy:0,angle:0,
+    side:a.side,origin:{x:b.x,y:b.y},life:1});
+  advance(m,step);
+  assert.equal(b.hp,1435.2);
+  assert.equal(m.fx.find(e=>e.name==='방호복').count,1);
+  assert.equal(a.hazmatShown,undefined);
 });
