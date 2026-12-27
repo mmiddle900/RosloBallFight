@@ -33,7 +33,7 @@ test('Green ground stays at cast location, pulses within 1.5 cells, persists bey
   assert.equal(a.fission,5);
   assert.equal(m.zones[0],z);
 });
-test('Little boy passes through fighters and leaves permanent fallout pulsing every 0.25s on a wall',()=>{
+test('Little boy passes through fighters and leaves permanent fallout pulsing every 0.05s on a wall',()=>{
   const {m,a,b}=setup();
   Object.assign(a,{littleBoy:0,ground:60});
   advance(m,step);
@@ -47,22 +47,53 @@ test('Little boy passes through fighters and leaves permanent fallout pulsing ev
   assert.equal(z.x,10);
   assert.equal(z.radius,6);
   assert.equal(b.hp,b.maxHp-500);
+  assert.equal(a.fission,10);
   m.stop=0;
-  advance(m,0.25-step);
-  assert.equal(a.fission,0);
+  advance(m,.05-step);
+  assert.equal(a.fission,10);
   assert.equal(b.hp,b.maxHp-500);
   advance(m,step);
-  assert.equal(a.fission,1);
+  assert.equal(a.fission,11);
   assert.equal(b.hp,b.maxHp-505);
+  advance(m,.95);
+  assert.equal(a.fission,30);
+  assert.equal(b.hp,b.maxHp-600);
+  b.x=3.9;
   advance(m,10);
   assert.equal(m.zones[0],z);
-  assert.equal(a.fission,41);
-  assert.equal(b.hp,b.maxHp-705);
+  assert.equal(a.fission,30);
+  b.x=6;
   a.fission=99;
-  advance(m,0.25);
-  assert.equal(b.hp,b.maxHp-2710);
+  advance(m,.05);
+  assert.equal(b.hp,b.maxHp-2605);
   assert.equal(a.hp,0);
   assert.ok(notices(m).includes('Manhattan Project'));
+});
+test('Little boy awards 10 per enemy hit only to its caster and can immediately trigger Manhattan',()=>{
+  const {m,a,b}=setup(planner);
+  const [ally,enemy]=create(planner,'target').fighters;
+  Object.assign(ally,{side:2,team:0,x:7,y:6,stun:5});
+  Object.assign(enemy,{side:3,team:1,x:8,y:7,stun:5});
+  m.fighters.push(ally,enemy);
+  Object.assign(a,{littleBoy:0,fission:80});
+  advance(m,step);
+  while(m.projectiles.length) advance(m,step);
+  assert.equal(a.fission,100);
+  assert.equal(b.fission,0);
+  assert.equal(ally.fission,0);
+  assert.equal(enemy.hp,enemy.maxHp-2500);
+  assert.ok(notices(m).includes('Manhattan Project'));
+});
+test('missing the initial blast gives no instant fission',()=>{
+  const {m,a,b}=setup();
+  a.littleBoy=0;
+  advance(m,step);
+  b.x=3;
+  a.stun=5;
+  advance(m,1);
+  assert.equal(m.zones.length,1);
+  assert.equal(a.fission,0);
+  assert.equal(b.hp,b.maxHp);
 });
 test('SMR activates once at 30s, first point at 31s, independent of stun',()=>{
   const {m,a}=setup();
@@ -133,6 +164,7 @@ test('reflected Little boy still only detonates at a wall and changes owner',()=
   assert.equal(m.zones[0].owner,b);
   assert.ok(Math.abs(m.zones[0].x)<1e-7);
   assert.equal(a.hp,1100);
+  assert.equal(a.fission,0);
   assert.equal(b.hp,2250);
 });
 test('two Green grounds pulse independently every 0.25s and stack damage and fission',()=>{

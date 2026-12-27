@@ -297,12 +297,12 @@ const Combat = (() => {
       }
     }
   }
-  const falloutInterval = Math.round(0.25 / step);
   // Each zone owns its clock and caster. Team decides hostility, never character kind.
   function fallout(m, owner, position, large) {
     m.zones.push({
       owner, side:owner.side, x:position.x, y:position.y, radius:large ? 6 : 1.5,
-      amount:large ? 5 : 75, gain:large ? 1 : 5, ticks:0
+      amount:large ? 5 : 75, gain:large ? 1 : 5, ticks:0,
+      interval:Math.round((large ? .05 : .25)/step)
     });
   }
   function plannerSkills(m,f) {
@@ -332,12 +332,13 @@ const Combat = (() => {
     effect(m,'explosion',p,.8,{radius:6});
     sound(m,'explosion',p);
     for (const t of m.fighters) {
-      if (t.hp && t.team!==p.owner.team && distance(t,p)<=6) damage(m,t,p.damage,p);
+      if (!t.hp || t.team===p.owner.team || distance(t,p)>6) continue;
+      if (damage(m,t,p.damage,p) && p.owner.kind==='nuclearPlanner') p.owner.fission+=10;
     }
   }
   function updateFallout(m) {
     for (const z of m.zones) {
-      if (++z.ticks % falloutInterval !== 0) continue;
+      if (++z.ticks % z.interval !== 0) continue;
       for (const t of m.fighters) {
         if (!t.hp || t.team===z.owner.team || distance(t,z)>z.radius) continue;
         if (damage(m,t,z.amount,null,'radiation') && z.owner.kind==='nuclearPlanner') {
