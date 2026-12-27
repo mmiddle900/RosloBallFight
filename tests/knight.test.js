@@ -40,7 +40,7 @@ test('Last Sword runs 1.5 cells before the five-cell sweep, visuals start at the
   advance(m,step);
   near(a.x-start,1.5);
   near(m.fx.find(e=>e.type==='slash').x,a.x);
-  assert.equal(a.hp,1675);
+  assert.equal(a.hp,1750);
   assert.equal(b.hp,9899);
   assert.equal(a.knight.mode,'lunge');
   assert.deepEqual(m.fx.filter(e=>e.type==='range'||e.type==='slash').map(e=>e.reach),[5,5]);
@@ -51,7 +51,7 @@ test('Close contact stops the opening run and triggers the swing without crossin
   advance(m,7*step);
   near(a.x,3);
   near(b.x,4);
-  assert.deepEqual([a.hp,b.hp,a.knight.mode],[1675,9899,'lunge']);
+  assert.deepEqual([a.hp,b.hp,a.knight.mode],[1750,9899,'lunge']);
 });
 test('The opening run stops at the wall if the target moves off the cast heading',()=>{
   const {m,a,b}=setup();
@@ -69,7 +69,7 @@ function windup() {
   a.lastSword=0;
   b.x=5.5;
   advance(m,10*step);
-  assert.deepEqual([a.hp,b.hp,a.knight.mode],[1675,9899,'lunge']);
+  assert.deepEqual([a.hp,b.hp,a.knight.mode],[1750,9899,'lunge']);
   const start=a.x;
   advance(m,step);
   near(a.x-start,20*step);
@@ -346,13 +346,13 @@ test('A ready dagger waits through the opening, lunge, both windups and the cres
   advance(m,16*step+1);
   assert.equal(a.dagger,0);
   assert.equal(a.daggerAt,-1);
-  assert.equal(a.hp,1675);
+  assert.equal(a.hp,1750);
   assert.equal(m.projectiles[0].type,'crescent');
   advance(m,step);
   assert.equal(a.daggerAt,-1);
   advance(m,step);
   assert.equal(m.projectiles.filter(p=>p.type==='dagger').length,3);
-  assert.equal(a.hp,1625);
+  assert.equal(a.hp,1700);
   assert.equal(a.dagger,3);
 });
 test('Storm wins a cooldown tie and the waiting volley fires only after wall contact',()=>{
@@ -382,4 +382,67 @@ test('Dagger reduction stops at zero and Storm takes priority on the next step',
   assert.equal(a.knight.mode,'storm');
   assert.equal(a.storm,20);
   assert.equal(a.daggerAt,-1);
+});
+test('Last Sword heals all three hits separately, after paying 75 once',()=>{
+  const {m,a,b}=setup();
+  Object.assign(a,{hp:1000,lastSword:0});
+  b.x=5.5;
+  advance(m,step);
+  assert.equal(a.hp,925);
+  advance(m,15*step);
+  assert.deepEqual([a.hp,b.hp],[1025,9899]);
+  advance(m,.5);
+  assert.deepEqual([a.hp,b.hp],[1250,9674]);
+  advance(m,.5);
+  assert.equal(a.hp,1250);
+  advance(m,2*step);
+  assert.deepEqual([a.hp,b.hp],[1375,9549]);
+  assert.equal(m.fx.findLast(e=>e.type==='heal'&&e.side===a.side).amount,125);
+});
+test('All three Last Sword heals follow actual damage after hazmat mitigation',()=>{
+  const {m,a,b}=setup('nuclearPlanner');
+  Object.assign(a,{hp:1000,lastSword:0});
+  b.x=5.5;
+  advance(m,16*step);
+  assert.equal(a.hp,925+80);
+  advance(m,.5);
+  assert.equal(a.hp,925+80+180);
+  advance(m,.5+2*step);
+  assert.deepEqual([a.hp,b.hp],[1285,1140]);
+});
+test('A finishing hit only heals remaining health and never exceeds the knight health cap',()=>{
+  for (const [hp,victim,expected] of [[1000,13,938],[1750,100,1750]]) {
+    const {m,a,b}=setup();
+    Object.assign(a,{hp,lastSword:0});
+    b.hp=victim;
+    advance(m,7*step);
+    assert.deepEqual([a.hp,b.hp],[expected,0]);
+  }
+});
+test('A parried cleave does not heal or create a wave',()=>{
+  const {m,a,b}=setup('robot333');
+  Object.assign(a,{hp:1000,lastSword:0});
+  b.x=5.5;
+  advance(m,16*step);
+  b.windup={left:1,angle:Math.PI};
+  advance(m,.5);
+  assert.deepEqual([a.hp,b.hp,a.knight],[800,2150,null]);
+  assert.equal(m.projectiles.length,0);
+});
+test('A reflected crescent heals neither the knight nor the robot',()=>{
+  const {m,a,b}=setup('robot333');
+  Object.assign(a,{hp:1000,lastSword:0});
+  b.x=5.5;
+  advance(m,16*step+.5);
+  b.windup={left:1,angle:Math.PI};
+  advance(m,.5);
+  assert.equal(m.projectiles[0].reflected,true);
+  advance(m,step);
+  assert.deepEqual([a.hp,b.hp],[1125,1925]);
+});
+test('Simultaneous nonlethal swings heal both knights equally',()=>{
+  const {m,a,b}=setup('lastKnight');
+  for (const f of [a,b]) Object.assign(f,{hp:1000,stun:0,lastSword:0});
+  advance(m,4*step);
+  assert.deepEqual([a.hp,b.hp],[925,925]);
 });

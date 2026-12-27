@@ -460,12 +460,28 @@ const Combat = (() => {
     if (source.type==='dagger' && owner.kind==='lastKnight') {
       owner.storm=Math.max(0,owner.storm-stormReductionPerDagger);
     }
-    const gained=Math.min(owner.maxHp-owner.hp,(hp-victim.hp)*ratio);
+    heal(m,owner,(hp-victim.hp)*ratio);
+  }
+  function heal(m,owner,amount) {
+    if (!owner.hp) return;
+    const gained=Math.min(owner.maxHp-owner.hp,amount);
     if (gained<=0) return;
     owner.hp+=gained;
     const recent=m.fx.find(e=>e.type==='heal' && e.side===owner.side && e.age<.13);
     if (recent) recent.amount+=gained;
     else effect(m,'heal',owner,.52,{amount:gained});
+  }
+  function lastSwordHit(m,owner,target,amount,shot=null) {
+    const before=target.hp;
+    if (!damage(m,target,amount,shot ?? owner,shot ? 'crescent' : null)) return false;
+    const dealt=before-target.hp;
+    if (shot) {
+      if (!shot.reflected && owner.kind==='lastKnight') heal(m,owner,dealt);
+    } else {
+      // Resolve simultaneous swings before healing either knight.
+      owner.swordHeal=(owner.swordHeal ?? 0)+dealt;
+    }
+    return true;
   }
   function bloodShot(m,f,angle,dagger) {
     const velocity=dagger ? 18 : 24;
@@ -490,7 +506,7 @@ const Combat = (() => {
       if (dagger ? distance(p,t)>radius+.11 : Math.hypot(along,across)>radius) continue;
       if (dagger) drain(m,p.owner,t,p.damage,p,1);
       else {
-        damage(m,t,p.damage,p,'crescent');
+        lastSwordHit(m,p.owner,t,p.damage,p);
         effect(m,'waveAfterimage',p,.21,{angle:p.angle});
       }
       effect(m,'cut',t,.15,{angle:p.angle});
@@ -555,7 +571,7 @@ const Combat = (() => {
         effect(m,'slash',f,.24,{angle,reach:lastSwordReach});
         sound(m,'slash',f);
         for (const t of m.fighters) {
-          if (foe(f,t) && inArc(f,t,angle,lastSwordReach+1e-9) && damage(m,t,100,f) && t.hp && (!f.knight || t.side===k.target)) {
+          if (foe(f,t) && inArc(f,t,angle,lastSwordReach+1e-9) && lastSwordHit(m,f,t,100) && t.hp && (!f.knight || t.side===k.target)) {
             f.knight={mode:'lunge',angle:direction(f,t),target:t.side};
           }
         }
@@ -598,7 +614,7 @@ const Combat = (() => {
         const dx=t.x-f.x,dy=t.y-f.y;
         const along=dx*Math.cos(angle)+dy*Math.sin(angle);
         const across=dy*Math.cos(angle)-dx*Math.sin(angle);
-        if (along>=0 && along<=cleaveDepth+1e-9 && Math.abs(across)<=1.5+1e-9 && damage(m,t,225,f)) {
+        if (along>=0 && along<=cleaveDepth+1e-9 && Math.abs(across)<=1.5+1e-9 && lastSwordHit(m,f,t,225)) {
           if (!struck || t===locked) struck=t;
         }
       }
@@ -1064,6 +1080,10 @@ const Combat = (() => {
         if (f.kind === 'majorJoe' && !f.push?.ticks && !f.stun && !f.charge && f.dashEnded !== m.time && f.rifle <= 0) {
           shoot(m, f);
         }
+      }
+      for (const f of order) if (f.swordHeal) {
+        heal(m,f,f.swordHeal);
+        f.swordHeal=0;
       }
     }
     // Resolve simultaneous triggers before deciding a winner.
