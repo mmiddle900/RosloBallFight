@@ -46,7 +46,7 @@ const Combat = (() => {
       hp: roster[kind].hp, maxHp: roster[kind].hp, bleed: 0, bleedTimer: 0, wounds: [],
       slash: 3, mist: 10, thrust: 8, smoke: 0, used: false,
       rifle: 0, grenade: 8, bundle: bundleCooldown, bundleAt: -1, thrownAt: -1, bayonet: 12, charge: null, dashEnded: -1, stun: 0, pin: 0, aim: null,
-      ...(kind === 'lastKnight' && {lastSword:5, dagger:8, storm:20, knight:null}),
+      ...(kind === 'lastKnight' && {lastSword:5, dagger:8, daggerAt:-1, storm:20, knight:null}),
       ...(kind === 'nuclearPlanner' && { ground:10, littleBoy:20, smr:30, fission:0, reactor:false, reactorTicks:0 }),
       ...(kind === 'robot333' && { metal: swordCooldown, windup: null, parry: null, pods: 15, shieldIn: 25, salvo: null, shield: null }),
       attack: null, push: null, flash: 0
@@ -506,6 +506,7 @@ const Combat = (() => {
     } else if (!f.dagger && castHp>50) {
       f.hp=Math.max(0,f.hp-50);
       f.dagger=8;
+      f.daggerAt=m.time;
       for (const offset of [-1,0,1]) bloodShot(m,f,angle+offset*Math.PI/12,true);
       sound(m,'thrust',f);
       notifySkill(m,f,'피의 단검',50);

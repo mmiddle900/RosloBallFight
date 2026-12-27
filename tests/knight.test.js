@@ -13,6 +13,7 @@ const notices=m=>m.fx.filter(e=>e.type==='notice').map(e=>skillEnglish[e.name]);
 test('Last Sword pays 75 at five seconds, and a miss cannot start a lunge',()=>{
   const {m,a,b}=setup();
   assert.deepEqual([a.hp,a.maxHp,a.lastSword,a.dagger,a.storm],[1750,1750,5,8,20]);
+  assert.ok(a.daggerAt<0);
   advance(m,5-step);
   assert.equal(a.hp,1750);
   Object.assign(a,{x:2,y:5,dx:1,dy:0});
@@ -69,6 +70,7 @@ test('Blood Dagger pays once and heals all three hits after hazmat reduction',()
   b.x=3.65;
   advance(m,step);
   assert.equal(a.hp,950);
+  assert.equal(a.daggerAt,m.time);
   assert.equal(a.dagger,8);
   assert.deepEqual(notices(m),['Blood Dagger']);
   assert.deepEqual(m.projectiles.map(p=>Math.round(p.angle*180/Math.PI)),[-15,0,15]);

@@ -120,7 +120,7 @@
         else if (k?.mode==='storm') skill='폭풍의 눈';
         else if (k?.mode==='lunge') skill='마지막 검 · 돌진';
         else if (f.attack) skill=f.attack.type==='cleave' ? '마지막 검 · 강타' : '마지막 검';
-        else if (f.dagger>7.6) skill='피의 단검';
+        else if (match.time-f.daggerAt<.4) skill='피의 단검';
       }
       else if (f.charge) skill = f.charge.phase === 'prepare' ? '돌격 준비' : '총검 돌격';
       else if (f.kind === 'majorJoe' && match.time - f.bundleAt < .76) skill = '수류탄 묶음';
