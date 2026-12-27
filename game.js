@@ -11,6 +11,17 @@
   const reduce = matchMedia('(prefers-reduced-motion: reduce)');
   let shaking = !reduce.matches;
   let match = null, paused = false, previous = 0, lastPaint = 0;
+  const music = $('#music');
+  let musicOn = true;
+  function syncMusic(reset = false) {
+    AudioFx.music(musicOn && !!match && !match.over && !paused && !document.hidden, reset);
+  }
+  music.onclick = () => {
+    musicOn = !musicOn;
+    music.setAttribute('aria-pressed', String(musicOn));
+    music.title = musicOn ? '전투 음악 끄기' : '전투 음악 켜기';
+    syncMusic();
+  };
   let animationTime = 0;
   const portraits = [];
   const panels = [...document.querySelectorAll('.player')];
@@ -127,6 +138,7 @@
     hud();
     Arena.draw(match,shaking);
     Recording.begin();
+    syncMusic(true);
     window.scrollTo(0,0);
   }
   start.onclick = begin;
@@ -134,6 +146,7 @@
   $('#choose').onclick = () => {
     Recording.stop();
     match = null;
+    syncMusic(true);
     battle.hidden = true;
     lobby.hidden = false;
     document.body.classList.remove('fighting');
@@ -142,6 +155,7 @@
   pause.onclick = () => {
     if (!match || match.over) return;
     paused = !paused;
+    syncMusic();
     Recording.pause(paused);
     overlay.hidden = !paused;
     overlay.textContent = '일시 정지';
@@ -168,7 +182,10 @@
     full.title = document.fullscreenElement ? '전체 화면 종료' : '전체 화면';
     full.setAttribute('aria-label',full.title);
   });
-  document.addEventListener('visibilitychange',() => { previous = performance.now(); });
+  document.addEventListener('visibilitychange',() => {
+    previous = performance.now();
+    syncMusic();
+  });
 
   function frame(now) {
     const dt = Math.max(0,Math.min(.1,(now - previous) / 1000));
@@ -186,6 +203,7 @@
       Recording.paint(match.sounds.length > 0);
       drainSounds();
       if (match.over) {
+        if (!pause.disabled) syncMusic(true);
         pause.disabled = true;
         if (!match.fx.length) {
           const winner = match.fighters.find(f => f.hp>0);

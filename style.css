@@ -60,8 +60,8 @@ main { min-height: 100svh; display: grid; place-items: center; }
   width: 44px;
   height: 44px;
 }
-#shake[aria-pressed="true"] .off { display: none; }
-#shake[aria-pressed="false"] { color: #a2a5c0; }
+.tools [aria-pressed="true"] .off { display: none; }
+.tools [aria-pressed="false"] { color: #a2a5c0; }
 #lobby {
   width: min(96vw, 128svh, 1190px);
   display: flex;

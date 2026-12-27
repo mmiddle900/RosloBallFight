@@ -23,7 +23,7 @@ test('slash triggers at two cells and covers three cells with a 150 degree arc',
   assert.ok(!inArc(s,point(-halfArc-.01),0,3));
   advance(m,step);
   advance(m,step);
-  assert.equal(t.hp,9849);
+  assert.equal(t.hp,9999-185);
   assert.equal(s.slash,3);
   assert.equal(m.stop,0);
   assert.ok(m.shake>0);

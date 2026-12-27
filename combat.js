@@ -5,7 +5,7 @@ const Combat = (() => {
   const mistRadius = 1;
   const speed = 8;
   const step = 1 / 120;
-  const shieldReductionPct = 35;
+  const shieldReductionPct = 25;
   const shieldSwordPenaltyPct = 40;
   const shieldHalfArc = 3 * Math.PI / 4;
   const swordCooldown = 6;
@@ -129,7 +129,7 @@ const Combat = (() => {
     if (!light) effect(m, 'impact', target, 0.31, { heavy });
     const numberLife = light ? .38 : .87;
     effect(m, 'damage', target, numberLife, { amount, light, group, count: 1 });
-    // Normal 150-damage attacks do not pause the simulation; only heavy hits use hitstop.
+    // Normal basic attacks do not pause the simulation; only heavy hits use hitstop.
     m.stop = Math.max(m.stop, heavy ? 0.12 : 0);
     m.shake = Math.max(m.shake, heavy ? 0.26 : light ? .022 : 0.16);
     return !counter;
@@ -529,7 +529,7 @@ const Combat = (() => {
       attackRange(m, f, 'slash', { angle, reach: 3, halfAngle: halfArc });
       effect(m, 'slash', f, 0.26, { angle });
       sound(m, 'slash', f);
-      for (const t of enemies.filter(t => inArc(f, t, angle, 3))) damage(m, t, 150, f);
+      for (const t of enemies.filter(t => inArc(f, t, angle, 3))) damage(m, t, 185, f);
     }
   }
   function tick(m) {

@@ -294,7 +294,7 @@ test('the sword penalty starts on shield activation, including during a dash', (
   }
 });
 
-test('the 40% sword penalty applies before the 35% frontal guard', () => {
+test('the 40% sword penalty applies before the 25% frontal guard', () => {
   const m=create('robot333','robot333');
   const [a,b]=m.fighters;
   Object.assign(a,{x:3,dx:1,dy:0,metal:0,shieldIn:0});
@@ -302,7 +302,7 @@ test('the 40% sword penalty applies before the 35% frontal guard', () => {
   ready(a); ready(b);
   ticks(m,1);
   for (const f of m.fighters) {
-    assert.equal(f.hp,2250-97.5);
+    assert.equal(f.hp,2250-112.5);
     assert.equal(f.metal,3);
   }
 });
@@ -351,11 +351,11 @@ test('a front hit on tick 3000 is reduced, even while stunned, and the previous 
   shot(m,r,0,'bullet');
   ticks(m,1);
   near(m.time,25);
-  assert.equal(r.hp,2241.75);
+  assert.equal(r.hp,2241.25);
   assert.equal(r.shield.lastBlock,m.time);
   assert.equal(m.shake,.022);
   assert.equal(m.stop,0);
-  assert.equal(m.fx.filter(e=>e.type==='damage').at(-1).amount,3.25);
+  assert.equal(m.fx.filter(e=>e.type==='damage').at(-1).amount,3.75);
 });
 
 test('both robots guard 270 degrees relative to aim, leaving a 90 degree rear gap', () => {
@@ -370,7 +370,7 @@ test('both robots guard 270 degrees relative to aim, leaving a 90 degree rear ga
       ticks(m,1);
       const guarded=Math.abs(degrees)<=135;
       near(r.shield.angle,angle);
-      assert.equal(r.hp,2250-(guarded ? 3.25 : 5));
+      assert.equal(r.hp,2250-(guarded ? 3.75 : 5));
       assert.equal(m.sounds.some(s=>s.type==='block'),guarded);
     }
   }
@@ -381,8 +381,8 @@ test('simultaneous front and rear missile damage numbers remain distinct', () =>
   Object.assign(r,{shieldIn:0,stun:1});
   for (const angle of [0,Math.PI,0]) shot(m,r,angle);
   ticks(m,1);
-  assert.equal(r.hp,2238.5);
-  assert.deepEqual(m.fx.filter(e=>e.type==='damage').map(e=>[e.amount,e.count]),[[3.25,2],[5,1]]);
+  assert.equal(r.hp,2250-2*3.75-5);
+  assert.deepEqual(m.fx.filter(e=>e.type==='damage').map(e=>[e.amount,e.count]),[[3.75,2],[5,1]]);
 });
 
 test('grenade protection depends on the blast center and preserves stun', () => {
@@ -393,7 +393,7 @@ test('grenade protection depends on the blast center and preserves stun', () => 
     const x=rear ? .1 : 9.9;
     m.projectiles.push({type:'grenade',age:0,origin:{x,y:5},side:1,vx:0,initialVy:0,duration:1});
     ticks(m,1);
-    assert.equal(r.hp,2250-(rear ? 250 : 162.5));
+    assert.equal(r.hp,2250-(rear ? 250 : 187.5));
     assert.equal(r.stun,.5);
   }
 });
@@ -417,14 +417,14 @@ test('a visible enemy is tracked, smoke holds the last angle and bleed ignores t
   near(r.shield.angle,Math.PI/2);
 });
 
-test('shield reduces slash, thrust and sword damage by 35% but preserves bleed stacks', () => {
-  for (const [kind,attack,amount] of [['samurai','slash',150],['samurai','thrust',175],['robot333','metal',250]]) {
+test('shield reduces slash, thrust and sword damage by 25% but preserves bleed stacks', () => {
+  for (const [kind,attack,amount] of [['samurai','slash',185],['samurai','thrust',175],['robot333','metal',250]]) {
     const {m,r,t}=duel(kind);
     Object.assign(r,{shieldIn:0,stun:2,bleed:1});
     Object.assign(t,{stun:0,x:4,dx:-1,dy:0,[attack]:0});
     if (attack==='metal') ready(t);
     ticks(m,1);
-    assert.equal(r.hp,2250-amount*.65);
+    assert.equal(r.hp,2250-amount*.75);
     assert.equal(r.bleed,attack==='thrust' ? 2 : 1);
   }
 });
@@ -434,7 +434,7 @@ test('a shielded bayonet still pins and preserves fractional damage', () => {
   Object.assign(r,{shieldIn:0,stun:2});
   Object.assign(t,{x:4,stun:0,bayonet:0});
   ticks(m,183);
-  assert.equal(r.hp,2250-146.25);
+  assert.equal(r.hp,2250-168.75);
   assert.ok(r.pin>1);
 });
 
@@ -449,7 +449,7 @@ test('shield activates during the mist combo and mitigates only a covered finish
     ticks(m,1);
     near(r.shield.opened,.5);
     ticks(m,60);
-    assert.equal(r.hp,2250-(rear ? 300 : 195));
+    assert.equal(r.hp,2250-(rear ? 300 : 225));
     assert.ok(r.push);
   }
 });

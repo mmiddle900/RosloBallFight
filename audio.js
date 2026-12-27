@@ -16,6 +16,36 @@ const AudioFx = (() => {
     .then(response => response.ok ? response.arrayBuffer() : null).catch(() => null);
   const sprite = preload('joe-fx.mp3?v=0.3.2');
   const rocket = preload('robot333-missile.mp3?v=0.3.33');
+  const soundtrack = preload('overdrive.mp3?v=0.3.34');
+  let track = null, playing = null, musicWanted = false, offset = 0;
+  function syncMusic() {
+    if (!musicWanted || playing || !track) return;
+    const source = context.createBufferSource();
+    const gain = context.createGain();
+    const now = context.currentTime;
+    source.buffer = track;
+    source.loop = true;
+    source.loopEnd = Math.min(60, track.duration);
+    gain.gain.setValueAtTime(0, now);
+    gain.gain.linearRampToValueAtTime(.22, now + .04);
+    source.connect(gain).connect(master);
+    source.start(now, offset);
+    playing = {source, gain, started:now};
+  }
+  function music(active, reset = false) {
+    musicWanted = active;
+    if (playing && (!active || reset)) {
+      const {source, gain, started} = playing;
+      const now = context.currentTime;
+      offset = (offset + now - started) % source.loopEnd;
+      gain.gain.cancelScheduledValues(now);
+      gain.gain.setTargetAtTime(0, now, .009);
+      source.stop(now + .05);
+      playing = null;
+    }
+    if (reset) offset = 0;
+    syncMusic();
+  }
   let samples = null, missile = null, shot = 0;
   let launchIndex = 0, lastLaunch = -Infinity, density = 0;
   function playBuffer(buffer, panValue, now, start, length, level, speed) {
@@ -56,6 +86,12 @@ const AudioFx = (() => {
       });
       rocket.then(bytes => {
         if (bytes) context.decodeAudioData(bytes, decoded => { missile = decoded; }, () => {});
+      });
+      soundtrack.then(bytes => {
+        if (bytes) context.decodeAudioData(bytes, decoded => {
+          track = decoded;
+          syncMusic();
+        }, () => {});
       });
     }
     if (context.state === 'suspended') context.resume();
@@ -171,5 +207,5 @@ const AudioFx = (() => {
     master.connect(output);
     return {time:()=>context.currentTime, stream:output.stream, disconnect:()=>master.disconnect(output)};
   }
-  return { unlock: ensure, play, recordingOutput };
+  return { unlock: ensure, play, music, recordingOutput };
 })();
