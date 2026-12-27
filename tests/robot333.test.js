@@ -82,7 +82,8 @@ test('metal dash travels at 20, slashes once within 3 cells and ends on contact'
   assert.equal(t.hp,9749);
   const end=r.x;
   ticks(m,1);
-  near(end-r.x,8*step);
+  assert.ok(r.x<end);
+  near(Math.hypot(end-r.x,5-r.y),8*step);
 });
 
 test('metal dash holds its line, checks the full sector and stops at a wall on a miss', () => {
@@ -322,7 +323,7 @@ test('a mid-dash activation covers the dash heading without interrupting the att
   assert.equal(r.hp,2245);
   ticks(m,40);
   assert.equal(r.charge,null);
-  near(Math.abs(r.shield.angle),Math.PI);
+  near(r.shield.angle,Math.atan2(t.y-r.y,t.x-r.x));
 });
 
 test('the shield has no automatic dagger damage even in sustained contact range', () => {
@@ -575,7 +576,7 @@ test('guard works on the first and last wait ticks and ends before the dash', ()
   ticks(m,1);
   assert.ok(first.reflected);
   ticks(m,2*120-2);
-  Object.assign(r,{x:4-8*step,dx:1,dy:0});
+  Object.assign(r,{x:4-8*step,y:5,dx:1,dy:0});
   const last=round(m,r,6,5,100,-2);
   ticks(m,1);
   assert.ok(last.reflected);

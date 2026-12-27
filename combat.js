@@ -134,6 +134,12 @@ const Combat = (() => {
     m.shake = Math.max(m.shake, heavy ? 0.26 : light ? .022 : 0.16);
     return !counter;
   }
+  const bounceSpread = Math.PI / 6;
+  const scatter = angle => unit(angle + (Math.random()*2 - 1)*bounceSpread);
+  function inward(f, v) {
+    return (f.x > radius || v.dx > 0) && (f.x < size-radius || v.dx < 0) &&
+           (f.y > radius || v.dy > 0) && (f.y < size-radius || v.dy < 0);
+  }
   function walls(f) {
     let touched = false;
     for (const axis of ['x', 'y']) {
@@ -144,6 +150,18 @@ const Combat = (() => {
         touched = true;
       }
       f[axis] = Math.max(radius, Math.min(edge, f[axis]));
+    }
+    // Resolve both axes before sampling once for a corner. Reject directions
+    // that immediately cross the wall again, rather than clipping the angle.
+    if (touched) {
+      const angle = facing(f);
+      for (let i=0; i<16; i++) {
+        const v = scatter(angle);
+        if (inward(f,v)) {
+          Object.assign(f,v);
+          break;
+        }
+      }
     }
     return touched;
   }
@@ -380,14 +398,22 @@ const Combat = (() => {
       // Hold both at the point of contact. Each participating blade gets 20 cuts.
       m.combo = { attackers, ticks: 0, angle };
     } else if ((heldA ? 0 : a.dx*nx + a.dy*ny) > (heldB ? 0 : b.dx*nx + b.dy*ny)) {
-      for (const f of m.fighters) {
-        if (f.stun || f.charge?.phase === 'prepare') continue;
-        const normal = f.dx * nx + f.dy * ny;
-        f.dx -= 2 * normal * nx;
-        f.dy -= 2 * normal * ny;
-        const length = Math.hypot(f.dx, f.dy);
-        f.dx /= length;
-        f.dy /= length;
+      const reflectedA = 2*angle + Math.PI - facing(a);
+      const reflectedB = 2*angle + Math.PI - facing(b);
+      // Sample independently, but only accept a pair moving apart.
+      // Use the original reflections if all attempts fail.
+      for (let i=0; i<=16; i++) {
+        const sample = i === 16 ? unit : scatter;
+        const va = heldA ? null : sample(reflectedA);
+        const vb = heldB ? null : sample(reflectedB);
+        if (i < 16) {
+          const alongA = heldA ? 0 : va.dx*nx + va.dy*ny;
+          const alongB = heldB ? 0 : vb.dx*nx + vb.dy*ny;
+          if (alongA >= alongB || (va && !inward(a,va)) || (vb && !inward(b,vb))) continue;
+        }
+        if (va) Object.assign(a,va);
+        if (vb) Object.assign(b,vb);
+        break;
       }
     }
     walls(a);

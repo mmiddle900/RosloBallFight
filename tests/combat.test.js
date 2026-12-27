@@ -90,6 +90,7 @@ test('mist triggers at the one-cell edge without pulling the enemy', () => {
 test('mist reduces speed immediately to 0.8 then fully restores it after 3s', () => {
   const {m,s,t}=setup();
   t.y=1;
+  t.stun=4; // Isolate speed from random wall rebounds.
   s.mist=0;
   advance(m,step);
   assert.equal(s.smoke,3);
@@ -124,7 +125,8 @@ test('mist collision produces 20 cuts, one 300 hit and 50 cells/s until the firs
   assert.equal(t.push,null);
   near(t.x,9.5);
   advance(m,step);
-  near(t.x,9.5-8*step);
+  assert.ok(t.x<9.5);
+  near(Math.hypot(t.x-9.5,t.y-5),8*step);
   assert.equal(t.hp,9699);
 });
 
@@ -254,7 +256,8 @@ test('mist blocks rifle and blast damage including wounds', () => {
   assert.equal(t.wounds.length,0);
 });
 
-test('mist suppresses rifle recoil timer and firing on either side until reacquisition', () => {
+test('mist suppresses rifle recoil timer and firing on either side until reacquisition', ctx => {
+  ctx.mock.method(Math,'random',()=>.5); // Parallel paths keep mist from capturing Joe.
   for (const side of [0,1]) {
     const m = side ? create('samurai','majorJoe') : create('majorJoe','samurai');
     const joe=m.fighters[side], s=m.fighters[1-side];
@@ -345,4 +348,73 @@ test('Joe mirror match stays finite and releases all temporary effects', () => {
   assert.ok(m.over);
   advance(m,1);
   assert.equal(m.fx.length,0);
+});
+
+test('wall bounce offsets the reflection by up to 30 degrees without changing speed', ctx => {
+  const m=create('target','target');
+  const [a,b]=m.fighters;
+  b.stun=10;
+  let roll;
+  const random=ctx.mock.method(Math,'random',()=>roll);
+  for (roll of [0,.25,.5,.75,1-1e-10]) {
+    Object.assign(a,{x:9.49,y:5,dx:1,dy:0});
+    advance(m,step);
+    const expected=Math.PI+(2*roll-1)*Math.PI/6;
+    near(a.dx,Math.cos(expected));
+    near(a.dy,Math.sin(expected));
+    advance(m,step);
+    near(Math.hypot(a.x-9.5,a.y-5),8*step);
+  }
+  assert.equal(random.mock.callCount(),5);
+});
+
+test('corners reflect both axes once and glancing hits stay inside', ctx => {
+  const m=create('target','target');
+  const [a,b]=m.fighters;
+  b.stun=10;
+  const rolls=[.75,0,.75];
+  const random=ctx.mock.method(Math,'random',()=>rolls.shift() ?? .5);
+  Object.assign(a,{x:.51,y:.51,dx:-Math.SQRT1_2,dy:-Math.SQRT1_2});
+  advance(m,step);
+  near(Math.atan2(a.dy,a.dx),Math.PI/3);
+  assert.equal(random.mock.callCount(),1);
+  Object.assign(a,{x:5,y:.501,dx:Math.cos(.02),dy:-Math.sin(.02)});
+  advance(m,step);
+  near(Math.atan2(a.dy,a.dx),.02+Math.PI/12);
+  advance(m,step);
+  assert.ok(a.y>.5);
+  assert.equal(random.mock.callCount(),3);
+});
+
+test('fighter impacts give each moving fighter an independent offset only on approach', ctx => {
+  const m=create('target','target');
+  const [a,b]=m.fighters;
+  Object.assign(a,{x:4,dx:1,dy:0});
+  Object.assign(b,{x:5.1,dx:-1,dy:0});
+  const rolls=[0,.75];
+  const random=ctx.mock.method(Math,'random',()=>rolls.shift() ?? .5);
+  advance(m,step);
+  near(Math.atan2(a.dy,a.dx),5*Math.PI/6);
+  near(Math.atan2(b.dy,b.dx),Math.PI/12);
+  near(Math.hypot(a.dx,a.dy),1);
+  near(Math.hypot(b.dx,b.dy),1);
+  Object.assign(a,{x:4,y:5});
+  Object.assign(b,{x:4.87,y:5});
+  advance(m,step);
+  assert.equal(random.mock.callCount(),2);
+  near(Math.hypot(b.x-a.x,b.y-a.y),1);
+});
+
+test('glancing contact with a stunned fighter rerolls an inward offset and leaves the target fixed', ctx => {
+  const m=create('target','target');
+  const [a,b]=m.fighters;
+  const v=Math.sqrt(1-.01);
+  Object.assign(a,{x:4,y:5-v*8*step,dx:.1,dy:v});
+  Object.assign(b,{x:5,y:5,dx:1,dy:0,stun:1});
+  const rolls=[0,.75];
+  const random=ctx.mock.method(Math,'random',()=>rolls.shift() ?? .5);
+  advance(m,step);
+  near(Math.atan2(a.dy,a.dx),Math.atan2(v,-.1)+Math.PI/12);
+  assert.deepEqual([b.x,b.y,b.dx,b.dy],[5,5,1,0]);
+  assert.equal(random.mock.callCount(),2);
 });
