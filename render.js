@@ -604,7 +604,7 @@ const Arena = (() => {
     ctx.save();
     ctx.translate(z.x,z.y);
     const r=z.radius, t=z.ticks*Combat.step;
-    ctx.globalAlpha=Math.min(1,(z.duration-z.ticks)/55,.6+t*3);
+    ctx.globalAlpha=Math.min(1,.6+t*3);
     const fog=ctx.createRadialGradient(0,0,0,0,0,r);
     fog.addColorStop(0,'#94ff362c');
     fog.addColorStop(.8,'#5df73918');

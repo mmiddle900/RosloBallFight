@@ -297,12 +297,12 @@ const Combat = (() => {
       }
     }
   }
+  const falloutInterval = Math.round(2.5 / step);
   // Each zone owns its clock and caster. Team decides hostility, never character kind.
   function fallout(m, owner, position, large) {
     m.zones.push({
       owner, side:owner.side, x:position.x, y:position.y, radius:large ? 6 : 1.5,
-      amount:large ? 5 : 75, gain:large ? 1 : 5, interval:Math.round((large ? .1 : .6)/step),
-      ticks:0, duration:large ? Math.round(10/step) : Infinity
+      amount:large ? 5 : 75, gain:large ? 1 : 5, ticks:0
     });
   }
   function plannerSkills(m,f) {
@@ -336,17 +336,14 @@ const Combat = (() => {
     }
   }
   function updateFallout(m) {
-    for (let i=m.zones.length-1;i>=0;i--) {
-      const z=m.zones[i];
-      if (++z.ticks%z.interval===0) {
-        for (const t of m.fighters) {
-          if (!t.hp || t.team===z.owner.team || distance(t,z)>z.radius) continue;
-          if (damage(m,t,z.amount,null,'radiation') && z.owner.kind==='nuclearPlanner') {
-            z.owner.fission+=z.gain;
-          }
+    for (const z of m.zones) {
+      if (++z.ticks % falloutInterval !== 0) continue;
+      for (const t of m.fighters) {
+        if (!t.hp || t.team===z.owner.team || distance(t,z)>z.radius) continue;
+        if (damage(m,t,z.amount,null,'radiation') && z.owner.kind==='nuclearPlanner') {
+          z.owner.fission+=z.gain;
         }
       }
-      if (z.ticks>=z.duration) m.zones.splice(i,1);
     }
   }
   function plannerClock(m,f) {
