@@ -55,6 +55,7 @@
     majorJoe: [['grenade','수류탄'], ['bayonet','총검 돌격'], ['bundle','수류탄 묶음']],
     robot333: [['pods','미사일 포드'], ['shieldIn','전술 방패']],
     nuclearPlanner: [['ground','초록생 땅'], ['littleBoy','작은 남자'], ['smr','소형 핵분열기']],
+    lastKnight: [['lastSword','마지막 검'], ['dagger','피의 단검'], ['storm','폭풍의 눈']],
     target: []
   };
   const timers = [];
@@ -113,6 +114,14 @@
         else if (f.shield && match.time-f.shield.lastBlock<.4) skill = '방패 방어 · 피해 −'+Combat.shieldReductionPct+'%';
       }
       else if (f.kind==='nuclearPlanner') skill = '☢ '+Math.min(100,f.fission)+' / 100' + (f.reactor ? ' · SMR +1/s' : '');
+      else if (f.kind==='lastKnight') {
+        const k=f.knight;
+        if (k?.mode==='windup') skill='강타 준비 '+((Combat.cleaveTicks-k.ticks)*Combat.step).toFixed(2)+'초';
+        else if (k?.mode==='storm') skill='폭풍의 눈';
+        else if (k?.mode==='lunge') skill='마지막 검 · 돌진';
+        else if (f.attack) skill=f.attack.type==='cleave' ? '마지막 검 · 강타' : '마지막 검';
+        else if (f.dagger>7.6) skill='피의 단검';
+      }
       else if (f.charge) skill = f.charge.phase === 'prepare' ? '돌격 준비' : '총검 돌격';
       else if (f.kind === 'majorJoe' && match.time - f.bundleAt < .76) skill = '수류탄 묶음';
       else if (f.kind === 'majorJoe' && match.time - f.thrownAt < .76) skill = '수류탄';

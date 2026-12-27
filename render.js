@@ -297,6 +297,62 @@ const Arena = (() => {
     }
     ctx.restore();
   }
+  function knightRange(f) {
+    const k=f.knight;
+    ctx.save();
+    ctx.translate(f.x,f.y);
+    ctx.rotate(k.angle);
+    if (k.mode==='windup') {
+      const fraction=k.ticks/Combat.cleaveTicks;
+      ctx.fillStyle='#ed123225';
+      ctx.fillRect(0,-1.5,2,3);
+      ctx.fillStyle='#ff34543d';
+      ctx.fillRect(0,-1.5,2*fraction,3);
+      ctx.lineWidth=.028;
+      ctx.strokeStyle='#ff5c75';
+      ctx.strokeRect(0,-1.5,2,3);
+      ctx.fillStyle='#fff4d6';
+      ctx.fillRect(2*fraction,-1.5,.035,3);
+    } else if (k.mode==='storm') {
+      oval(ctx,0,0,1.5,1.5,'#dc103732','#ff637884',.025);
+      ctx.rotate(k.ticks*2*pi/24);
+      for (let i=0;i<2;i++) {
+        ctx.rotate(pi);
+        path(ctx,'M1.5 0A1.5 1.5 0 0 0 -1.5 0Q-1.25 -1.1 0 -1.1Q.96 -1.1 1.27 0Z','#e8103baf');
+        path(ctx,'M1.5 0A1.5 1.5 0 0 0 0 -1.5Q1.15 -1.32 1.4 0Z','#fff6ef');
+      }
+    } else {
+      path(ctx,'M-.15 -.36L-1.83 0L-.15 .36Z','#da153caa');
+    }
+    ctx.restore();
+  }
+  function knightBlade(f,flip) {
+    const k=f.knight,a=f.attack;
+    ctx.save();
+    if (k?.mode==='storm') {
+      Art.greatsword(ctx,0,0,k.angle+k.ticks*2*pi/24,3);
+    } else if (a) {
+      const cleave=a.type==='cleave';
+      const recovery=limit((a.age-.105)/.14,0,1);
+      ctx.rotate(a.angle);
+      if (cleave) {
+        ctx.globalAlpha=1-a.age/a.duration;
+        path(ctx,'M.1 -1.45Q1.95 -.52 2 1.5Q1.44 -.34 .1 -1.45Z','#ff3655');
+        path(ctx,'M.1 -1.45Q1.95 -.52 2 1.5Q1.77 -.47 .1 -1.45Z','#fff');
+        ctx.globalAlpha=1;
+      }
+      ctx.rotate(swing(a.age)*(cleave ? .66 : 1));
+      Art.greatsword(ctx,.94,0,-recovery*2.15,cleave ? 3.15-recovery : 4.98-2.8*recovery);
+    } else if (k) {
+      ctx.rotate(k.angle);
+      const raise=k.mode==='windup' ? Math.min(1,k.ticks/85) : 0;
+      Art.greatsword(ctx,.87,-.42,-.17-raise*1.17,2.3);
+    } else {
+      ctx.scale(flip?-1:1,1);
+      Art.greatsword(ctx,.84,.52,-.94,2.25);
+    }
+    ctx.restore();
+  }
   function character(f, m) {
     if (!f.hp) return;
     const combo=m.combo?.attackers.includes(f);
@@ -312,13 +368,15 @@ const Arena = (() => {
     const aim = joe ? joeAim(f,m) : 0;
     const opponent = m.fighters[1-f.side];
     const flip = f.shield ? Math.cos(f.shield.angle)<0 :
-      f.kind==='robot333' && !opponent.smoke ? opponent.x<f.x : joe ? Math.cos(aim)<0 : f.dx<0;
+      (f.kind==='robot333' || f.kind==='lastKnight') && !opponent.smoke ? opponent.x<f.x : joe ? Math.cos(aim)<0 : f.dx<0;
     if (f.kind==='robot333') robotGear(f,m);
     body(ctx,f.kind,f.side,m.time,flip,f.flash/.12);
     wounds(ctx, f.wounds, m.time);
     if(f.kind==='samurai') {
       if(combo) ctx.globalAlpha=1;
       blade(f,m);
+    } else if (f.kind==='lastKnight') {
+      knightBlade(f,flip);
     } else if (joe) {
       if (m.fighters[1-f.side].smoke) rifle(ctx,aim);
       else joeWeapon(f, aim);
@@ -427,7 +485,18 @@ const Arena = (() => {
       path(ctx,'M-1.02 0L-.06 -.044L.09 0L-.06 .044Z','#e8ffff');
       ctx.restore();
     }
-    if (p.type === 'littleBoy') {
+    if (p.type==='dagger') {
+      ctx.rotate(p.angle);
+      path(ctx,'M-.88 0L-.13 -.09V.09Z','#e70a3db0');
+      path(ctx,'M-.13 -.093L.36 0L-.13 .093Z','#f84254','#600e27',.025);
+      path(ctx,'M-.13 -.093L.36 0H-.13Z','#fff0ef');
+      path(ctx,'M-.36 0H-.13M-.13 -.14V.14',null,'#ffcb72',.054);
+    } else if (p.type==='crescent') {
+      ctx.rotate(p.angle);
+      path(ctx,'M-.25 -2Q.75 0 -.25 2Q.1 0 -.25 -2Z','#e60d39','#ff6581',.024);
+      path(ctx,'M-.25 -2Q.75 0 -.25 2Q.58 0 -.25 -2Z','#fff4ed');
+      path(ctx,'M-.56 -1.57Q.08 0 -.56 1.57Q-.12 0 -.56 -1.57Z','#fc235886');
+    } else if (p.type === 'littleBoy') {
       ctx.rotate(p.angle);
       path(ctx,'M-.45 -.12L-1.45 0L-.45 .12Z','#afff4777');
       path(ctx,'M-.42 -.07L-1.05 0L-.42 .07Z','#feffb3');
@@ -720,7 +789,7 @@ const Arena = (() => {
     const pop=Math.sin(Math.min(1,p*4)*pi);
     const size=e.light ? .29 + pop*.04 : (heavy ? .62 : .49)+pop*.13;
     const dir = e.light ? (e.x < 1.55 ? 1 : e.x > 8.45 ? -1 : e.side ? 1 : -1) : e.side ? 1 : -1;
-    const x = e.light ? e.x+dir*(.78+.52*p) : limit(e.x+dir*.27*p,.98,9.02);
+    const x = e.group==='crescent' ? limit(e.x+dir*1.12,.8,9.2) : e.light ? e.x+dir*(.78+.52*p) : limit(e.x+dir*.27*p,.98,9.02);
     let y = e.y<1.72 ? e.y+1.13+p*.72 : e.y-1.13-p*.72;
     if (e.light) {
       y = e.y+.27-p*.82;
@@ -761,6 +830,22 @@ const Arena = (() => {
     const p=e.age/e.life;
     const color=teams[e.side].glow;
     if(e.type==='damage') return damage(e,p);
+    if(e.type==='waveAfterimage') {
+      ctx.save();
+      ctx.globalAlpha=(1-p)*.86;
+      projectile({...e,type:'crescent',x:e.x+p*.7*Math.cos(e.angle),y:e.y+p*.7*Math.sin(e.angle)});
+      ctx.restore();
+      return;
+    }
+    if(e.type==='heal') {
+      ctx.save();
+      ctx.setTransform(1,0,0,1,0,0);
+      ctx.globalAlpha=limit(3*(1-p),0,1);
+      const y=e.y>8.5 ? e.y-1.1-p*.5 : e.y+1.3-p*.5;
+      textAt('+'+e.amount,limit(e.x,.72,9.28),y,.42,'#63f59a');
+      ctx.restore();
+      return;
+    }
     if(e.type==='range') return range(e,p,fighters[e.side]);
     ctx.save();
     ctx.translate(e.x,e.y);
@@ -830,15 +915,16 @@ const Arena = (() => {
     }
     for(const z of m.zones) radiationZone(z);
     for(const e of m.fx) if(['range','slash','metal','thrust','cloud','explosion','rush'].includes(e.type)) effect(e,m.fighters);
+    for(const f of m.fighters) if (f.knight && f.hp) knightRange(f);
     for(const f of m.fighters) if (Combat.guarding(f) && f.hp) parryZone(f);
     for(const f of m.fighters) if (f.shield && f.hp) tacticalShield(f,m.time);
     for(const p of m.projectiles) projectile(p);
     for(const f of m.fighters) character(f,m);
-    for(const e of m.fx) if(['impact','cut','brass','spark','bayonetHit','parry','manhattan'].includes(e.type)) effect(e);
+    for(const e of m.fx) if(['impact','cut','brass','spark','waveAfterimage','bayonetHit','parry','manhattan'].includes(e.type)) effect(e);
     for(const f of m.fighters) {
       if(!f.hp || f.smoke>0) continue;
       const left=limit(f.x-.55,.03,8.87);
-      let y=f.kind==='samurai' ? f.y-1.12 : f.kind==='majorJoe' ? f.y-.87 : f.y>.77 ? f.y-.71 : f.y+.62;
+      let y=(f.kind==='samurai' || f.kind==='lastKnight') ? f.y-1.12 : f.kind==='majorJoe' ? f.y-.87 : f.y>.77 ? f.y-.71 : f.y+.62;
       if (f.kind==='robot333' && (f.shield || f.salvo || (Combat.podsScheduled(f) && f.pods<.22))) {
         const gap=f.shield ? .96 : 1.24;
         y=f.y>gap+.03 ? f.y-gap : f.y+gap-.07;
@@ -850,7 +936,7 @@ const Arena = (() => {
       ctx.fillRect(left,y,1.1*f.hp/f.maxHp,.067);
     }
     ctx.restore();
-    for(const e of m.fx) if(e.type==='damage') effect(e);
+    for(const e of m.fx) if(e.type==='damage'||e.type==='heal') effect(e);
     // Continue only the gauge beyond the right wall, in the same world coordinates.
     edgeCtx.resetTransform();
     edgeCtx.clearRect(0,0,edge.width,edge.height);

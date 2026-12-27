@@ -6,6 +6,8 @@ const Combat = (() => {
   const speed = 8;
   const step = 1 / 120;
   const bundleCooldown = 35;
+  const cleaveTicks = Math.round(1.25 / step);
+  const stormInterval = Math.round(.1 / step);
   const shieldReductionPct = 25;
   const shieldSwordPenaltyPct = 40;
   const shieldHalfArc = 3 * Math.PI / 4;
@@ -19,6 +21,7 @@ const Combat = (() => {
   const rangeLife = 0.34;
   const bleedDamagePerStack = 1;
   const skillEnglish = {
+    '마지막 검':'Last Sword', '피의 단검':'Blood Dagger', '폭풍의 눈':"Storm's Eye",
     '안개 동화':'Mist Form', '찌르기':'Thrust', '안개 베기':'Mist Slash',
     '수류탄':'Grenade', '총검 돌격':'Bayonet Charge', '수류탄 묶음':'Grenade Bundle',
     '미사일 포드':'Missile Pods', '전술 방패':'Tactical Shield', '패링 성공!':'Parry!',
@@ -30,7 +33,8 @@ const Combat = (() => {
     target: { name: 'Target', hp: 9999 },
     majorJoe: { name: 'Major Joe', hp: 2000 },
     nuclearPlanner: { name: 'Nuclear Planner', hp: 1500 },
-    robot333: { name: 'Robot - 333', hp: 2250 }
+    robot333: { name: 'Robot - 333', hp: 2250 },
+    lastKnight: { name:'Last Knight', hp:1750 }
   };
   const direction = (a, b) => Math.atan2(b.y - a.y, b.x - a.x);
   const distance = (a, b) => Math.hypot(b.y - a.y, b.x - a.x);
@@ -42,6 +46,7 @@ const Combat = (() => {
       hp: roster[kind].hp, maxHp: roster[kind].hp, bleed: 0, bleedTimer: 0, wounds: [],
       slash: 3, mist: 10, thrust: 8, smoke: 0, used: false,
       rifle: 0, grenade: 8, bundle: bundleCooldown, bundleAt: -1, thrownAt: -1, bayonet: 12, charge: null, dashEnded: -1, stun: 0, pin: 0, aim: null,
+      ...(kind === 'lastKnight' && {lastSword:5, dagger:8, storm:20, knight:null}),
       ...(kind === 'nuclearPlanner' && { ground:10, littleBoy:20, smr:30, fission:0, reactor:false, reactorTicks:0 }),
       ...(kind === 'robot333' && { metal: swordCooldown, windup: null, parry: null, pods: 15, shieldIn: 25, salvo: null, shield: null }),
       attack: null, push: null, flash: 0
@@ -93,7 +98,7 @@ const Combat = (() => {
   }
   function shieldImpact(target, source) {
     // A shot can arrive from behind even if the shooter is now in front.
-    const angle = source.type === 'bullet' || source.type === 'missile'
+    const angle = ['bullet','missile','dagger','crescent'].includes(source.type)
       ? Math.atan2(-source.vy, -source.vx) : direction(target, source);
     const offset = angle - target.shield.angle;
     return Math.cos(offset) >= Math.cos(shieldHalfArc) - 1e-9 ? offset : null;
@@ -145,9 +150,15 @@ const Combat = (() => {
     target.hp = Math.max(0, target.hp - amount);
     // Keep each hit independent, but combine overlapping numbers from the same volley.
     if (group) {
-      const recent = m.fx.find(e => e.group === group && e.side === target.side && e.amount === amount && e.age < .05);
+      const recent = m.fx.find(e => e.group === group && e.side === target.side && e.amount === amount && e.age < (group==='storm' ? .85 : .05));
       if (recent) {
         recent.count++;
+        if (group==='storm') {
+          recent.age=.16;
+          recent.x=target.x;
+          recent.y=target.y;
+          target.flash=.065;
+        }
         return true;
       }
     }
@@ -206,6 +217,7 @@ const Combat = (() => {
   }
   function move(m, f) {
     if (f.stun > 0 || (f.charge?.phase === 'prepare')) return;
+    if (f.knight && !f.push) return moveKnight(m,f);
     if (f.charge?.phase === 'dash') {
       const travel = (f.kind === 'robot333' ? 20 : 100) * step;
       f.x += f.dx * travel;
@@ -367,9 +379,158 @@ const Combat = (() => {
       damage(m,t,2000,null,'manhattan');
     }
   }
+  // A knight's combo, projectiles and healing belong to that fighter alone.
+  const foe = (f,t) => t.team!==f.team && t.hp>0 && !t.smoke;
+  function nearest(m,f) {
+    let best;
+    for (const t of m.fighters) {
+      if (foe(f,t) && (!best || distance(f,t)<distance(f,best))) best=t;
+    }
+    return best;
+  }
+  function drain(m,owner,victim,amount,source,ratio) {
+    const hp=victim.hp;
+    if (!damage(m,victim,amount,source,source.type==='dagger'?'dagger':'storm') || !owner.hp) return;
+    const gained=Math.min(owner.maxHp-owner.hp,(hp-victim.hp)*ratio);
+    if (gained<=0) return;
+    owner.hp+=gained;
+    const recent=m.fx.find(e=>e.type==='heal' && e.side===owner.side && e.age<.13);
+    if (recent) recent.amount+=gained;
+    else effect(m,'heal',owner,.52,{amount:gained});
+  }
+  function bloodShot(m,f,angle,dagger) {
+    const velocity=dagger ? 18 : 24;
+    launch(m,{type:dagger?'dagger':'crescent',owner:f,side:f.side,x:f.x,y:f.y,angle,
+      damage:dagger?50:125,vx:velocity*Math.cos(angle),vy:velocity*Math.sin(angle),life:1,age:0});
+  }
+  function bloodFlight(m,p) {
+    const x=p.x,y=p.y;
+    p.x+=p.vx*step;
+    p.y+=p.vy*step;
+    p.age+=step;
+    if (deflect(m,p,x,y)) return false;
+    const dagger=p.type==='dagger';
+    const c=Math.cos(p.angle),s=Math.sin(p.angle);
+    for (const t of m.fighters) {
+      if (!foe(p.owner,t)) continue;
+      const dx=t.x-p.x,dy=t.y-p.y;
+      // Project the target onto the axes of the moving 4 x 0.5 wave.
+      const along=Math.max(0,Math.abs(dx*c+dy*s)-.25);
+      const across=Math.max(0,Math.abs(dy*c-dx*s)-2);
+      if (dagger ? distance(p,t)>radius+.11 : Math.hypot(along,across)>radius) continue;
+      if (dagger) drain(m,p.owner,t,p.damage,p,1);
+      else {
+        damage(m,t,p.damage,p,'crescent');
+        effect(m,'waveAfterimage',p,.21,{angle:p.angle});
+      }
+      effect(m,'cut',t,.15,{angle:p.angle});
+      sound(m,'cut',t);
+      return true;
+    }
+    return p.x<=0 || p.y<=0 || p.x>=size || p.y>=size;
+  }
+  function moveKnight(m,f) {
+    const k=f.knight;
+    if (k.mode==='windup') return;
+    if (k.mode==='storm') {
+      // Snap the final partial step to the boundary, even after a long diagonal.
+      for (const axis of ['x','y']) {
+        const v=f['d'+axis];
+        f[axis]+=4*step*v;
+        if (v<0 && f[axis]<radius+1e-9) f[axis]=radius;
+        if (v>0 && f[axis]>size-radius-1e-9) f[axis]=size-radius;
+      }
+      k.wall=walls(f);
+      return;
+    }
+    const target=m.fighters.find(t=>t.side===k.target && foe(f,t));
+    if (!target) { f.knight=null; return; }
+    k.angle=direction(f,target);
+    const travel=Math.min(20*step,Math.max(0,distance(f,target)-2*radius));
+    f.x+=travel*Math.cos(k.angle);
+    f.y+=travel*Math.sin(k.angle);
+    if (distance(f,target)<=2*radius+1e-8) {
+      k.mode='windup';
+      k.ticks=0;
+      k.arrived=m.time;
+    }
+  }
+  function knightSkills(m,f,castHp) {
+    if (f.stun || f.push) return;
+    const k=f.knight;
+    if (k) {
+      if (k.mode==='storm') {
+        if (++k.ticks%stormInterval===0) {
+          let hit=false;
+          for (const t of m.fighters) if (foe(f,t) && distance(f,t)<=1.5+1e-9) {
+            drain(m,f,t,50,f,.5);
+            hit=true;
+          }
+          if (hit) sound(m,'cut',f);
+        }
+        if (k.wall) f.knight=null;
+        return;
+      }
+      if (k.mode!=='windup' || k.arrived===m.time) return;
+      const locked=m.fighters.find(t=>t.side===k.target && foe(f,t));
+      if (locked) k.angle=direction(f,locked);
+      if (++k.ticks<cleaveTicks) return;
+      const angle=k.angle;
+      f.knight=null;
+      f.attack={type:'cleave',angle,age:0,duration:.26};
+      attackRange(m,f,'cleave',{angle,length:2,width:3});
+      sound(m,'slash',f);
+      let struck;
+      for (const t of m.fighters) {
+        if (!foe(f,t)) continue;
+        const dx=t.x-f.x,dy=t.y-f.y;
+        const along=dx*Math.cos(angle)+dy*Math.sin(angle);
+        const across=dy*Math.cos(angle)-dx*Math.sin(angle);
+        if (along>=0 && along<=2+1e-9 && Math.abs(across)<=1.5+1e-9 && damage(m,t,225,f)) {
+          if (!struck || t===locked) struck=t;
+        }
+      }
+      if (struck) bloodShot(m,f,direction(f,struck),false);
+      return;
+    }
+    if (f.attack || (f.lastSword && f.dagger && f.storm)) return;
+    const target=nearest(m,f);
+    if (!target) return;
+    const angle=direction(f,target);
+    if (!f.storm) {
+      f.storm=20;
+      f.knight={mode:'storm',angle,ticks:0};
+      Object.assign(f,unit(angle));
+      sound(m,'bayonetDash',f);
+      notifySkill(m,f,'폭풍의 눈',50);
+    } else if (!f.dagger && castHp>50) {
+      f.hp=Math.max(0,f.hp-50);
+      f.dagger=8;
+      for (const offset of [-1,0,1]) bloodShot(m,f,angle+offset*Math.PI/12,true);
+      sound(m,'thrust',f);
+      notifySkill(m,f,'피의 단검',50);
+    } else if (!f.lastSword && castHp>75) {
+      f.hp=Math.max(0,f.hp-75);
+      f.lastSword=5;
+      f.attack={type:'lastSword',angle,age:0,duration:.24};
+      attackRange(m,f,'slash',{angle,reach:3,halfAngle:halfArc});
+      effect(m,'slash',f,.24,{angle});
+      notifySkill(m,f,'마지막 검',100);
+      sound(m,'slash',f);
+      for (const t of m.fighters) {
+        if (foe(f,t) && inArc(f,t,angle,3) && damage(m,t,100,f) && t.hp && (!f.knight || t===target)) {
+          f.knight={mode:'lunge',angle:direction(f,t),target:t.side};
+        }
+      }
+    }
+  }
   function updateProjectiles(m) {
     for (let i = m.projectiles.length - 1; i >= 0; i--) {
       const p = m.projectiles[i];
+      if (p.type==='dagger' || p.type==='crescent') {
+        if (bloodFlight(m,p)) m.projectiles.splice(i,1);
+        continue;
+      }
       const grenade = p.type === 'grenade';
       const x0=p.x, y0=p.y;
       if (p.type==='littleBoy') {
@@ -518,10 +679,12 @@ const Combat = (() => {
     if (d > mistRadius + radius || a.push || b.push) return;
     const attackers = m.fighters.filter(f => f.smoke > 0 && !f.used && !m.fighters[1-f.side].smoke);
     if (d > 2 * radius + 1e-9 && !attackers.length) return;
+    // Storm passes through fighters without bouncing or changing its locked heading.
+    if (!attackers.length && (a.knight?.mode==='storm' || b.knight?.mode==='storm')) return;
     const angle = direction(a, b);
     const nx = Math.cos(angle), ny = Math.sin(angle);
-    const heldA = a.stun > 0 || a.charge?.phase === 'prepare';
-    const heldB = b.stun > 0 || b.charge?.phase === 'prepare';
+    const heldA = a.stun > 0 || a.knight?.mode==='windup' || a.charge?.phase === 'prepare';
+    const heldB = b.stun > 0 || b.knight?.mode==='windup' || b.charge?.phase === 'prepare';
     const overlap = Math.max(0, radius * 2 - d);
     const shiftA = heldA ? 0 : heldB ? overlap : overlap / 2;
     const shiftB = heldB ? 0 : heldA ? overlap : overlap / 2;
@@ -531,7 +694,10 @@ const Combat = (() => {
     b.y += ny * shiftB;
     if (attackers.length) {
       // A mist capture takes movement control, including the subsequent knockback.
-      for (const f of m.fighters) if (f.kind === 'robot333') f.charge = null;
+      for (const f of m.fighters) {
+        if (f.kind === 'robot333') f.charge = null;
+        if (f.knight) f.knight = null;
+      }
       for (const f of attackers) {
         f.used = true;
         notifySkill(m, f, '안개 베기', 300);
@@ -668,6 +834,7 @@ const Combat = (() => {
     }
   }
   function skills(m, f) {
+    if (f.kind==='lastKnight') return knightSkills(m,f,f.castHp);
     if (f.kind==='nuclearPlanner') return plannerSkills(m,f);
     if (f.kind === 'robot333') return robotSkills(m, f);
     if (f.kind === 'majorJoe') {
@@ -708,6 +875,9 @@ const Combat = (() => {
   function tick(m) {
     m.time += step;
     for (const f of m.fighters) {
+      if (f.kind==='lastKnight') {
+        for (const key of ['lastSword','dagger','storm']) f[key]=f[key]<=step+1e-9 ? 0 : f[key]-step;
+      }
       if (f.kind==='nuclearPlanner') plannerClock(m,f);
       if (f.kind === 'robot333') {
         for (const key of ['metal','pods','shieldIn']) {
@@ -772,6 +942,8 @@ const Combat = (() => {
       // Resolve mist before attacks regardless of the player's side.
       const order = m.fighters[1].kind === 'samurai' && !m.fighters[1].mist
         ? [m.fighters[1], m.fighters[0]] : m.fighters;
+      // Both knights pay for simultaneous swings based on pre-swing health.
+      for (const f of order) if (f.kind==='lastKnight') f.castHp=f.hp;
       for (const f of order) {
         skills(m, f);
         if (f.kind === 'majorJoe' && !f.stun && !f.charge && f.dashEnded !== m.time && f.rifle <= 0) {
@@ -802,6 +974,6 @@ const Combat = (() => {
       if (!m.over) tick(m);
     }
   }
-  return { create, advance, noticeColor, skillEnglish, roster, size, radius, mistRadius, step, halfArc, swordWait, parryRadius, guarding, shieldHalfArc, shieldReductionPct, inArc, inLine, facing, direction, podsScheduled };
+  return { create, advance, cleaveTicks, noticeColor, skillEnglish, roster, size, radius, mistRadius, step, halfArc, swordWait, parryRadius, guarding, shieldHalfArc, shieldReductionPct, inArc, inLine, facing, direction, podsScheduled };
 })();
 if (typeof module !== 'undefined') module.exports = Combat;
