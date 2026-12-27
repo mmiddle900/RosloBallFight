@@ -93,9 +93,11 @@ const Combat = (() => {
   function parry(m, f, contact, projectile) {
     const angle = direction(f,contact);
     const reach = Math.min(parryRadius,distance(f,contact));
+    // The cooldown is already zero during guard. Waive it on this dash only.
+    f.windup.reset = true;
     f.parry = { time:m.time, angle, reach, projectile };
     effectAt(m,'parry',f.x+reach*Math.cos(angle),f.y+reach*Math.sin(angle),
-      f.side,.21,{angle});
+      f.side,.36,{angle});
     sound(m,'parry',f);
     notifySkill(m, f, '패링 성공!');
   }
@@ -548,9 +550,10 @@ const Combat = (() => {
       return;
     }
     if (f.windup && !f.windup.left) {
+      const reset = f.windup.reset;
       f.windup = null;
       const angle = direction(f,target);
-      f.metal = f.shield ? swordCooldown * shieldTimeScale : swordCooldown;
+      f.metal = reset ? 0 : swordCooldown * (f.shield ? shieldTimeScale : 1);
       f.charge = { phase:'dash', angle, struck:false };
       Object.assign(f, unit(angle));
       sound(m,'bayonetDash',f);

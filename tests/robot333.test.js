@@ -617,6 +617,7 @@ test('a parried bayonet deals 225 to Joe with no pin and the waiting robot still
   assert.equal(r.stun,0);
   ticks(m,2*120);
   assert.equal(r.charge.phase,'dash');
+  assert.equal(r.metal,0);
 });
 
 test('non-projectile reflection has no front or distance restriction and returns once', () => {
@@ -686,4 +687,23 @@ test('shield activation at 25s preserves progress halfway through a parry', () =
   advance(m,1);
   near(m.time,29.5);
   assert.equal(r.charge.phase,'dash');
+});
+
+test('parries waive one dash cooldown, keeping normal and shield guard durations', () => {
+  for (const shield of [false,true]) {
+    const {m,r}=guardingDuel();
+    if (shield) r.shieldIn=0;
+    const wait=shield ? 120 : 240;
+    round(m,r,6,5,100);
+    round(m,r,6,5,105);
+    ticks(m,1);
+    assert.equal(r.windup.reset,true);
+    ticks(m,wait);
+    assert.equal(r.charge.phase,'dash');
+    assert.equal(r.metal,0);
+    for(let i=0;i<100 && !r.windup;i++) ticks(m,1);
+    near(r.windup.left,wait/120);
+    ticks(m,wait);
+    near(r.metal,shield ? 3 : 6);
+  }
 });

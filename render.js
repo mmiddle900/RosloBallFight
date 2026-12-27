@@ -226,7 +226,32 @@ const Arena = (() => {
   }
   function robotBlade(f,m) {
     const strike=f.attack;
-    if (strike) {
+    const age=f.parry ? m.time-f.parry.time : Infinity;
+    if (age < .32 && Combat.guarding(f)) {
+      const p=age/.32;
+      const sweep=1-(1-Math.min(1,p/.42))**3;
+      const t=limit((p-.42)/.58,0,1);
+      const settle=t*t*(3-2*t);
+      const delta=f.parry.angle-f.windup.angle;
+      ctx.rotate(f.windup.angle+(1-settle)*Math.atan2(Math.sin(delta),Math.cos(delta)));
+      const x=1.05+(f.shield ? .69 : .22)*settle, y=.06+1.07*settle;
+      const length=2.55+Math.max(0,f.parry.reach/Combat.radius-3.6)*(1-settle);
+      const angle=(-.14+1.04*sweep)*(1-settle)-1.5*settle;
+      ctx.save();
+      ctx.translate(x,y);
+      ctx.globalAlpha*=(1-settle);
+      ctx.beginPath();
+      ctx.moveTo(0,0);
+      ctx.arc(0,0,length,-1.34,angle);
+      ctx.fillStyle='#48edff45';
+      ctx.fill();
+      ctx.lineWidth=.095;
+      ctx.strokeStyle='#ccffff';
+      ctx.stroke();
+      ctx.restore();
+      Art.alloy(ctx,x,y,angle,length);
+      glow(ctx,x+length*Math.cos(angle),y+length*Math.sin(angle),.6,'#afffffef');
+    } else if (strike) {
       const arc=limit(strike.age/.106,0,1);
       const retract=limit((strike.age-.106)/.134,0,1);
       const angle=strike.angle+(arc*2-1)*Combat.halfArc;
@@ -237,19 +262,11 @@ const Arena = (() => {
       Art.alloy(ctx,.55,-.68,-Combat.halfArc,2.32);
     } else if (Combat.guarding(f)) {
       const elapsed=f.windup.duration-f.windup.left;
-      const age=f.parry ? m.time-f.parry.time : Infinity;
-      const p=limit(age/.19,0,1);
-      const settle=limit((p-.27)/.73,0,1);
-      const k=settle*settle*(3-2*settle);
-      const delta=p<1 ? f.parry.angle-f.windup.angle : 0;
-      ctx.rotate(f.windup.angle+(1-k)*Math.atan2(Math.sin(delta),Math.cos(delta)));
-      const x=1.05+((f.shield ? 1.74 : 1.27)-1.05)*k, y=.18+.95*k;
-      const raised=-.94-.53*limit(elapsed/.12,0,1)-.08*Math.sin(pi*elapsed/f.windup.duration);
-      const angle=raised*k+(.82*Math.sin(pi*p)-.2)*(1-k);
-      const reach=p<1 ? Math.max(2.55, f.parry.reach/Combat.radius-.65) : 2.55;
-      const length=reach+(2.55-reach)*k;
-      Art.alloy(ctx,x,y,angle,length);
-      glow(ctx,x+length*Math.cos(angle),y+length*Math.sin(angle),.33,'#7cffffae');
+      ctx.rotate(f.windup.angle);
+      const x=f.shield ? 1.74 : 1.27;
+      const angle=-.94-.53*limit(elapsed/.12,0,1)-.08*Math.sin(pi*elapsed/f.windup.duration);
+      Art.alloy(ctx,x,1.13,angle,2.55);
+      glow(ctx,x+2.55*Math.cos(angle),1.13+2.55*Math.sin(angle),.33,'#7cffffae');
     } else if (!f.salvo && !f.shield) {
       if (m.fighters[1-f.side].smoke ? f.dx<0 : m.fighters[1-f.side].x<f.x) ctx.scale(-1,1);
       Art.alloy(ctx,.72,.62,-.92+Math.sin(m.time*4)*.04,2.08);
@@ -587,7 +604,7 @@ const Arena = (() => {
       const fade = limit((e.life-e.age)/.2,0,1);
       const entry = (1-limit(e.age/.11,0,1))**2;
       ctx.globalAlpha = fade;
-      const label = e.name + (e.count>1 ? ' ×'+e.count : '');
+      const label = (e.name === '패링 성공!' ? '패링 성공! 쿨 초기화' : e.name) + (e.count>1 ? ' ×'+e.count : '');
       ctx.font = '900 '+Math.round(.38*unit)+'px "Noto Sans KR", "Noto Sans CJK KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif';
       const w = Math.min(4.6*unit,ctx.measureText(label).width+1.08*unit);
       const x = e.side ? canvas.width-w-.14*unit : .14*unit;
@@ -624,6 +641,30 @@ const Arena = (() => {
     textAt('−'+e.amount+hits,hits ? limit(x,.58,9.42) : x,limit(y,.4,9.6),size,heavy?'#ffae52':'#fff5b7');
     ctx.restore();
   }
+  function parryImpact(e,p) {
+    // A stationary cut at the contact point survives even a last-tick parry.
+    ctx.rotate(e.angle);
+    const burst=1-(1-p)**3;
+    ctx.globalAlpha=1-p*p;
+    glow(ctx,0,0,1.14-.72*p,'#42ecffbe');
+    ctx.save();
+    ctx.rotate(-.32);
+    ctx.scale(1-p*.84,.65+.55*burst);
+    path(ctx,'M-.32 -1.38Q.53 -.23 -.16 1.24Q.15 -.14 -.32 -1.38','#36f5ffb0');
+    path(ctx,'M-.32 -1.38Q.53 -.23 -.16 1.24Q.36 -.2 -.32 -1.38','#fff');
+    ctx.restore();
+    for(let i=0;i<10;i++){
+      ctx.save();
+      ctx.rotate(i*2*pi/10+.12);
+      ctx.translate(.12+burst*(i%2 ? .83 : .52),0);
+      ctx.scale((1-p)*(i%2?1:.72),1-p);
+      path(ctx,'M0 0L.12 -.046L.56 0L.12 .046Z',i%2?'#ffda73':'#adffff');
+      ctx.restore();
+    }
+    ctx.rotate(.48);
+    ctx.scale(1-p,1-p);
+    path(ctx,'M-.88 0L-.1 -.1L0 -1.06L.1 -.1L.88 0L.1 .1L0 1.06L-.1 .1Z','#fff');
+  }
   function effect(e, fighters) {
     const p=e.age/e.life;
     const color=teams[e.side].glow;
@@ -633,18 +674,7 @@ const Arena = (() => {
     ctx.translate(e.x,e.y);
     ctx.globalAlpha=1-p;
     if(e.type==='slash') slash(e,p);
-    if(e.type==='parry') {
-      ctx.rotate(e.angle);
-      glow(ctx,0,0,.65*(1-p)+.14,'#71faffd8');
-      for (let i=0;i<8;i++) {
-        ctx.rotate(pi/4);
-        ctx.fillStyle=i%2 ? '#83f4ff' : '#ffcf64';
-        ctx.fillRect(.13+.64*p,-.02,(1-p)*(i%2 ? .36 : .2),.04);
-      }
-      ctx.rotate(pi/4);
-      ctx.scale(1-p*.8,1-p*.8);
-      path(ctx,'M-.6 0L-.07 -.06L0 -.7L.07 -.06L.6 0L.07 .06L0 .7L-.07 .06Z','#fff');
-    }
+    if(e.type==='parry') parryImpact(e,p);
     if(e.type==='metal') {
       ctx.rotate(e.angle);
       const reach=2.96;
