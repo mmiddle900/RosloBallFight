@@ -1,6 +1,8 @@
 const Arena = (() => {
   const canvas = document.querySelector('#arena');
   const ctx = canvas.getContext('2d', {alpha: false});
+  const edge = document.querySelector('#gaugeEdge');
+  const edgeCtx = edge.getContext('2d');
   const { teams, glow, path, oval, body, sword, rifle, wounds } = Art;
   const unit = canvas.width / Combat.size;
   const pi = Math.PI;
@@ -623,12 +625,10 @@ const Arena = (() => {
     }
     ctx.restore();
   }
-  function gauge(f, fighters) {
+  function gauge(ctx, f) {
     ctx.save();
     const n=Math.min(100,f.fission);
-    const crowded = fighters.some(t=>t!==f && t.x>=f.x && t.x-f.x<3.8 && Math.abs(t.y-f.y)<1.15);
-    const left = f.x>8.02 || (f.x>1.98 && crowded);
-    ctx.translate(f.x+(left ? -1 : 1)*1.29,limit(f.y+.18,.32,9.68));
+    ctx.translate(f.x+1.29,limit(f.y+.18,.32,9.68));
     ctx.lineCap='round';
     ctx.beginPath();
     ctx.moveTo(-.4,0);
@@ -648,7 +648,7 @@ const Arena = (() => {
     ctx.font='900 '+Math.round(.37*unit)+'px Arial,sans-serif';
     ctx.textAlign='center';
     ctx.textBaseline='middle';
-    ctx.fillText(n,.195*unit,.02*unit,.71*unit);
+    ctx.fillText(n,.25*unit,.02*unit,.63*unit);
     ctx.restore();
   }
   function manhattanCloud(p) {
@@ -851,8 +851,14 @@ const Arena = (() => {
     }
     ctx.restore();
     for(const e of m.fx) if(e.type==='damage') effect(e);
+    // Continue only the gauge beyond the right wall, in the same world coordinates.
+    edgeCtx.resetTransform();
+    edgeCtx.clearRect(0,0,edge.width,edge.height);
+    edgeCtx.setTransform(unit,0,0,unit,-canvas.width,0);
     for (const f of m.fighters) {
-      if (f.hp && f.kind==='nuclearPlanner') gauge(f,m.fighters);
+      if (!f.hp || f.kind!=='nuclearPlanner') continue;
+      gauge(ctx,f);
+      if (f.x+2>Combat.size) gauge(edgeCtx,f);
     }
     drawNotices(m);
   }

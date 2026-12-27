@@ -90,10 +90,14 @@ const Recording = (() => {
   function draw(session, result) {
     session.lastFrame = session.audio.time()-session.origin;
     const c = session.ctx;
-    // The backdrop never changes. Only repaint the arena and header.
+    // Restore the background beneath the moving gauge beyond the arena.
     c.fillStyle='#0b0d21';
     c.fillRect(480,0,960,150);
     c.drawImage(arena,500,150,920,920);
+    if (session.edgeBackdrop) {
+      c.drawImage(session.edgeBackdrop,1420,150);
+      c.drawImage($('#gaugeEdge'),1420,150,138,920);
+    }
     function label(value,x,y,size,color,align='left') {
       c.fillStyle=color;
       c.font='bold '+size+'px Arial, "Noto Sans CJK KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif';
@@ -162,6 +166,13 @@ const Recording = (() => {
       bg.fillRect(0,0,1920,1080);
       bg.fillStyle='#08091bee';
       bg.fillRect(480,0,960,1080);
+      if (s.panels.some(panel=>panel.dataset.kind==='nuclearPlanner')) {
+        const strip=s.edgeBackdrop=document.createElement('canvas');
+        strip.width=138;
+        strip.height=920;
+        const scale=canvas.height/1080;
+        strip.getContext('2d').drawImage(canvas,1420*scale,150*scale,138*scale,920*scale,0,0,138,920);
+      }
       // Capture each completed draw without a second, unsynchronised timer.
       s.stream=canvas.captureStream();
       s.audio=AudioFx.recordingOutput();

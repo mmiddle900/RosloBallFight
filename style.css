@@ -294,3 +294,12 @@ h2::after { transform: scaleX(-1); }
 @media(max-height:540px) and (orientation:landscape) {
   .field { width:min(100%, 100svh - 181px); }
 }
+
+/* Allow 1.5 cells past the wall without adding a horizontal scrollbar. */
+#gaugeEdge { position:absolute; top:0; left:100%; width:15%; height:100%; pointer-events:none; }
+#battle:not(:has(.player[data-kind="nuclearPlanner"])) #gaugeEdge { display:none; }
+#battle:has(.player[data-kind="nuclearPlanner"]) .field {
+  max-width:85vw;
+  margin-inline:auto;
+  translate:min(0px, 49vw - 57.5%) 0;
+}
