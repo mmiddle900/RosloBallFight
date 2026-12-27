@@ -26,11 +26,11 @@ test('Green ground stays at cast location, pulses within 1.5 cells, persists bey
   advance(m,0.25-step);
   assert.equal(a.fission,0);
   advance(m,step);
-  assert.equal(a.fission,5);
+  assert.equal(a.fission,1);
   assert.equal(b.hp,b.maxHp-75);
   b.y+=.2;
   advance(m,10);
-  assert.equal(a.fission,5);
+  assert.equal(a.fission,1);
   assert.equal(m.zones[0],z);
 });
 test('Little boy passes through fighters and leaves permanent fallout pulsing every 0.05s on a wall',()=>{
@@ -120,7 +120,7 @@ test('same-kind team members own separate clocks and only earn points for their 
   Object.assign(a,{stun:10,x:8,y:4});
   ally.stun=10;
   advance(m,0.25);
-  assert.deepEqual([a.fission,b.fission,ally.fission],[0,0,5]);
+  assert.deepEqual([a.fission,b.fission,ally.fission],[0,0,1]);
   assert.equal(a.hp,1500);
   assert.equal(enemy.hp,enemy.maxHp-75);
   assert.ok(b.ground>9 && b.ground<10);
@@ -183,10 +183,10 @@ test('two Green grounds pulse independently every 0.25s and stack damage and fis
   assert.equal(b.hp,9999);
   advance(m,step);
   assert.equal(b.hp,9849);
-  assert.equal(a.fission,10);
+  assert.equal(a.fission,2);
   advance(m,0.25);
   assert.equal(b.hp,9699);
-  assert.equal(a.fission,20);
+  assert.equal(a.fission,4);
   assert.equal(create(planner,planner).zones.length,0);
 });
 
@@ -209,5 +209,5 @@ test('hazmat reduces radiation, bleed and incoming shots but only announces once
   b.bleed=0;
   advance(m,.15-step);
   assert.equal(b.hp,1435.2);
-  assert.equal(a.fission,5);
+  assert.equal(a.fission,1);
 });
