@@ -430,7 +430,6 @@ const Combat = (() => {
   // Each pod has its own clock. Even a zero delay waits for the next simulation tick.
   function firePods(m, f, target) {
     const inside = v => Math.max(.08, Math.min(size-.08, v));
-    let fired = false;
     for (const pod of f.salvo) {
       if (!pod.left || (pod.wait -= step) > 1e-9) continue;
       const {dx,dy} = unit(direction(f,target));
@@ -447,9 +446,8 @@ const Combat = (() => {
       pod.left--;
       pod.firedAt = m.time;
       pod.wait = Math.random() * .1;
-      fired = true;
+      m.sounds.push({type:'missiles', side:f.side, x, bank:pod.bank, time:m.time});
     }
-    if (fired) sound(m, 'missiles', f);
     if (f.salvo.every(pod => !pod.left)) f.salvo = null;
   }
   function activateShield(m, f) {

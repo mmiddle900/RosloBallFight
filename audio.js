@@ -3,7 +3,7 @@ const AudioFx = (() => {
   let master = null;
   const AudioContextClass = window.AudioContext || window.webkitAudioContext;
 
-  // One small, gapless mono sprite. Decode once, then share it across both fighters.
+  // Decode each asset once and share it across both fighters.
   const clips = {
     rifle:        [.106, .152, .59, .86],
     grenade:      [.465, .30, 1.08, 1],
@@ -12,16 +12,16 @@ const AudioFx = (() => {
     bayonetHit:   [1.588, .36, 1.56, .95],
     explosion:    [2.006, .91, .94, .83]
   };
-  const sprite = AudioContextClass && fetch('joe-fx.mp3?v=0.3.2')
+  const preload = url => AudioContextClass && fetch(url)
     .then(response => response.ok ? response.arrayBuffer() : null).catch(() => null);
-  let samples = null, shot = 0;
-  function playClip(type, x) {
-    const [start, length, level, rate] = clips[type];
+  const sprite = preload('joe-fx.mp3?v=0.3.2');
+  const rocket = preload('robot333-missile.mp3?v=0.3.33');
+  let samples = null, missile = null, shot = 0;
+  let launchIndex = 0, lastLaunch = -Infinity, density = 0;
+  function playBuffer(buffer, panValue, now, start, length, level, speed) {
     const source = context.createBufferSource();
     const gain = context.createGain();
-    const now = context.currentTime;
-    const speed = rate + (type === 'rifle' ? [0, .046, -.032, .02, -.012][shot++ % 5] : 0);
-    source.buffer = samples;
+    source.buffer = buffer;
     source.playbackRate.value = speed;
     gain.gain.setValueAtTime(level, now);
     gain.gain.setValueAtTime(level, now + (length - .024) / speed);
@@ -29,10 +29,20 @@ const AudioFx = (() => {
     source.connect(gain);
     if (context.createStereoPanner) {
       const pan = context.createStereoPanner();
-      pan.pan.value = (x - 5) * .072;
+      pan.pan.value = panValue;
       gain.connect(pan).connect(master);
     } else gain.connect(master);
     source.start(now, start, length);
+  }
+  function launchMissile(x, bank, age) {
+    // Keep sub-frame spacing when several launches reach the audio mixer together.
+    const now = context.currentTime + Math.max(0, 1/60 - age);
+    // Ease down overlapping tails from both pods, including robot mirror matches.
+    density = 1 + density * Math.exp(-Math.max(0, now - lastLaunch) / .06);
+    lastLaunch = now;
+    const level = .24 / density ** .85;
+    const speed = [1, .94, 1.09, .9, 1.04, .97, 1.07][launchIndex++ % 7] + bank * .055;
+    playBuffer(missile, (x - 5) * .072 + bank * .19, now, 0, missile.duration, level, speed);
   }
   function ensure() {
     if (!AudioContextClass) return null;
@@ -43,6 +53,9 @@ const AudioFx = (() => {
       master.connect(context.destination);
       sprite.then(bytes => {
         if (bytes) context.decodeAudioData(bytes, decoded => { samples = decoded; }, () => {});
+      });
+      rocket.then(bytes => {
+        if (bytes) context.decodeAudioData(bytes, decoded => { missile = decoded; }, () => {});
       });
     }
     if (context.state === 'suspended') context.resume();
@@ -90,10 +103,16 @@ const AudioFx = (() => {
     source.stop(now + duration + .025);
   }
 
-  function play(type, x = 5) {
+  function play({type, x = 5, bank = 0, time}, frameTime = time) {
     if (!ensure()) return;
+    if (type === 'missiles' && missile) {
+      launchMissile(x, bank, time == null ? 0 : frameTime - time);
+      return;
+    }
     if (samples && clips[type]) {
-      playClip(type, x);
+      const [start, length, level, rate] = clips[type];
+      const speed = rate + (type === 'rifle' ? [0, .046, -.032, .02, -.012][shot++ % 5] : 0);
+      playBuffer(samples, (x - 5) * .072, context.currentTime, start, length, level, speed);
       if (type === 'rifle') tone(198, 69, .076, .102, 'sine');
       if (type === 'explosion') tone(132, 35, .29, .22, 'sine');
       if (type === 'bayonetHit') tone(202, 51, .15, .17, 'triangle');
@@ -124,7 +143,7 @@ const AudioFx = (() => {
       noise(.12, .12, 2300, 'highpass');
       tone(1800, 220, .14, .07, 'triangle');
     } else if (type === 'missiles') {
-      // Short, quiet ignition for the two independent streams of missiles.
+      // Fallback while the launch sample is unavailable.
       noise(.062, .042, 1450, 'bandpass');
       tone(620, 120, .045, .019, 'triangle');
     } else if (type === 'shield') {

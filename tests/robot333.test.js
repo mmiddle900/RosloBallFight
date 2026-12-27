@@ -125,6 +125,12 @@ test('each pod launches 100 single missiles, never more than 0.1 s apart, at spe
     }
   }
   assert.deepEqual(launches.map(times=>times.length),[100,100]);
+  const cues=m.sounds.filter(s=>s.type==='missiles');
+  assert.equal(cues.length,200);
+  for (const bank of [-1,1]) {
+    const times=cues.filter(s=>s.bank===bank).map(s=>Math.round(s.time/step));
+    assert.deepEqual(times,launches[bank<0 ? 0 : 1]);
+  }
   assert.equal(seen.size,200);
   assert.equal(t.hp,9999-200*5);
   assert.equal(m.projectiles.length,0);
@@ -213,7 +219,7 @@ test('shield activation cancels unfinished pods but preserves missiles in flight
   for (const p of missiles) assert.ok(m.projectiles.includes(p));
   ticks(m,100);
   assert.equal(m.projectiles.length,0);
-  assert.equal(m.sounds.filter(s=>s.type==='missiles').length,1);
+  assert.equal(m.sounds.filter(s=>s.type==='missiles').length,2);
 });
 
 test('mist blocks targeting, then releases the robot after knockback', () => {

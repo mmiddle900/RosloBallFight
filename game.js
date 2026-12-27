@@ -103,7 +103,7 @@
     }
   }
   function drainSounds() {
-    for (const event of match.sounds) AudioFx.play(event.type, event.x);
+    for (const event of match.sounds) AudioFx.play(event, match.time);
     match.sounds.length = 0;
   }
   function begin() {
