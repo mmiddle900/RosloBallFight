@@ -501,7 +501,7 @@ test('projectile parries include 100 damage, radius three and both edges of the 
     assert.ok(!own.reflected);
     assert.equal(m.fx.filter(e=>e.type==='parry').length,3);
     assert.equal(m.sounds.filter(e=>e.type==='parry').length,3);
-    assert.ok(guarding(r));
+    assert.ok(!guarding(r));
   }
 });
 
@@ -517,10 +517,10 @@ test('fast projectiles are intercepted at entry and retain their damage on the w
   assert.equal(m.projectiles.length,0);
   assert.equal(t.hp,t.maxHp-100);
   assert.equal(r.hp,r.maxHp);
-  ticks(m,2*120-4);
-  near(r.windup.left,step);
-  ticks(m,1);
-  assert.equal(r.charge.phase,'dash');
+  ticks(m,2*120-3);
+  assert.equal(r.windup,null);
+  assert.equal(r.charge,null);
+  near(r.metal,4);
 });
 
 test('a deflected grenade flies straight at 60 and explodes on the shooter with the original stun', () => {
@@ -570,21 +570,22 @@ test('weak shots and a grenade behind the robot still hit, without a second parr
   assert.equal(r.parry,null);
 });
 
-test('guard works on the first and last wait ticks and ends before the dash', () => {
-  const {m,r}=guardingDuel();
-  const first=round(m,r,5,5,100,-2);
-  ticks(m,1);
-  assert.ok(first.reflected);
-  ticks(m,2*120-2);
-  Object.assign(r,{x:4-8*step,y:5,dx:1,dy:0});
-  const last=round(m,r,6,5,100,-2);
-  ticks(m,1);
-  assert.ok(last.reflected);
-  const late=round(m,r,4.6,5,100,-2);
-  ticks(m,1);
-  assert.ok(!late.reflected);
-  assert.equal(r.hp,2150);
-  assert.equal(r.charge.phase,'dash');
+test('first or last tick parry ends guard and spends the attack', () => {
+  for (const delay of [0,239]) {
+    const {m,r}=guardingDuel();
+    ticks(m,delay);
+    Object.assign(r,{x:4-8*step,y:5,dx:1,dy:0});
+    const hit=round(m,r,6,5,100,-2);
+    ticks(m,1);
+    assert.ok(hit.reflected);
+    assert.equal(r.metal,6);
+    assert.equal(r.windup,null);
+    const late=round(m,r,4.6,5,100,-2);
+    ticks(m,1);
+    assert.ok(!late.reflected);
+    assert.equal(r.hp,2150);
+    assert.equal(r.charge,null);
+  }
 });
 
 test('counter precedes shield mitigation, works in either player slot and cancels new bleed', () => {
@@ -606,7 +607,7 @@ test('counter precedes shield mitigation, works in either player slot and cancel
   }
 });
 
-test('a parried bayonet deals 225 to Joe with no pin and the waiting robot still dashes', () => {
+test('a parried bayonet deals 225 to Joe with no pin and starts cooldown instead of dashing', () => {
   const {m,r,t}=duel('majorJoe');
   Object.assign(r,{x:4,metal:0});
   Object.assign(t,{x:5.7,stun:0,charge:{phase:'dash',trail:{x:5.7,y:5,angle:Math.PI}}});
@@ -615,9 +616,10 @@ test('a parried bayonet deals 225 to Joe with no pin and the waiting robot still
   assert.equal(r.hp,2250);
   assert.equal(r.pin,0);
   assert.equal(r.stun,0);
+  assert.equal(r.metal,6);
   ticks(m,2*120);
-  assert.equal(r.charge.phase,'dash');
-  assert.equal(r.metal,0);
+  assert.equal(r.charge,null);
+  near(r.metal,4);
 });
 
 test('non-projectile reflection has no front or distance restriction and returns once', () => {
@@ -689,21 +691,24 @@ test('shield activation at 25s preserves progress halfway through a parry', () =
   assert.equal(r.charge.phase,'dash');
 });
 
-test('parries waive one dash cooldown, keeping normal and shield guard durations', () => {
+test('simultaneous parries consume one sword cooldown before the next full guard', () => {
   for (const shield of [false,true]) {
     const {m,r}=guardingDuel();
     if (shield) r.shieldIn=0;
     const wait=shield ? 120 : 240;
+    const cooldown=shield ? 3 : 6;
     round(m,r,6,5,100);
     round(m,r,6,5,105);
     ticks(m,1);
-    assert.equal(r.windup.reset,true);
-    ticks(m,wait);
-    assert.equal(r.charge.phase,'dash');
-    assert.equal(r.metal,0);
-    for(let i=0;i<100 && !r.windup;i++) ticks(m,1);
+    assert.equal(r.windup,null);
+    near(r.metal,cooldown);
+    ticks(m,cooldown*120-1);
+    assert.equal(r.windup,null);
+    near(r.metal,step);
+    ticks(m,1);
     near(r.windup.left,wait/120);
     ticks(m,wait);
-    near(r.metal,shield ? 3 : 6);
+    assert.equal(r.charge.phase,'dash');
+    near(r.metal,cooldown);
   }
 });

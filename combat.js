@@ -90,12 +90,14 @@ const Combat = (() => {
     return Math.cos(offset) >= Math.cos(shieldHalfArc) - 1e-9 ? offset : null;
   }
   const guarding = f => f.windup?.left > 0;
+  function consumeSword(f) {
+    f.windup = null;
+    f.metal = swordCooldown * (f.shield ? shieldTimeScale : 1);
+  }
   function parry(m, f, contact, projectile) {
     const angle = direction(f,contact);
     const reach = Math.min(parryRadius,distance(f,contact));
-    // The cooldown is already zero during guard. Waive it on this dash only.
-    f.windup.reset = true;
-    f.parry = { time:m.time, angle, reach, projectile };
+    f.parry = { time:m.time, angle, reach, projectile, guardAngle:f.windup.angle };
     effectAt(m,'parry',f.x+reach*Math.cos(angle),f.y+reach*Math.sin(angle),
       f.side,.36,{angle});
     sound(m,'parry',f);
@@ -550,10 +552,8 @@ const Combat = (() => {
       return;
     }
     if (f.windup && !f.windup.left) {
-      const reset = f.windup.reset;
-      f.windup = null;
+      consumeSword(f);
       const angle = direction(f,target);
-      f.metal = reset ? 0 : swordCooldown * (f.shield ? shieldTimeScale : 1);
       f.charge = { phase:'dash', angle, struck:false };
       Object.assign(f, unit(angle));
       sound(m,'bayonetDash',f);
@@ -668,6 +668,10 @@ const Combat = (() => {
           shoot(m, f);
         }
       }
+    }
+    // All hits on this tick share the parry. It spends the attack in place of a dash.
+    for (const f of m.fighters) {
+      if (f.parry?.time === m.time) consumeSword(f);
     }
     m.over = m.fighters.some(f => f.hp <= 0);
   }

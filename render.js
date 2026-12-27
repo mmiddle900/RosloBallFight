@@ -227,13 +227,13 @@ const Arena = (() => {
   function robotBlade(f,m) {
     const strike=f.attack;
     const age=f.parry ? m.time-f.parry.time : Infinity;
-    if (age < .32 && Combat.guarding(f)) {
+    if (age < .32) {
       const p=age/.32;
       const sweep=1-(1-Math.min(1,p/.42))**3;
       const t=limit((p-.42)/.58,0,1);
       const settle=t*t*(3-2*t);
-      const delta=f.parry.angle-f.windup.angle;
-      ctx.rotate(f.windup.angle+(1-settle)*Math.atan2(Math.sin(delta),Math.cos(delta)));
+      const delta=f.parry.angle-f.parry.guardAngle;
+      ctx.rotate(f.parry.guardAngle+(1-settle)*Math.atan2(Math.sin(delta),Math.cos(delta)));
       const x=1.05+(f.shield ? .69 : .22)*settle, y=.06+1.07*settle;
       const length=2.55+Math.max(0,f.parry.reach/Combat.radius-3.6)*(1-settle);
       const angle=(-.14+1.04*sweep)*(1-settle)-1.5*settle;
@@ -604,7 +604,7 @@ const Arena = (() => {
       const fade = limit((e.life-e.age)/.2,0,1);
       const entry = (1-limit(e.age/.11,0,1))**2;
       ctx.globalAlpha = fade;
-      const label = (e.name === '패링 성공!' ? '패링 성공! 쿨 초기화' : e.name) + (e.count>1 ? ' ×'+e.count : '');
+      const label = e.name + (e.count>1 ? ' ×'+e.count : '');
       ctx.font = '900 '+Math.round(.38*unit)+'px "Noto Sans KR", "Noto Sans CJK KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif';
       const w = Math.min(4.6*unit,ctx.measureText(label).width+1.08*unit);
       const x = e.side ? canvas.width-w-.14*unit : .14*unit;
