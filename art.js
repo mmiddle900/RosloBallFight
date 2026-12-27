@@ -104,15 +104,58 @@ const Art = (() => {
     }
     ctx.restore();
   }
+  function wanderer(ctx, side, time) {
+    const cloth = side ? '#3174ab' : '#b63235';
+    const shade = side ? '#173962' : '#661c2d';
+    const trim = side ? '#92deef' : '#ff8861';
+    const draw = (d, fill, stroke, width) => path(ctx,d,fill,stroke,width);
+    // Two frayed ends trail behind the knot.
+    ctx.save();
+    ctx.translate(-.78,.24);
+    ctx.rotate(Math.sin(time*3)*.09);
+    draw('M0 0Q-.42 .46 -.94 .37L-1.43 .51L-1.19 .28L-1.38 .26Q-.59 .26 -.12 -.16Z',shade,ink,.04);
+    ctx.rotate(Math.sin(time*4+.7)*.12);
+    draw('M0 .04Q-.51 -.3 -1 -.12Q-1.49 .06 -1.97 -.32L-1.7 -.29L-1.85 -.5Q-1.38 -.27 -1.07 -.43Q-.57 -.65 .08 -.21Z',cloth,ink,.05);
+    draw('M-.19 -.22Q-.59 -.57 -1.07 -.38Q-1.36 -.24 -1.63 -.35Q-1.38 -.17 -1.04 -.31Q-.66 -.46 -.19 -.22',trim);
+    ctx.restore();
+
+    oval(ctx,0,0,1,1,'#222a3b',ink,.065);
+    draw('M-.96 -.27Q-1 .53 -.35 .91L-.52 .54L.3 .99Q.78 .86 .95 .33L.56 .06Z','#485569');
+    draw('M-.73 .35L.17 .97L.74 .37L.19 .65Z','#d3c5a7');
+    draw('M-.78 .43L-.12 .98L.17 1L.63 .56L.08 .83Z','#121929');
+    // Windblown hair and eyes beneath the brim.
+    draw('M-.91 -.55Q-1.04 -.12 -1.34 .04L-1 .02L-1.18 .36L-.81 .18L-.9 .56L-.43 .21L-.56 -.27L-.24 .09L-.18 -.19L.06 .04L.1 -.26L.97 .05L.85 -.58Z','#0c101c');
+    draw('M-.92 -.31Q-1.05 -.03 -1.22 0L-.91 -.08L-.98 .13L-.76 -.17Z','#42485a');
+    draw('M-.17 -.06L.34 .045Q.17 .21 -.17 -.06M.59 .055L.91 -.075Q.81 .16 .59 .055','#fff2c2');
+    draw('M.13 .15L.02 .31M.19 .15L.14 .25',null,'#c17c63',.027);
+    draw('M-.94 .01Q-.37 .26 .06 .29Q.58 .17 1 .11Q1 .48 .78 .61L.21 .78Q-.61 .64 -.99 .35Z',shade,ink,.045);
+    draw('M-.94 .07Q-.18 .46 .68 .34L.94 .18Q.82 .54 .16 .61Q-.68 .46 -.94 .07',cloth);
+    draw('M-.85 .14Q-.32 .37 .29 .36Q-.45 .47 -.85 .14M.05 .61L.76 .5L.26 .67Z',trim);
+    oval(ctx,-.88,.23,.2,.18,cloth,ink,.04);
+
+    // Weathered woven kasa with a chipped edge and a dark underside.
+    ctx.save();
+    ctx.translate(0,-.18);
+    ctx.rotate(.105);
+    draw('M-1.58 -.08Q-.35 .33 1.51 .02L.6 -.5L-.87 -.53Z','#412f29',ink,.055);
+    draw('M-1.63 -.08L-1.28 -.36L-1.16 -.35L-1.17 -.44L-.18 -1.18Q-.06 -1.27 .1 -1.2L1.57 .02Q.97 -.01 .64 -.035L.49 -.14L.52 -.04Q-.42 -.1 -1.63 -.08Z','#b0834e',ink,.055);
+    draw('M-.09 -1.2L-.78 -.15L-1.49 -.125L-1.22 -.31L-1.08 -.28L-1.12 -.43Z','#edc883');
+    draw('M.01 -1.2L.36 -.16L1.45 -.03L.68 -.66Z','#805236');
+    for(let i=-7;i<=7;i++) {
+      const x=i*.19;
+      draw(`M${x*.13-.04} -1.08L${x} ${-.13+x*.035}`,null,i%2?'#44282080':'#ffdc928c',.02);
+    }
+    draw('M-.66 -.82Q-.15 -.94 .68 -.69M-1.24 -.27Q-.39 -.47 1.27 -.17',null,'#5b382b',.032);
+    draw('M-.41 -1L-.19 -1.19Q-.04 -1.27 .1 -1.19L.38 -.96Q-.06 -1.05 -.41 -1','#3e3131');
+    draw('M-1.52 -.12Q-.44 -.25 .38 -.12L-.85 -.13L-1.28 -.03L-1.2 -.12Z M.69 -.12L1.46 -.02L.91 -.04Z','#ffdfa0');
+    ctx.restore();
+  }
   function body(ctx, kind, side, time, flip, flash=0) {
     ctx.save();
     ctx.lineJoin = 'round';
     if (flip) ctx.scale(-1, 1);
     if (kind === 'samurai') {
-      // Plain white ball with a simple black Japanese kasa.
-      oval(ctx, 0, 0, 1, 1, '#f5f5f5', ink, .055);
-      path(ctx, 'M-1.34 -.86 Q-.70 -1.02 0 -.91 Q.70 -1.02 1.34 -.86 Q.68 -.69 0 -.78 Q-.68 -.69 -1.34 -.86Z', '#111216', ink, .045);
-      path(ctx, 'M-.58 -.88 Q-.34 -1.30 -.13 -1.64 Q0 -1.76 .13 -1.64 Q.34 -1.30 .58 -.88 Q0 -.75 -.58 -.88Z', '#191a1e', ink, .045);
+      wanderer(ctx, side, time);
     } else if (kind === 'majorJoe') {
       soldier(ctx, side);
     } else if (kind === 'robot333') {
@@ -137,10 +180,10 @@ const Art = (() => {
     ctx.rotate(angle);
     ctx.lineJoin = 'round';
     ctx.scale(length / 1.48, 1);
-    path(ctx, 'M.18 -.055 Q.86 -.11 1.53 -.20 Q1.40 -.045 1.29 .015 Q.74 .105 .18 .065Z', '#afb6c0', ink, .045);
-    path(ctx, 'M.23 -.035 Q.91 -.075 1.45 -.16', null, '#e1e3e5', .025);
+    path(ctx, 'M.18 -.055 Q.86 -.11 1.53 -.20 Q1.40 -.045 1.29 .015 Q.74 .105 .18 .065Z', '#859bac', ink, .045);
+    path(ctx, 'M.21 .02Q1.24 .025 1.49 -.17L1.28 .002Q.66 .092 .21 .051Z', '#f4fcff');
     path(ctx, 'M-.38 -.055H.20V.055H-.38Z', '#35363c', ink, .04);
-    path(ctx, 'M-.43 -.085H-.34V.085H-.43Z M.10 -.14H.19V.14H.10Z', '#55565a', ink, .035);
+    path(ctx, 'M-.43 -.085H-.34V.085H-.43Z M.10 -.14H.19V.14H.10Z', '#dcab5f', ink, .035);
     oval(ctx, -.04, 0, .115, .105, '#414249', ink, .035);
     ctx.restore();
   }
