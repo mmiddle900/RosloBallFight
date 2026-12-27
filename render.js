@@ -310,15 +310,16 @@ const Arena = (() => {
       projectile({type:'crescent',x:0,y:0,angle:0});
     } else if (k.mode==='windup') {
       const fraction=k.ticks/Combat.knightPrepTicks;
+      const depth=Combat.cleaveDepth;
       ctx.fillStyle='#ed123225';
-      ctx.fillRect(0,-1.5,2,3);
+      ctx.fillRect(0,-1.5,depth,3);
       ctx.fillStyle='#ff34543d';
-      ctx.fillRect(0,-1.5,2*fraction,3);
+      ctx.fillRect(0,-1.5,depth*fraction,3);
       ctx.lineWidth=.028;
       ctx.strokeStyle='#ff5c75';
-      ctx.strokeRect(0,-1.5,2,3);
+      ctx.strokeRect(0,-1.5,depth,3);
       ctx.fillStyle='#fff4d6';
-      ctx.fillRect(2*fraction,-1.5,.035,3);
+      ctx.fillRect(depth*fraction,-1.5,.035,3);
     } else if (k.mode==='storm') {
       ctx.scale(Combat.stormRadius/1.5,Combat.stormRadius/1.5);
       oval(ctx,0,0,1.5,1.5,'#dc103732','#ff637884',.025);
@@ -343,14 +344,16 @@ const Arena = (() => {
       const recovery=limit((a.age-.105)/.14,0,1);
       ctx.rotate(a.angle);
       if (cleave) {
+        ctx.save();
+        ctx.scale(Combat.cleaveDepth/Combat.radius/2,1/Combat.radius);
         ctx.globalAlpha=1-a.age/a.duration;
         path(ctx,'M.1 -1.45Q1.95 -.52 2 1.5Q1.44 -.34 .1 -1.45Z','#ff3655');
         path(ctx,'M.1 -1.45Q1.95 -.52 2 1.5Q1.77 -.47 .1 -1.45Z','#fff');
-        ctx.globalAlpha=1;
+        ctx.restore();
       }
       ctx.rotate(swing(a.age)*(cleave ? .66 : 1));
-      const extended=Combat.lastSwordReach/Combat.radius-.94;
-      Art.greatsword(ctx,.94,0,-recovery*2.15,cleave ? 3.15-recovery : extended+(2.18-extended)*recovery);
+      const extended=(cleave ? Combat.cleaveDepth : Combat.lastSwordReach)/Combat.radius-.94;
+      Art.greatsword(ctx,.94,0,-recovery*2.15,extended+(2.18-extended)*recovery);
     } else if (k) {
       ctx.rotate(k.angle);
       const raise=k.mode==='windup' ? Math.min(1,1.75*k.ticks/Combat.knightPrepTicks) : 0;

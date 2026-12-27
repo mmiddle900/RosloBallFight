@@ -121,6 +121,7 @@
           skill=label+' '+((Combat.knightPrepTicks-k.ticks)*Combat.step).toFixed(2)+'초';
         }
         else if (k?.mode==='storm') skill='폭풍의 눈';
+        else if (k?.mode==='advance') skill='마지막 검 · 전진';
         else if (k?.mode==='lunge') skill='마지막 검 · 돌진';
         else if (f.attack) skill=f.attack.type==='cleave' ? '마지막 검 · 강타' : '마지막 검';
         else if (match.time-f.daggerAt<.4) skill='피의 단검';
