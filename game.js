@@ -52,7 +52,7 @@
   });
   const skillsByKind = {
     samurai: [['mist','안개 동화'], ['thrust','찌르기']],
-    majorJoe: [['grenade','수류탄'], ['bayonet','총검 돌격']],
+    majorJoe: [['grenade','수류탄'], ['bayonet','총검 돌격'], ['bundle','수류탄 묶음']],
     robot333: [['pods','미사일 포드'], ['shieldIn','전술 방패']],
     target: []
   };
@@ -106,6 +106,7 @@
         else if (f.shield && match.time-f.shield.lastBlock<.4) skill = '방패 방어 · 피해 −'+Combat.shieldReductionPct+'%';
       }
       else if (f.charge) skill = f.charge.phase === 'prepare' ? '돌격 준비' : '총검 돌격';
+      else if (f.kind === 'majorJoe' && match.time - f.bundleAt < .76) skill = '수류탄 묶음';
       else if (f.kind === 'majorJoe' && match.time - f.thrownAt < .76) skill = '수류탄';
       else if (f.attack) skill = f.attack.type==='thrust' ? '찌르기' : '베기';
       const line = [skill, f.bleed ? '출혈 '+f.bleed : ''].filter(Boolean).join(' · ');

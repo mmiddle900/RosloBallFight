@@ -110,11 +110,19 @@ const Recording = (() => {
       c.fillRect(x,59,390,12);
       c.fillStyle=color;
       c.fillRect(i ? x+390-width : x,59,width,12);
-      panel.querySelectorAll('.cooldowns div').forEach((slot,n)=>{
-        const start=x+(i ? 1-n : n)*200;
+      const slots=panel.querySelectorAll('.cooldowns div');
+      const compact=slots.length>2;
+      const stride=compact ? 132 : 200;
+      slots.forEach((slot,n)=>{
+        const start=x+(i ? slots.length-1-n : n)*stride;
         const value=slot.querySelector('strong');
         c.fillStyle='#1d2038';
-        c.fillRect(start,79,190,35);
+        c.fillRect(start,79,compact ? 126 : 190,35);
+        if (compact) {
+          label(slot.firstChild.textContent,start+63,94,16,'#dfe3ff','center');
+          label(value.textContent,start+63,111,16,value.classList.contains('ready')?'#75efb0':'white','center');
+          return;
+        }
         label(slot.firstChild.textContent,start+7,104,21,'#dfe3ff');
         label(value.textContent,start+182,104,21,value.classList.contains('ready')?'#75efb0':'white','right');
       });

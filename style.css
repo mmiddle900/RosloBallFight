@@ -193,6 +193,13 @@ h2::after { transform: scaleX(-1); }
 .cooldowns strong { color:#fff; font-variant-numeric:tabular-nums; }
 .cooldowns .ready { color:#75efb0; }
 .blue .cooldowns { flex-direction:row-reverse; }
+@container (max-width: 820px) {
+  .player[data-kind="majorJoe"] .cooldowns { gap:3px; }
+  .player[data-kind="majorJoe"] .cooldowns div { flex-direction:column; padding:3px 0; font-size:clamp(10px,2.5cqw,12px); }
+}
+@container (max-width: 410px) {
+  .player[data-kind="majorJoe"] .cooldowns div { white-space:normal; text-align:center; word-break:keep-all; }
+}
 @container (max-width: 620px) {
   .cooldowns { gap:3px; }
   .cooldowns div { flex-direction:column; padding:3px 1px; font-size:clamp(10px,3.2cqw,12px); }

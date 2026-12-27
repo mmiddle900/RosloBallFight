@@ -418,3 +418,77 @@ test('glancing contact with a stunned fighter rerolls an inward offset and leave
   assert.deepEqual([b.x,b.y,b.dx,b.dy],[5,5,1,0]);
   assert.equal(random.mock.callCount(),2);
 });
+
+test('mist adds three bleed stacks once at the finisher and preserves previous stacks', () => {
+  const {m,s,t}=setup();
+  s.smoke=3;
+  t.x=3;
+  t.bleed=2;
+  ticks(m,119);
+  assert.equal(t.bleed,2);
+  ticks(m,1);
+  assert.equal(t.bleed,5);
+  while(m.stop>0) advance(m,step);
+  const hp=t.hp;
+  ticks(m,120);
+  assert.equal(t.bleed,5);
+  assert.equal(t.hp,hp-5);
+});
+
+test('bundle launches three grenades every 35s independently of the ordinary grenade', () => {
+  const {m,joe}=soldier();
+  joe.rifle=joe.bayonet=joe.grenade=100;
+  ticks(m,35*120-1);
+  assert.equal(m.projectiles.length,0);
+  ticks(m,1);
+  near(joe.bundleAt,35);
+  near(joe.grenade,65);
+  assert.equal(joe.bundle,35);
+  assert.deepEqual(m.projectiles.map(p=>p.type),Array(3).fill('grenade'));
+  ticks(m,35*120);
+  near(joe.bundleAt,70);
+  assert.equal(m.projectiles.length,3);
+  assert.equal(m.sounds.filter(e=>e.type==='grenade').length,2);
+});
+
+test('bundle follows the same ballistic arc toward 1, 3 and 5 cells, then falls to the wall', () => {
+  for(const side of [0,1]) {
+    const m=side ? create('target','majorJoe') : create('majorJoe','target');
+    const joe=m.fighters[side],t=m.fighters[1-side];
+    Object.assign(joe,{x:side?8:2,y:6,stun:step,bundle:0,rifle:10,dx:0,dy:1});
+    Object.assign(t,{x:side?2:8,y:3,stun:10});
+    advance(m,step);
+    const angle=Math.atan2(t.y-joe.y,t.x-joe.x);
+    const shots=[...m.projectiles];
+    assert.equal(shots.length,3);
+    Object.assign(t,{x:5,y:9,smoke:3});
+    for (const fraction of [.5,1]) {
+      ticks(m,40);
+      for (const [i,p] of shots.entries()) {
+        assert.equal(p.side,side);
+        near(p.x-p.origin.x,(2*i+1)*fraction*Math.cos(angle));
+        near(p.y-p.origin.y,(2*i+1)*fraction*Math.sin(angle)-(fraction===.5?1:0));
+      }
+    }
+    ticks(m,140);
+    assert.equal(m.projectiles.length,0);
+    assert.equal(m.sounds.filter(e=>e.type==='explosion').length,3);
+    for (const p of shots) near(p.y,9.81);
+  }
+});
+
+test('bundle waits for a visible target, then all three can be parried like ordinary grenades', () => {
+  const {m,joe,t}=soldier('robot333');
+  Object.assign(joe,{bundle:0,rifle:2});
+  Object.assign(t,{x:4,smoke:1,metal:0});
+  ticks(m,1);
+  assert.equal(m.projectiles.length,0);
+  t.smoke=0;
+  ticks(m,1);
+  assert.equal(m.projectiles.length,3);
+  assert.ok(m.projectiles.every(p=>p.reflected && p.side===1));
+  ticks(m,1);
+  assert.equal(joe.hp,2000-3*250);
+  assert.equal(joe.stun,.5);
+  assert.equal(t.hp,2250);
+});

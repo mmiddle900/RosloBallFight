@@ -5,6 +5,7 @@ const Combat = (() => {
   const mistRadius = 1;
   const speed = 8;
   const step = 1 / 120;
+  const bundleCooldown = 35;
   const shieldReductionPct = 25;
   const shieldSwordPenaltyPct = 40;
   const shieldHalfArc = 3 * Math.PI / 4;
@@ -32,7 +33,7 @@ const Combat = (() => {
       kind, side, x: side ? 8 : 2, y: 5, ...unit(Math.random() * 2 * Math.PI),
       hp: roster[kind].hp, maxHp: roster[kind].hp, bleed: 0, bleedTimer: 0, wounds: [],
       slash: 3, mist: 10, thrust: 8, smoke: 0, used: false,
-      rifle: 0, grenade: 8, thrownAt: -1, bayonet: 12, charge: null, dashEnded: -1, stun: 0, pin: 0, aim: null,
+      rifle: 0, grenade: 8, bundle: bundleCooldown, bundleAt: -1, thrownAt: -1, bayonet: 12, charge: null, dashEnded: -1, stun: 0, pin: 0, aim: null,
       ...(kind === 'robot333' && { metal: swordCooldown, windup: null, parry: null, pods: 15, shieldIn: 25, salvo: null, shield: null }),
       attack: null, push: null, flash: 0
     };
@@ -357,19 +358,29 @@ const Combat = (() => {
       sound(m, 'bayonetReady', f);
       return;
     }
+    if (f.bundle <= 0) {
+      f.bundle = bundleCooldown;
+      f.bundleAt = m.time;
+      throwGrenades(m, f, target, [1, 3, 5]);
+    }
     if (f.grenade <= 0) {
       f.grenade = 8;
       f.thrownAt = m.time;
-      const angle = direction(f, target);
-      const duration = 2 / 3;
-      const vx = Math.cos(angle) * 2 / duration;
-      const vy = Math.sin(angle) * 2 / duration - 9 * duration;
+      throwGrenades(m, f, target, [2]);
+    }
+  }
+  function throwGrenades(m, f, target, ranges) {
+    const {dx,dy} = unit(direction(f,target));
+    const duration = 2 / 3;
+    for (const range of ranges) {
+      const vx = dx * range / duration;
+      const vy = dy * range / duration - 9 * duration;
       launch(m,{
         type: 'grenade', age: 0, side: f.side, x: f.x, y: f.y,
         origin: { x:f.x, y:f.y }, duration, initialVy:vy, vx, vy
       });
-      sound(m, 'grenade', f);
     }
+    sound(m, 'grenade', f);
   }
   function resolveContact(m) {
     const [a, b] = m.fighters;
@@ -432,6 +443,7 @@ const Combat = (() => {
       }
       if (c.ticks === 119) {
         if (!damage(m, victim, 300, f)) continue;
+        victim.bleed += 3;
         Object.assign(victim, unit(angle));
         victim.push = true;
         victim.attack = null;
@@ -569,7 +581,7 @@ const Combat = (() => {
         // Activate before contact, projectile or combo damage, even while stunned.
         if (!f.shieldIn && !f.shield) activateShield(m,f);
       }
-      for (const key of ['slash', 'mist', 'thrust', 'smoke', 'flash', 'rifle', 'grenade', 'bayonet', 'stun', 'pin']) {
+      for (const key of ['slash', 'mist', 'thrust', 'smoke', 'flash', 'rifle', 'grenade', 'bundle', 'bayonet', 'stun', 'pin']) {
         f[key] = f[key] <= step + 1e-9 ? 0 : f[key] - step;
       }
       for (const wound of f.wounds) wound.age += step;
