@@ -297,7 +297,7 @@ const Arena = (() => {
     }
     ctx.restore();
   }
-  function knightRange(f) {
+  function knightRange(f,m) {
     const k=f.knight;
     ctx.save();
     ctx.translate(f.x,f.y);
@@ -311,6 +311,7 @@ const Arena = (() => {
     } else if (k.mode==='windup') {
       const fraction=k.ticks/Combat.knightPrepTicks;
       const depth=Combat.cleaveDepth;
+      ctx.translate(Combat.cleaveTravel(m,f,k.angle),0);
       ctx.fillStyle='#ed123225';
       ctx.fillRect(0,-1.5,depth,3);
       ctx.fillStyle='#ff34543d';
@@ -360,7 +361,7 @@ const Arena = (() => {
       Art.greatsword(ctx,.87,-.42,-.17-raise*1.17,2.3);
     } else {
       ctx.scale(flip?-1:1,1);
-      Art.greatsword(ctx,.84,.52,-.94,2.25);
+      Art.greatsword(ctx,.94,.56,-.91,2.44);
     }
     ctx.restore();
   }
@@ -933,7 +934,7 @@ const Arena = (() => {
     }
     for(const z of m.zones) radiationZone(z);
     for(const e of m.fx) if(['range','slash','metal','thrust','cloud','explosion','rush'].includes(e.type)) effect(e,m.fighters);
-    for(const f of m.fighters) if (f.knight && f.hp) knightRange(f);
+    for(const f of m.fighters) if (f.knight && f.hp) knightRange(f,m);
     for(const f of m.fighters) if (Combat.guarding(f) && f.hp) parryZone(f);
     for(const f of m.fighters) if (f.shield && f.hp) tacticalShield(f,m.time);
     for(const p of m.projectiles) projectile(p);

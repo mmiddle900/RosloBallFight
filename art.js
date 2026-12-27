@@ -159,41 +159,105 @@ const Art = (() => {
     path(ctx,'M-.38 -.14H-.26V.14H-.38Z','#354452');
     trefoil(ctx,-.025,0,.12,ink);
   }
-  function knight(ctx,side) {
+  function knight(ctx,side,time) {
     const t=teams[side];
-    // A single swept horsehair crest, brass brow band and slotted steel visor.
-    path(ctx,'M.14 -.88Q-.12 -1.98 -1.25 -1.34Q-1.56 -1.15 -1.79 -.71Q-1.32 -.9 -1.15 -.76Q-.89 -1.21 -.31 -.81Z',t.mid,ink,.072);
-    path(ctx,'M-.07 -1.09Q-.61 -1.94 -1.56 -1Q-.87 -1.51 -.07 -1.09',t.main);
-    oval(ctx,-.13,-.96,.23,.15,'#ffd989',ink,.055);
-    oval(ctx,0,0,1,1,'#535c77',ink,.07);
-    oval(ctx,.05,-.08,.94,.88,'#a2b1c7');
-    path(ctx,'M-.82 -.36Q-.53 -1.11 .35 -.86Q.73 -.72 .87 -.38Q.08 -.7 -.82 -.36','#e8f4ff');
-    path(ctx,'M-.13 -.96L.05 -.96L.34 -.26L.11 -.2Z','#f4c15d',ink,.033);
-    path(ctx,'M-.84 -.34Q.06 -.52 .96 -.34L1.07 -.16L.91 .42L.47 .91Q-.21 .92 -.59 .38Z','#73809a',ink,.055);
-    path(ctx,'M.27 -.31L.98 -.26L.89 .37L.47 .84Z','#d2deec');
-    path(ctx,'M-.76 -.24L.27 -.31L1.03 -.25L.93 .02L.32 .18L-.57 .05Z',ink);
-    path(ctx,'M-.51 -.11L.19 -.044L.22 .054Z M.44 -.04L.92 -.15L.45 .05Z',t.light);
-    path(ctx,'M-.28 .15L-.17 .17L-.08 .52L-.19 .45Z M-.04 .2L.07 .22L.18 .68L.05 .6Z M.19 .24L.29 .26L.38 .76L.27 .7Z M.53 .22L.62 .2L.57 .64L.49 .72Z M.73 .17L.81 .15L.74 .41L.68 .5Z',ink);
-    path(ctx,'M-.79 -.35L.24 -.44L1 -.34L1.05 -.24L.26 -.31L-.79 -.23Z','#ffd583',ink,.033);
-    oval(ctx,-.71,-.11,.193,.193,'#efb550',ink,.05);
-    oval(ctx,-.74,-.15,.085,.085,'#fff1b1');
+    const steel=ctx.createLinearGradient(-.94,-.5,.81,.49);
+    steel.addColorStop(0,'#607295');
+    steel.addColorStop(.31,'#cddcf1');
+    steel.addColorStop(.46,'#f3faff');
+    steel.addColorStop(.48,'#9bacce');
+    steel.addColorStop(1,'#425477');
+    const gold='#ffc560',shine='#fff1ae',bronze='#a3572e';
+    // Split scarf and swept plume move independently about their fastenings.
+    ctx.save();
+    ctx.translate(-.63,.52);
+    ctx.rotate(.058*Math.sin(time*3+1));
+    path(ctx,'M.51 .33Q-.49 .54 -1.02 .29L-1.54 .19L-1.15 .04L-1.57 -.28Q-1.05 -.09 -.73 -.22Q-.43 -.36 .2 -.34Z',t.low,ink,.06);
+    path(ctx,'M.1 .01Q-.41 -.27 -.84 -.09Q-1.05 -.01 -1.4 -.18L-.99 .13L-1.25 .17Q-.57 .43 .1 .01',t.main);
+    path(ctx,'M-.1 .04Q-.45 -.16 -.97 -.01Q-.46 -.04 -.1 .15Z',t.light);
+    ctx.restore();
+    ctx.save();
+    ctx.translate(-.15,-.91);
+    ctx.rotate(.032*Math.sin(time*2.5));
+    path(ctx,'M.2 -.06C.08 -.7 -.67 -.83 -1.15 -.43Q-1.45 -.14 -1.95 -.05L-1.47 .04L-1.74 .22Q-1.24 .19 -1.05 .1L-1.22 .34Q-.41 -.23 -.14 .15Z',t.low,ink,.064);
+    path(ctx,'M.13 -.09Q-.22 -.76 -.91 -.24Q-1.25 .02 -1.69 -.05C-1.02 -.13 -.96 -.86 -.2 -.51Q.05 -.4 .13 -.09',t.main);
+    path(ctx,'M.12 -.06Q-.19 -.69 -.97 -.15L-1.44 .12Q-1.16 .11 -.77 -.05Q-.38 -.24 -.11 .05Z',t.mid);
+    path(ctx,'M-.02 -.32Q-.42 -.81 -1.18 -.28Q-.45 -.94 .02 -.3',t.light);
+    ctx.restore();
+    path(ctx,'M-.39 -.94L-.37 -1.12L-.08 -1.24L.13 -.93Z',gold,ink,.05);
+    path(ctx,'M-.31 -1.08L-.1 -1.17L-.24 -.94Z',shine);
+    oval(ctx,0,0,1,1,'#303954',ink,.072);
+    oval(ctx,.006,-.052,.954,.91,steel);
+    path(ctx,'M-.91 -.25Q-.57 -1.11 .21 -.89Q-.43 -.97 -.91 -.25','#fff');
+    path(ctx,'M-.93 .13Q-.65 .87 .46 .78Q.02 1.21 -.7 .75Z',t.mid,ink,.046);
+    path(ctx,'M-.81 .38Q-.62 .83 -.03 .93Q-.74 .9 -.81 .38',t.main);
+    // Polished central comb and a deep, hooded eye slit.
+    path(ctx,'M-.32 -.92L-.13 -1.03Q.27 -.98 .44 -.3L.17 -.26Q.09 -.77 -.32 -.92Z',gold,ink,.044);
+    path(ctx,'M-.15 -.97Q.08 -.92 .24 -.42L.31 -.36Q.19 -.91 -.15 -.97',shine);
+    path(ctx,'M-.78 -.22L.3 -.08L1.02 -.28L1.05 .09L.28 .42L-.69 .15Z',ink);
+    path(ctx,'M-.48 -.086L.16 .052L.22 .17L-.15 .11Z M.5 .042L.96 -.13L.79 .06L.47 .15Z',t.main);
+    path(ctx,'M-.29 -.015L.148 .072L.184 .125Z M.526 .07L.87 -.069L.534 .109Z',t.light);
+    path(ctx,'M-.84 -.48L.32 -.28L.94 -.49L1.08 -.28L.33 -.01L-.87 -.2Z','#3d4b6c',ink,.055);
+    path(ctx,'M-.8 -.42L.32 -.22L.95 -.43L1.01 -.32L.33 -.09L-.85 -.28Z',gold);
+    path(ctx,'M-.76 -.42L.32 -.22L.95 -.43L.93 -.37L.33 -.16Z',shine);
+    path(ctx,'M.33 -.42L.48 -.22L.33 .035L.18 -.22Z',bronze,ink,.03);
+    path(ctx,'M.33 -.38L.44 -.22L.33 -.04L.22 -.22Z',gold);
+    path(ctx,'M.33 -.38L.33 -.18L.22 -.22Z',shine);
+    // Two cheek plates meet along a raised keel.
+    path(ctx,'M-.75 -.06L.29 .23L.39 .23L1.04 -.04L.95 .42L.43 .93L.18 .92L-.54 .62Z','#7187a8',ink,.055);
+    path(ctx,'M.38 .25L1 .015L.91 .4L.42 .865Z','#d3e1f2');
+    path(ctx,'M-.7 .008L.29 .27L.31 .38L-.65 .126Z','#c7d7eb');
+    path(ctx,'M.39 .26L1 .01L.95 .13L.4 .37Z','#fff');
+    path(ctx,'M-.57 .45L.32 .79L.91 .37L.4 .9L.2 .89L-.49 .61Z','#435571');
+    path(ctx,'M-.42 .19L-.31 .22L-.19 .561L-.31 .504Z M-.18 .26L-.07 .29L.039 .672L-.078 .62Z M.048 .324L.156 .35L.24 .765L.126 .711Z M.51 .362L.615 .308L.557 .645L.469 .727Z M.729 .267L.83 .22L.768 .46L.668 .55Z',ink);
+    path(ctx,'M.253 .175L.334 .065L.44 .18L.389 .86L.324 .932Z',gold,ink,.032);
+    path(ctx,'M.34 .15L.41 .207L.36 .78Z',shine);
+    // Layered wing hinge at the temple.
+    path(ctx,'M-.73 .14Q-1.03 .07 -1.3 -.44L-1 -.32L-1.12 -.57L-.65 -.33Z',gold,ink,.05);
+    path(ctx,'M-1.06 -.48L-.77 -.28L-.89 -.26Z M-1.18 -.35L-.86 -.2L-.89 -.12Z',shine);
+    oval(ctx,-.75,-.087,.232,.232,bronze,ink,.052);
+    oval(ctx,-.75,-.102,.183,.183,gold);
+    oval(ctx,-.75,-.102,.121,.121,t.low,ink,.03);
+    path(ctx,'M-.75 -.207L-.645 -.102L-.75 -.036L-.851 -.102Z',t.main);
+    path(ctx,'M-.75 -.198L-.75 -.113L-.851 -.102Z',shine);
   }
   function greatsword(ctx,x,y,angle,length) {
     ctx.save();
     ctx.translate(x,y);
     ctx.rotate(angle);
     ctx.lineJoin='round';
-    path(ctx,'M-.44 -.066H.19V.066H-.44Z','#89344a',ink,.05);
-    oval(ctx,-.44,0,.105,.105,'#ffd083',ink,.035);
+    const gold='#ffc35c',light='#fff2b5';
+    path(ctx,'M-.52 -.08H.12V.08H-.52Z','#6a263c',ink,.048);
+    for (let i=0;i<3;i++) {
+      const grip=-.42+i*.115;
+      path(ctx,`M${grip} -.063l.07 .126`,null,'#cf7056',.034);
+    }
+    path(ctx,'M-.7 0L-.53 -.151L-.4 0L-.53 .151Z',gold,ink,.039);
+    path(ctx,'M-.65 0L-.53 -.093L-.48 0Z',light);
+    // Keep the blade socket at the guard even on a full-length attack.
+    const h=length-.1;
     ctx.save();
-    ctx.scale(length,1);
-    path(ctx,'M.08 -.164L.77 -.128L1 0L.77 .128L.08 .164Z','#f5fbff',ink,.026);
-    path(ctx,'M.09 0H.993L.77 .128L.09 .164Z','#8397b7');
-    path(ctx,'M.08 -.071L.81 0L.08 .071Z','#ba1836');
+    ctx.translate(.1,0);
+    ctx.scale(h,1);
+    path(ctx,'M0 -.185L.19 -.206L.79 -.137L1 0L.79 .137L.19 .206L0 .185Z','#e7f5ff',ink,.019);
+    path(ctx,'M0 0H1L.78 .135L.19 .196L0 .18Z','#7285ab');
+    path(ctx,'M.03 -.137L.18 -.157L.81 -.10L.96 0L.75 -.026L.18 -.068Z','#a8c2de');
+    path(ctx,'M0 -.076L.22 -.082L.838 0L.22 .082L0 .076Z','#731734');
+    path(ctx,'M0 -.043L.23 -.046L.818 0L.23 .023L0 .028Z','#ff3548');
+    path(ctx,'M.09 0L.165 -.064L.245 0L.165 .064Z M.295 0L.336 -.038L.383 0L.336 .038Z',light);
     ctx.restore();
-    path(ctx,'M.04 -.37L.32 -.46L.18 -.16V.16L.32 .46L.04 .37L-.05 0Z','#ffcd6c',ink,.045);
-    oval(ctx,.086,0,.139,.139,'#ffce70',ink,.036);
-    oval(ctx,.086,0,.085,.085,'#ce1234');
+    for (const sign of [-1,1]) {
+      ctx.save();
+      ctx.scale(1,sign);
+      path(ctx,'M-.069 .08L-.015 .349L.34 .552L.251 .317L.355 .325L.129 .094Z',gold,ink,.044);
+      path(ctx,'M.012 .305L.315 .513L.192 .344L.245 .339L.088 .188Z','#b85b2c');
+      path(ctx,'M.035 .29L.166 .37L.086 .183Z',light);
+      ctx.restore();
+    }
+    path(ctx,'M-.122 0L.067 -.226L.412 0L.067 .226Z',gold,ink,.048);
+    path(ctx,'M-.056 0L.079 -.141L.291 0L.079 .141Z','#941536',ink,.026);
+    path(ctx,'M-.041 0L.078 -.122L.251 0L.088 .048Z','#ff3545');
+    path(ctx,'M-.025 0L.078 -.122L.084 -.016Z','#fff4d0');
     ctx.restore();
   }
   function body(ctx, kind, side, time, flip, flash=0) {
@@ -203,7 +267,7 @@ const Art = (() => {
     if (kind === 'samurai') {
       wanderer(ctx, side);
     } else if (kind === 'lastKnight') {
-      knight(ctx,side);
+      knight(ctx,side,time);
     } else if (kind === 'majorJoe') {
       soldier(ctx, side);
     } else if (kind === 'robot333') {
@@ -346,7 +410,7 @@ const Art = (() => {
     body(ctx, kind, side, time, side === 1);
     if (kind === 'lastKnight') {
       ctx.scale(side ? -1 : 1, 1);
-      greatsword(ctx,.84,.52,-.94+.025*Math.sin(time*2),2.25);
+      greatsword(ctx,.94,.56,-.91+.025*Math.sin(time*2),2.44);
     }
     if (kind === 'samurai') {
       ctx.scale(side ? -1 : 1, 1);

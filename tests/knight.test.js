@@ -18,27 +18,27 @@ test('Last Sword pays 75 at five seconds, and a miss cannot start a lunge',()=>{
   advance(m,5-step);
   assert.equal(a.hp,1750);
   Object.assign(a,{x:2,y:5,dx:1,dy:0});
-  b.x=8.5+8*step+.01;
+  b.x=9+8*step+.01;
   advance(m,step);
   assert.deepEqual([a.hp,b.hp,a.lastSword,a.knight.mode],[1675,9999,5,'advance']);
-  advance(m,.075);
+  advance(m,.1);
   assert.equal(a.knight,null);
   assert.equal(a.attack.type,'lastSword');
   assert.equal(b.hp,9999);
   assert.deepEqual(notices(m),['Last Sword']);
 });
-test('Last Sword runs 1.5 cells before the five-cell sweep, visuals start at the new position',()=>{
+test('Last Sword runs 2 cells before the five-cell sweep, visuals start at the new position',()=>{
   const {m,a,b}=setup();
   a.lastSword=0;
-  b.x=8.5+8*step;
+  b.x=9+8*step;
   advance(m,step);
   const start=a.x;
-  advance(m,8*step);
+  advance(m,11*step);
   assert.equal(b.hp,9999);
   assert.equal(a.attack,null);
-  near(a.x-start,8*step*20);
+  near(a.x-start,11*step*20);
   advance(m,step);
-  near(a.x-start,1.5);
+  near(a.x-start,2);
   near(m.fx.find(e=>e.type==='slash').x,a.x);
   assert.equal(a.hp,1750);
   assert.equal(b.hp,9899);
@@ -68,12 +68,12 @@ function windup() {
   const state=setup(),{m,a,b}=state;
   a.lastSword=0;
   b.x=5.5;
-  advance(m,10*step);
+  advance(m,13*step);
   assert.deepEqual([a.hp,b.hp,a.knight.mode],[1750,9899,'lunge']);
   const start=a.x;
   advance(m,step);
   near(a.x-start,20*step);
-  advance(m,5*step);
+  advance(m,2*step);
   assert.equal(a.knight.mode,'windup');
   near(a.x,b.x-1);
   return state;
@@ -106,23 +106,47 @@ test('The crescent aims at the hit opponent at release',()=>{
   near(m.projectiles[0].vx,0);
   near(m.projectiles[0].vy,24);
 });
-test('Cleave hits at exactly three cells and reports a 3 by 3 area',()=>{
+test('Cleave steps forward 0.5 after preparation and hits 3 cells from its new center',()=>{
   const {m,a,b}=windup();
-  b.x=a.x+3;
-  advance(m,.5);
+  const start=a.x;
+  b.x=start+3.5;
+  advance(m,.5-step);
+  near(a.x,start);
+  advance(m,step);
+  near(a.x,start+.5);
   assert.equal(b.hp,9674);
   assert.equal(a.knight.followup,'crescent');
   const zone=m.fx.find(e=>e.shape==='cleave');
+  near(zone.x,a.x);
   assert.deepEqual([zone.width,zone.length],[3,3]);
 });
 test('A target outside the three-cell depth avoids both remaining hits',()=>{
   const {m,a,b}=windup();
-  b.x=a.x+3.01;
+  b.x=a.x+3.51;
   advance(m,.5);
   assert.equal(a.knight,null);
   advance(m,.5);
   assert.equal(b.hp,9899);
   assert.equal(m.projectiles.length,0);
+});
+test('Cleave follows a diagonal and stops before overlapping a nearby target',()=>{
+  const {m,a,b}=windup();
+  const x=a.x,y=a.y;
+  Object.assign(b,{x:x+.75,y:y+1});
+  advance(m,.5);
+  near(a.x,x+.15);
+  near(a.y,y+.2);
+  near(Math.hypot(a.x-b.x,a.y-b.y),1);
+  assert.equal(b.hp,9674);
+});
+test('Cleave stops at the wall if the locked target disappears',()=>{
+  const {m,a,b}=windup();
+  a.x=9.32;
+  a.knight.angle=0;
+  Object.assign(b,{smoke:1,x:2});
+  advance(m,.5);
+  near(a.x,9.5);
+  assert.equal(b.hp,9899);
 });
 test('Robot parry stops the chain and reflects only the damage',()=>{
   const {m,a,b}=setup('robot333');

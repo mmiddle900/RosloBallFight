@@ -7,7 +7,8 @@ const Combat = (() => {
   const step = 1 / 120;
   const bundleCooldown = 35;
   const lastSwordReach = 5;
-  const openingRun = 1.5;
+  const openingRun = 2;
+  const cleaveStep = .5;
   const knightDashSpeed = 20;
   const cleaveDepth = 3;
   const knightPrepTicks = Math.round(.5 / step);
@@ -515,11 +516,25 @@ const Combat = (() => {
     }
     return p.x<=0 || p.y<=0 || p.x>=size || p.y>=size;
   }
+  // Preview and hit detection use the same stopping point. Only the knight moves.
+  function cleaveTravel(m,f,angle) {
+    const {dx,dy}=unit(angle);
+    const toWall=(pos,v)=>v===0 ? Infinity : ((v>0 ? size-radius : radius)-pos)/v;
+    let travel=Math.min(cleaveStep,toWall(f.x,dx),toWall(f.y,dy));
+    for (const t of m.fighters) {
+      if (t===f || !t.hp || t.smoke) continue;
+      const x=t.x-f.x, y=t.y-f.y;
+      const along=x*dx+y*dy, across=y*dx-x*dy;
+      const d=4*radius*radius-across*across;
+      if (along>0 && d>0) travel=Math.min(travel,along-Math.sqrt(d));
+    }
+    return Math.max(0,travel);
+  }
   function moveKnight(m,f) {
     const k=f.knight;
     if (k.mode==='windup') return;
     if (k.mode==='advance') {
-      // Run on the cast heading. Contact can end this leg before the full 1.5 cells.
+      // Run on the cast heading. Contact can end this leg before the full run.
       const travel=Math.min(knightDashSpeed*step,k.left);
       f.x+=travel*Math.cos(k.angle);
       f.y+=travel*Math.sin(k.angle);
@@ -604,6 +619,12 @@ const Combat = (() => {
         bloodShot(m,f,angle,false);
         sound(m,'slash',f);
         return;
+      }
+      const travel=cleaveTravel(m,f,angle);
+      if (travel>1e-9) {
+        effect(m,'rush',f,.16,{angle,length:travel});
+        f.x+=travel*Math.cos(angle);
+        f.y+=travel*Math.sin(angle);
       }
       f.attack={type:'cleave',angle,age:0,duration:.26};
       attackRange(m,f,'cleave',{angle,length:cleaveDepth,width:3});
@@ -1118,6 +1139,6 @@ const Combat = (() => {
       if (!m.over) tick(m);
     }
   }
-  return { create, advance, daggerLocked, lastSwordReach, cleaveDepth, knightPrepTicks, stormRadius, noticeColor, skillEnglish, roster, size, radius, mistRadius, step, halfArc, swordWait, parryRadius, guarding, shieldHalfArc, shieldReductionPct, inArc, inLine, facing, direction, podsScheduled };
+  return { create, advance, daggerLocked, lastSwordReach, cleaveDepth, cleaveTravel, knightPrepTicks, stormRadius, noticeColor, skillEnglish, roster, size, radius, mistRadius, step, halfArc, swordWait, parryRadius, guarding, shieldHalfArc, shieldReductionPct, inArc, inLine, facing, direction, podsScheduled };
 })();
 if (typeof module !== 'undefined') module.exports = Combat;
