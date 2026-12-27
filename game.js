@@ -116,7 +116,10 @@
       else if (f.kind==='nuclearPlanner') skill = '☢ '+Math.min(100,f.fission)+' / 100' + (f.reactor ? ' · SMR +1/s' : '');
       else if (f.kind==='lastKnight') {
         const k=f.knight;
-        if (k?.mode==='windup') skill='강타 준비 '+((Combat.cleaveTicks-k.ticks)*Combat.step).toFixed(2)+'초';
+        if (k?.mode==='windup') {
+          const label=k.followup==='crescent' ? '검기 준비' : '강타 준비';
+          skill=label+' '+((Combat.knightPrepTicks-k.ticks)*Combat.step).toFixed(2)+'초';
+        }
         else if (k?.mode==='storm') skill='폭풍의 눈';
         else if (k?.mode==='lunge') skill='마지막 검 · 돌진';
         else if (f.attack) skill=f.attack.type==='cleave' ? '마지막 검 · 강타' : '마지막 검';

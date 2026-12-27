@@ -17,10 +17,19 @@ test('Last Sword pays 75 at five seconds, and a miss cannot start a lunge',()=>{
   advance(m,5-step);
   assert.equal(a.hp,1750);
   Object.assign(a,{x:2,y:5,dx:1,dy:0});
-  b.x=6;
+  b.x=7+8*step+.01;
   advance(m,step);
   assert.deepEqual([a.hp,b.hp,a.lastSword,a.knight],[1675,9999,5,null]);
   assert.deepEqual(notices(m),['Last Sword']);
+});
+test('Last Sword reaches exactly five cells and its two visual effects match',()=>{
+  const {m,a,b}=setup();
+  a.lastSword=0;
+  b.x=7+8*step;
+  advance(m,step);
+  assert.equal(b.hp,9899);
+  assert.equal(a.knight.mode,'lunge');
+  assert.deepEqual(m.fx.filter(e=>e.type==='range'||e.type==='slash').map(e=>e.reach),[5,5]);
 });
 function windup() {
   const state=setup(),{m,a,b}=state;
@@ -35,14 +44,19 @@ function windup() {
   near(a.x,b.x-1);
   return state;
 }
-test('Last Sword stands still for 1.25s then deals 225 and fires a 24 cell/s crescent for 125',()=>{
+test('Last Sword prepares each follow-up for exactly 0.5s before striking and firing',()=>{
   const {m,a,b}=windup();
-  advance(m,1.25-step);
+  advance(m,.5-step);
   near(a.x,3);
   assert.equal(b.hp,9899);
   assert.equal(m.projectiles.length,0);
   advance(m,step);
   assert.equal(b.hp,9674);
+  assert.equal(a.knight.followup,'crescent');
+  advance(m,.5-step);
+  near(a.x,3);
+  assert.equal(m.projectiles.length,0);
+  advance(m,step);
   assert.equal(a.knight,null);
   const [p]=m.projectiles;
   assert.deepEqual([p.type,p.vx,p.vy,p.owner],['crescent',24,0,a]);
@@ -50,10 +64,20 @@ test('Last Sword stands still for 1.25s then deals 225 and fires a 24 cell/s cre
   assert.equal(b.hp,9549);
   assert.equal(m.projectiles.length,0);
 });
+test('The crescent aims at the hit opponent at release',()=>{
+  const {m,a,b}=windup();
+  advance(m,.5);
+  Object.assign(b,{x:a.x,y:a.y+3});
+  advance(m,.5);
+  near(m.projectiles[0].vx,0);
+  near(m.projectiles[0].vy,24);
+});
 test('A target outside the two-cell depth avoids both remaining hits',()=>{
-  const {m,b}=windup();
+  const {m,a,b}=windup();
   b.x=5.01;
-  advance(m,1.25);
+  advance(m,.5);
+  assert.equal(a.knight,null);
+  advance(m,.5);
   assert.equal(b.hp,9899);
   assert.equal(m.projectiles.length,0);
 });
@@ -99,7 +123,7 @@ test('Storm travels through the target at 4 cells/s, hitting every 0.1s until th
   assert.deepEqual([b.hp,a.hp],[9949,1025]);
   advance(m,.9);
   near(a.x,5.5);
-  assert.deepEqual([b.hp,a.hp],[9599,1200]);
+  assert.deepEqual([b.hp,a.hp],[9499,1250]);
   advance(m,1-step);
   assert.equal(a.knight.mode,'storm');
   advance(m,step);
@@ -107,14 +131,24 @@ test('Storm travels through the target at 4 cells/s, hitting every 0.1s until th
   near(a.x,9.5);
   assert.ok(a.dx<0);
 });
-test('Storm locks its original heading and respects the 1.5 cell radius',()=>{
+test('Storm locks its original heading and respects the 2.5 cell radius',()=>{
   const {m,a,b}=setup();
   a.storm=0;
   advance(m,step);
-  b.y=6.51;
+  b.y=7.51;
   advance(m,.8);
   near(a.y,5);
   assert.equal(b.hp,9999);
+});
+test('Storm includes enemies on the 2.5 cell boundary',()=>{
+  const {m,a,b}=setup();
+  a.storm=0;
+  advance(m,step);
+  Object.assign(b,{x:a.x+.4,y:a.y+2.5});
+  advance(m,.1);
+  assert.equal(b.hp,9949);
+  advance(m,.1);
+  assert.equal(b.hp,9949);
 });
 test('Simultaneous mirror slashes can draw regardless of casting order',()=>{
   const {m,a,b}=setup('lastKnight');

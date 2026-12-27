@@ -6,7 +6,9 @@ const Combat = (() => {
   const speed = 8;
   const step = 1 / 120;
   const bundleCooldown = 35;
-  const cleaveTicks = Math.round(1.25 / step);
+  const lastSwordReach = 5;
+  const knightPrepTicks = Math.round(.5 / step);
+  const stormRadius = 2.5;
   const stormInterval = Math.round(.1 / step);
   const shieldReductionPct = 25;
   const shieldSwordPenaltyPct = 40;
@@ -451,6 +453,7 @@ const Combat = (() => {
     f.y+=travel*Math.sin(k.angle);
     if (distance(f,target)<=2*radius+1e-8) {
       k.mode='windup';
+      k.followup='cleave';
       k.ticks=0;
       k.arrived=m.time;
     }
@@ -462,7 +465,7 @@ const Combat = (() => {
       if (k.mode==='storm') {
         if (++k.ticks%stormInterval===0) {
           let hit=false;
-          for (const t of m.fighters) if (foe(f,t) && distance(f,t)<=1.5+1e-9) {
+          for (const t of m.fighters) if (foe(f,t) && distance(f,t)<=stormRadius+1e-9) {
             drain(m,f,t,50,f,.5);
             hit=true;
           }
@@ -474,9 +477,14 @@ const Combat = (() => {
       if (k.mode!=='windup' || k.arrived===m.time) return;
       const locked=m.fighters.find(t=>t.side===k.target && foe(f,t));
       if (locked) k.angle=direction(f,locked);
-      if (++k.ticks<cleaveTicks) return;
+      if (++k.ticks<knightPrepTicks) return;
       const angle=k.angle;
       f.knight=null;
+      if (k.followup==='crescent') {
+        bloodShot(m,f,angle,false);
+        sound(m,'slash',f);
+        return;
+      }
       f.attack={type:'cleave',angle,age:0,duration:.26};
       attackRange(m,f,'cleave',{angle,length:2,width:3});
       sound(m,'slash',f);
@@ -490,7 +498,10 @@ const Combat = (() => {
           if (!struck || t===locked) struck=t;
         }
       }
-      if (struck) bloodShot(m,f,direction(f,struck),false);
+      if (struck) {
+        f.knight={mode:'windup',followup:'crescent',target:struck.side,
+          angle:direction(f,struck),ticks:0,arrived:m.time};
+      }
       return;
     }
     if (f.attack || (f.lastSword && f.dagger && f.storm)) return;
@@ -514,12 +525,12 @@ const Combat = (() => {
       f.hp=Math.max(0,f.hp-75);
       f.lastSword=5;
       f.attack={type:'lastSword',angle,age:0,duration:.24};
-      attackRange(m,f,'slash',{angle,reach:3,halfAngle:halfArc});
-      effect(m,'slash',f,.24,{angle});
+      attackRange(m,f,'slash',{angle,reach:lastSwordReach,halfAngle:halfArc});
+      effect(m,'slash',f,.24,{angle,reach:lastSwordReach});
       notifySkill(m,f,'마지막 검',100);
       sound(m,'slash',f);
       for (const t of m.fighters) {
-        if (foe(f,t) && inArc(f,t,angle,3) && damage(m,t,100,f) && t.hp && (!f.knight || t===target)) {
+        if (foe(f,t) && inArc(f,t,angle,lastSwordReach) && damage(m,t,100,f) && t.hp && (!f.knight || t===target)) {
           f.knight={mode:'lunge',angle:direction(f,t),target:t.side};
         }
       }
@@ -975,6 +986,6 @@ const Combat = (() => {
       if (!m.over) tick(m);
     }
   }
-  return { create, advance, cleaveTicks, noticeColor, skillEnglish, roster, size, radius, mistRadius, step, halfArc, swordWait, parryRadius, guarding, shieldHalfArc, shieldReductionPct, inArc, inLine, facing, direction, podsScheduled };
+  return { create, advance, lastSwordReach, knightPrepTicks, stormRadius, noticeColor, skillEnglish, roster, size, radius, mistRadius, step, halfArc, swordWait, parryRadius, guarding, shieldHalfArc, shieldReductionPct, inArc, inLine, facing, direction, podsScheduled };
 })();
 if (typeof module !== 'undefined') module.exports = Combat;

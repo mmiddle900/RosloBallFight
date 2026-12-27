@@ -302,8 +302,14 @@ const Arena = (() => {
     ctx.save();
     ctx.translate(f.x,f.y);
     ctx.rotate(k.angle);
-    if (k.mode==='windup') {
-      const fraction=k.ticks/Combat.cleaveTicks;
+    if (k.followup==='crescent') {
+      const fraction=k.ticks/Combat.knightPrepTicks;
+      ctx.translate(.76,0);
+      ctx.scale(.4+.6*fraction,.26+.74*fraction);
+      ctx.globalAlpha=.3+.7*fraction;
+      projectile({type:'crescent',x:0,y:0,angle:0});
+    } else if (k.mode==='windup') {
+      const fraction=k.ticks/Combat.knightPrepTicks;
       ctx.fillStyle='#ed123225';
       ctx.fillRect(0,-1.5,2,3);
       ctx.fillStyle='#ff34543d';
@@ -314,6 +320,7 @@ const Arena = (() => {
       ctx.fillStyle='#fff4d6';
       ctx.fillRect(2*fraction,-1.5,.035,3);
     } else if (k.mode==='storm') {
+      ctx.scale(Combat.stormRadius/1.5,Combat.stormRadius/1.5);
       oval(ctx,0,0,1.5,1.5,'#dc103732','#ff637884',.025);
       ctx.rotate(k.ticks*2*pi/24);
       for (let i=0;i<2;i++) {
@@ -330,7 +337,7 @@ const Arena = (() => {
     const k=f.knight,a=f.attack;
     ctx.save();
     if (k?.mode==='storm') {
-      Art.greatsword(ctx,0,0,k.angle+k.ticks*2*pi/24,3);
+      Art.greatsword(ctx,0,0,k.angle+k.ticks*2*pi/24,Combat.stormRadius/Combat.radius);
     } else if (a) {
       const cleave=a.type==='cleave';
       const recovery=limit((a.age-.105)/.14,0,1);
@@ -342,10 +349,11 @@ const Arena = (() => {
         ctx.globalAlpha=1;
       }
       ctx.rotate(swing(a.age)*(cleave ? .66 : 1));
-      Art.greatsword(ctx,.94,0,-recovery*2.15,cleave ? 3.15-recovery : 4.98-2.8*recovery);
+      const extended=Combat.lastSwordReach/Combat.radius-.94;
+      Art.greatsword(ctx,.94,0,-recovery*2.15,cleave ? 3.15-recovery : extended+(2.18-extended)*recovery);
     } else if (k) {
       ctx.rotate(k.angle);
-      const raise=k.mode==='windup' ? Math.min(1,k.ticks/85) : 0;
+      const raise=k.mode==='windup' ? Math.min(1,1.75*k.ticks/Combat.knightPrepTicks) : 0;
       Art.greatsword(ctx,.87,-.42,-.17-raise*1.17,2.3);
     } else {
       ctx.scale(flip?-1:1,1);
@@ -407,9 +415,10 @@ const Arena = (() => {
       ctx.closePath();
       ctx.fill();
     }
-    crescent(2.96,.49,.16);
-    crescent(2.96,.145,1);
-    crescent(2.68,.038,.68);
+    const reach=e.reach ?? 3;
+    crescent(reach-.04,.49,.16);
+    crescent(reach-.04,.145,1);
+    crescent(reach-.32,.038,.68);
   }
   function thrust(e,p,color) {
     ctx.save();
