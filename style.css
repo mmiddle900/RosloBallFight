@@ -195,7 +195,7 @@ h2::after { transform: scaleX(-1); }
   #clips { transform-origin: top left; top:8px; left:8px; right:auto; bottom:auto; max-width:58vw; max-height:52px; }
   .controls { flex-wrap:wrap; }
 }
-@media(max-width:450px) { #battle .controls button { font-size:12px; padding:0 5px; } }
+@media(max-width:450px) { body .controls button { font-size:12px; padding:0 5px; } }
 #warning { position: absolute; top: calc(100% + 14px); width: 100%; font-size: 14px; color: #ffb6bd; }
 #battle { width: min(94vw, calc(100svh - 210px), 920px); min-width: min(330px, 94vw); margin: 12px auto; container-type:inline-size; }
 .cooldowns { display:flex; gap:6px; margin-bottom:5px; }
@@ -237,7 +237,22 @@ h2::after { transform: scaleX(-1); }
 .field { position: relative; border: 1px solid #5a5a7b; box-shadow: 0 10px 60px #000a; background: #000; }
 #arena { display: block; width: 100%; aspect-ratio: 1; background: #000; }
 #overlay { position: absolute; inset: 0; display: grid; place-items: center; background: #04041592; font-size: clamp(26px,5svh,54px); font-weight: 900; text-shadow: 0 3px 8px #000; }
-.controls { display: flex; justify-content: center; gap: 8px; margin-top: 14px; }
+/* Keep the controls outside the scaled main element so they follow the viewport. */
+#battle { padding-bottom: 58px; }
+.controls {
+  display: none;
+  position: fixed;
+  z-index: 3;
+  bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+  left: 50%;
+  width: max-content;
+  max-width: 128vw;
+  transform: translateX(-50%) scale(var(--ui-scale));
+  transform-origin: center bottom;
+  justify-content: center;
+  gap: 8px;
+}
+.fighting .controls { display: flex; }
 .controls button { gap: .25em; width: auto; padding: 0 1em; font-size: clamp(14px, 2svh, 17px); }
 .controls svg { width: 1em; }
 @media (hover:hover) {
@@ -283,7 +298,8 @@ h2::after { transform: scaleX(-1); }
   .field { width:min(100%, 100svh - 146px); margin:auto; }
   .action { min-height: 16px; font-size: 12px; }
   .life { margin: 2px 0; }
-  .controls { margin-top: 6px; gap: 4px; }
+  #battle { padding-bottom: 36px; }
+  .controls { gap: 4px; }
   .controls button { font-size: 12px; height: 30px; padding: 0 4px; }
 }
 
