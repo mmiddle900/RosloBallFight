@@ -3,7 +3,7 @@ const Art = (() => {
   const tau = Math.PI * 2;
   const palette = {
     health:'#ff3948', light:'#e2e7ff', glow:'#a8e5ff', robot:'#53dadd',
-    knight:{light:'#b7dbff',main:'#578cf5',mid:'#3449ad',low:'#192458'},
+    knight:{light:'#7485a7',main:'#3d4c6c',mid:'#293454',low:'#13182c'},
     door:{light:'#b49b8e',low:'#553536',frame:'#ccb3a1'}
   };
   const ink = '#08091c';
@@ -162,65 +162,76 @@ const Art = (() => {
   }
   function knight(ctx,side,time) {
     const t=palette.knight;
-    const steel=ctx.createLinearGradient(-.94,-.5,.81,.49);
-    steel.addColorStop(0,'#607295');
-    steel.addColorStop(.31,'#cddcf1');
-    steel.addColorStop(.46,'#f3faff');
-    steel.addColorStop(.48,'#9bacce');
-    steel.addColorStop(1,'#425477');
-    const gold='#ffc560',shine='#fff1ae',bronze='#a3572e';
+    // Blackened steel. Only the raised edges catch the light against the arena.
+    const rim='#828d9d', bevel='#485262', shadow='#111520', seam='#05070d';
+    const steel=ctx.createLinearGradient(-.92,-.16,.84,-.68);
+    steel.addColorStop(0,'#171c25');
+    steel.addColorStop(.33,'#485260');
+    steel.addColorStop(.49,'#252d3a');
+    steel.addColorStop(.69,'#101521');
+    steel.addColorStop(1,'#363f4f');
+    const brass='#947956',highlight='#d6bf93';
     // Split scarf and swept plume move independently about their fastenings.
     ctx.save();
     ctx.translate(-.63,.52);
     ctx.rotate(.058*Math.sin(time*3+1));
-    path(ctx,'M.51 .33Q-.49 .54 -1.02 .29L-1.54 .19L-1.15 .04L-1.57 -.28Q-1.05 -.09 -.73 -.22Q-.43 -.36 .2 -.34Z',t.low,ink,.06);
+    path(ctx,'M.51 .33Q-.49 .54 -1.02 .29L-1.54 .19L-1.15 .04L-1.57 -.28Q-1.05 -.09 -.73 -.22Q-.43 -.36 .2 -.34Z',t.low,t.mid,.032);
     path(ctx,'M.1 .01Q-.41 -.27 -.84 -.09Q-1.05 -.01 -1.4 -.18L-.99 .13L-1.25 .17Q-.57 .43 .1 .01',t.main);
     path(ctx,'M-.1 .04Q-.45 -.16 -.97 -.01Q-.46 -.04 -.1 .15Z',t.light);
+    path(ctx,'M-1.21 .17Q-.62 .29 -.12 .02Q-.62 .46 -1.21 .17',t.mid);
     ctx.restore();
     ctx.save();
     ctx.translate(-.15,-.91);
     ctx.rotate(.032*Math.sin(time*2.5));
-    path(ctx,'M.2 -.06C.08 -.7 -.67 -.83 -1.15 -.43Q-1.45 -.14 -1.95 -.05L-1.47 .04L-1.74 .22Q-1.24 .19 -1.05 .1L-1.22 .34Q-.41 -.23 -.14 .15Z',t.low,ink,.064);
+    path(ctx,'M.2 -.06C.08 -.7 -.67 -.83 -1.15 -.43Q-1.45 -.14 -1.95 -.05L-1.47 .04L-1.74 .22Q-1.24 .19 -1.05 .1L-1.22 .34Q-.41 -.23 -.14 .15Z',t.low,t.mid,.032);
     path(ctx,'M.13 -.09Q-.22 -.76 -.91 -.24Q-1.25 .02 -1.69 -.05C-1.02 -.13 -.96 -.86 -.2 -.51Q.05 -.4 .13 -.09',t.main);
     path(ctx,'M.12 -.06Q-.19 -.69 -.97 -.15L-1.44 .12Q-1.16 .11 -.77 -.05Q-.38 -.24 -.11 .05Z',t.mid);
     path(ctx,'M-.02 -.32Q-.42 -.81 -1.18 -.28Q-.45 -.94 .02 -.3',t.light);
     ctx.restore();
-    path(ctx,'M-.39 -.94L-.37 -1.12L-.08 -1.24L.13 -.93Z',gold,ink,.05);
-    path(ctx,'M-.31 -1.08L-.1 -1.17L-.24 -.94Z',shine);
-    oval(ctx,0,0,1,1,'#303954',ink,.072);
-    oval(ctx,.006,-.052,.954,.91,steel);
-    path(ctx,'M-.91 -.25Q-.57 -1.11 .21 -.89Q-.43 -.97 -.91 -.25','#fff');
-    path(ctx,'M-.93 .13Q-.65 .87 .46 .78Q.02 1.21 -.7 .75Z',t.mid,ink,.046);
-    path(ctx,'M-.81 .38Q-.62 .83 -.03 .93Q-.74 .9 -.81 .38',t.main);
-    // Polished central comb and a deep, hooded eye slit.
-    path(ctx,'M-.32 -.92L-.13 -1.03Q.27 -.98 .44 -.3L.17 -.26Q.09 -.77 -.32 -.92Z',gold,ink,.044);
-    path(ctx,'M-.15 -.97Q.08 -.92 .24 -.42L.31 -.36Q.19 -.91 -.15 -.97',shine);
-    path(ctx,'M-.78 -.22L.3 -.08L1.02 -.28L1.05 .09L.28 .42L-.69 .15Z',ink);
-    path(ctx,'M-.48 -.086L.16 .052L.22 .17L-.15 .11Z M.5 .042L.96 -.13L.79 .06L.47 .15Z',t.main);
-    path(ctx,'M-.29 -.015L.148 .072L.184 .125Z M.526 .07L.87 -.069L.534 .109Z',t.light);
-    path(ctx,'M-.84 -.48L.32 -.28L.94 -.49L1.08 -.28L.33 -.01L-.87 -.2Z','#3d4b6c',ink,.055);
-    path(ctx,'M-.8 -.42L.32 -.22L.95 -.43L1.01 -.32L.33 -.09L-.85 -.28Z',gold);
-    path(ctx,'M-.76 -.42L.32 -.22L.95 -.43L.93 -.37L.33 -.16Z',shine);
-    path(ctx,'M.33 -.42L.48 -.22L.33 .035L.18 -.22Z',bronze,ink,.03);
-    path(ctx,'M.33 -.38L.44 -.22L.33 -.04L.22 -.22Z',gold);
-    path(ctx,'M.33 -.38L.33 -.18L.22 -.22Z',shine);
-    // Two cheek plates meet along a raised keel.
-    path(ctx,'M-.75 -.06L.29 .23L.39 .23L1.04 -.04L.95 .42L.43 .93L.18 .92L-.54 .62Z','#7187a8',ink,.055);
-    path(ctx,'M.38 .25L1 .015L.91 .4L.42 .865Z','#d3e1f2');
-    path(ctx,'M-.7 .008L.29 .27L.31 .38L-.65 .126Z','#c7d7eb');
-    path(ctx,'M.39 .26L1 .01L.95 .13L.4 .37Z','#fff');
-    path(ctx,'M-.57 .45L.32 .79L.91 .37L.4 .9L.2 .89L-.49 .61Z','#435571');
-    path(ctx,'M-.42 .19L-.31 .22L-.19 .561L-.31 .504Z M-.18 .26L-.07 .29L.039 .672L-.078 .62Z M.048 .324L.156 .35L.24 .765L.126 .711Z M.51 .362L.615 .308L.557 .645L.469 .727Z M.729 .267L.83 .22L.768 .46L.668 .55Z',ink);
-    path(ctx,'M.253 .175L.334 .065L.44 .18L.389 .86L.324 .932Z',gold,ink,.032);
-    path(ctx,'M.34 .15L.41 .207L.36 .78Z',shine);
-    // Layered wing hinge at the temple.
-    path(ctx,'M-.73 .14Q-1.03 .07 -1.3 -.44L-1 -.32L-1.12 -.57L-.65 -.33Z',gold,ink,.05);
-    path(ctx,'M-1.06 -.48L-.77 -.28L-.89 -.26Z M-1.18 -.35L-.86 -.2L-.89 -.12Z',shine);
-    oval(ctx,-.75,-.087,.232,.232,bronze,ink,.052);
-    oval(ctx,-.75,-.102,.183,.183,gold);
-    oval(ctx,-.75,-.102,.121,.121,t.low,ink,.03);
-    path(ctx,'M-.75 -.207L-.645 -.102L-.75 -.036L-.851 -.102Z',t.main);
-    path(ctx,'M-.75 -.198L-.75 -.113L-.851 -.102Z',shine);
+    path(ctx,'M-.39 -.94L-.37 -1.12L-.08 -1.24L.13 -.93Z',brass,seam,.05);
+    path(ctx,'M-.33 -1.09L-.1 -1.17L-.24 -.99Z',highlight);
+    oval(ctx,0,0,1,1,shadow,bevel,.042);
+    oval(ctx,0,-.012,.966,.965,steel);
+    path(ctx,'M-.93 -.27Q-.63 -1.035 .1 -.953Q-.53 -.92 -.93 -.27',rim);
+    path(ctx,'M-.96 .1Q-.66 .87 .37 .8L.17 .98Q-.74 1.03 -.96 .1Z',shadow,seam,.04);
+    path(ctx,'M-.88 .34Q-.59 .85 .08 .95Q-.68 .89 -.88 .34',bevel);
+    // A fluted crown and a raised, tapered ridge lead into the visor.
+    path(ctx,'M-.71 -.35Q-.53 -.83 -.2 -.92L-.46 -.38Z M.48 -.31L.38 -.87Q.69 -.67 .78 -.42Z',shadow);
+    path(ctx,'M-.66 -.42Q-.48 -.81 -.21 -.92Q-.45 -.76 -.58 -.4Z M.53 -.35L.4 -.85L.62 -.38Z',bevel);
+    path(ctx,'M-.34 -.93L-.14 -1.055Q.25 -1 .48 -.27L.13 -.23Q.03 -.77 -.34 -.93Z','#252b37',seam,.044);
+    path(ctx,'M-.32 -.93L-.14 -1.03Q.13 -.86 .3 -.28L.16 -.26Q.03 -.77 -.32 -.93Z',bevel);
+    path(ctx,'M-.28 -.95L-.14 -1.03Q.13 -.86 .3 -.28Q.025 -.91 -.15 -.961Z','#a4afbb');
+    // The opening stays completely empty, even at portrait scale.
+    path(ctx,'M-.85 -.28L.28 -.16L1.035 -.33L1.044 .135L.28 .47L-.76 .18Z','#020307');
+    path(ctx,'M-.96 -.55L.055 -.33L.31 -.54L.56 -.33L1 -.565L1.09 -.28L.32 -.005L-.81 -.21Z',shadow,seam,.045);
+    path(ctx,'M-.93 -.514L.09 -.291L.31 -.49L.55 -.293L.98 -.526L1.024 -.4L.32 -.13L-.815 -.32Z',bevel);
+    path(ctx,'M-.93 -.514L.09 -.291L.31 -.49L.55 -.293L.98 -.526L.55 -.23L.31 -.41L.1 -.234Z',rim);
+    path(ctx,'M-.78 -.304L.32 -.102L1.023 -.383L1.04 -.32L.32 -.047L-.78 -.25Z','#353b46');
+    path(ctx,'M.31 -.538L.5 -.262L.32 .015L.12 -.26Z',shadow,seam,.032);
+    path(ctx,'M.31 -.499L.32 -.05L.155 -.26Z',rim);
+    path(ctx,'M.31 -.499L.464 -.26L.32 -.05Z',bevel);
+    path(ctx,'M.31 -.385L.366 -.253L.316 -.167L.26 -.253Z',brass);
+    // Folded cheek plates and deeply cut vents on both sides of the bevor.
+    path(ctx,'M-.77 -.075L.32 .26L1.055 -.055L.96 .422L.42 .925L.22 .955L-.535 .62Z','#262d39',seam,.055);
+    path(ctx,'M-.71 -.014L.29 .298L.32 .82L-.54 .494Z','#36404e');
+    path(ctx,'M.37 .286L1.012 .004L.91 .393L.42 .863Z','#1a202b');
+    path(ctx,'M-.72 -.036L.322 .263L1.027 -.012L.977 .091L.325 .373L-.679 .055Z',bevel);
+    path(ctx,'M-.72 -.036L.322 .263L1.027 -.012L.984 .036L.321 .313L-.685 .01Z','#98a5b6');
+    path(ctx,'M-.57 .44L.32 .79L.94 .35L.411 .878L.25 .905L-.514 .59Z',shadow);
+    path(ctx,'M-.522 .577L.318 .9L.92 .388L.42 .92L.247 .938Z',bevel);
+    path(ctx,'M-.42 .19L-.312 .22L-.19 .56L-.31 .506Z M-.18 .26L-.07 .29L.039 .672L-.078 .62Z M.048 .334L.156 .36L.24 .765L.126 .711Z M.51 .362L.615 .308L.557 .645L.469 .727Z M.729 .267L.83 .22L.768 .46L.668 .55Z',seam);
+    path(ctx,'M.23 .227L.32 .157L.445 .214L.409 .848L.327 .967Z',bevel,seam,.032);
+    path(ctx,'M.32 .184L.421 .23L.386 .857L.327 .941Z',shadow);
+    path(ctx,'M.265 .242L.32 .184L.327 .941Z',rim);
+    // Swept temple fins lock into a single aged brass fastener.
+    path(ctx,'M-.72 .19Q-1.05 .095 -1.32 -.495L-1.03 -.34L-1.139 -.648L-.62 -.342Z','#252d39',seam,.048);
+    path(ctx,'M-1.13 -.62L-.677 -.333L-.747 -.286Z M-1.31 -.47L-.85 -.24L-.92 -.162Z',rim);
+    path(ctx,'M-1.075 -.501L-.817 -.298L-.986 -.34Z M-1.19 -.351L-.88 -.159L-.916 -.074Z',bevel);
+    path(ctx,'M-.971 -.225L-.771 -.376L-.541 -.257L-.514 -.035L-.714 .156L-.957 .031Z',bevel,seam,.044);
+    path(ctx,'M-.95 -.22L-.768 -.354L-.551 -.247L-.766 -.292Z',rim);
+    oval(ctx,-.748,-.114,.143,.143,shadow,seam,.033);
+    path(ctx,'M-.748 -.235L-.643 -.115L-.748 -.008L-.855 -.115Z',brass);
+    path(ctx,'M-.748 -.235L-.748 -.115L-.855 -.115Z',highlight);
   }
   function greatsword(ctx,x,y,angle,length) {
     ctx.save();
