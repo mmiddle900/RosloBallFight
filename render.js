@@ -370,55 +370,28 @@ const Arena = (() => {
     const spent=state?.visited?.has(d), age=time-d.placed;
     const ready=age>=Combat.doorDelay-1e-9;
     const w=Combat.doorWidth, h=Combat.doorHeight;
-    const trim=current ? '#fff4be' : ready ? '#e7bd72' : '#8f88a3';
+    const trim=ready ? '#e7bd72' : '#8f88a3';
     ctx.save();
     ctx.translate(d.x,d.y);
-    if (current && state.visited) {
-      const r=Combat.sabotageRadius, p=state.ticks*Combat.step%.75/.75;
-      oval(ctx,0,0,r,r,t.main+'13',t.light+'60',.018);
-      ctx.beginPath();
-      ctx.arc(0,0,r,-pi/2,2*pi*p-pi/2);
-      ctx.strokeStyle='#ffda88';
-      ctx.lineWidth=.035;
-      ctx.stroke();
-    }
-    if (current || (!f.sabotage && ready && !spent)) glow(ctx,0,0,current ? 1.24 : .82,t.glow+'7a');
     ctx.globalAlpha=current ? 1 : spent ? .3 : ready ? .9 : .62;
-    const rise=limit(age/.17,0,1);
+    const rise=current ? 1 : limit(age/.17,.01,1);
     ctx.translate(0,h/2*(1-rise));
-    ctx.scale(1,Math.max(.01,rise));
-    oval(ctx,0,h/2,.36,.066,'#050412ad');
+    ctx.scale(1,rise);
     ctx.fillStyle='#0f0e1e';
     ctx.fillRect(-w/2,-h/2,w,h);
-    ctx.strokeStyle=trim;
-    ctx.lineWidth=.031;
+    ctx.fillStyle=spent && !current ? '#46405a' : t.low;
+    ctx.fillRect(-w/2+.05,-.69,w-.1,1.38);
+    ctx.strokeStyle=t.light;
+    ctx.lineWidth=.014;
+    ctx.strokeRect(-w/2+.11,-.59,w-.22,.52);
+    ctx.strokeRect(-w/2+.11,.19,w-.22,.38);
+    oval(ctx,w/2-.1,.063,.047,.047,trim,'#302237',.016);
+    ctx.strokeStyle=current ? '#b2ff61' : trim;
+    ctx.lineWidth=current ? .055 : .031;
     ctx.strokeRect(-w/2,-h/2,w,h);
-    path(ctx,'M-.24 -.71L-.24 -.8L0 -.9L.24 -.8V-.71Z M-.23 .69H.23V.76H-.23Z','#36334a',trim,.023);
-    path(ctx,'M0 -.86L.065 -.79L0 -.72L-.065 -.79Z',t.main);
-    if (current) {
-      ctx.fillStyle=t.low;
-      ctx.fillRect(-.15,-.69,.3,1.36);
-      path(ctx,'M-.16 -.67L-.49 -.55V.79L-.16 .67Z','#47304a',trim,.026);
-      oval(ctx,-.39,.09,.036,.044,'#ffd776');
-      ctx.save();
-      ctx.scale(.29,.29);
-      body(ctx,f.kind,f.side,time,f.dx<0);
-      ctx.restore();
-      const duration=state.visited ? Combat.visitTicks : 1/Combat.step;
-      ctx.fillStyle='#ffde89';
-      ctx.fillRect(-.26,.83,.52*(1-state.ticks/duration),.042);
-    } else {
-      ctx.fillStyle=spent ? '#46405a' : t.low;
-      ctx.fillRect(-.13,-.67,.26,1.32);
-      ctx.strokeStyle=t.light;
-      ctx.lineWidth=.014;
-      ctx.strokeRect(-.09,-.59,.18,.52);
-      ctx.strokeRect(-.09,.19,.18,.38);
-      oval(ctx,.083,.063,.047,.047,trim,'#302237',.016);
-      if (!ready) {
-        ctx.fillStyle=t.light;
-        ctx.fillRect(-.17,.78,.34*age/Combat.doorDelay,.036);
-      }
+    if (!ready && !current) {
+      ctx.fillStyle=t.light;
+      ctx.fillRect(-w/2,.78,w*age/Combat.doorDelay,.036);
     }
     ctx.restore();
   }
@@ -440,7 +413,7 @@ const Arena = (() => {
   }
   function character(f, m) {
     if (!f.hp) return;
-    if (f.inside && m.time-f.inside.entered>=.15) return;
+    if (f.inside) return;
     const combo=m.combo?.attackers.includes(f);
     ctx.save();
     ctx.translate(f.x,f.y);
@@ -451,7 +424,7 @@ const Arena = (() => {
     ctx.scale(Combat.radius,Combat.radius);
     ctx.globalAlpha=f.smoke ? .19 : 1;
     if (f.kind==='doorMan') {
-      const p=limit(f.inside ? 1-(m.time-f.inside.entered)/.15 : (m.time-f.exitAt)/.18,0,1);
+      const p=limit((m.time-f.exitAt)/.18,0,1);
       ctx.globalAlpha=p;
       ctx.scale(.3+.7*p,.6+.4*p);
     }

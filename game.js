@@ -96,7 +96,8 @@
         const podsOff = key==='pods' && !f.salvo && !Combat.podsScheduled(f);
         const daggerWaiting = key==='dagger' && !tenths && Combat.daggerLocked(match,f);
         const suspended=f.inside?.visited && (key==='door' || key==='cane');
-        if (suspended) label='중지';
+        if (key==='door' && f.doors.length>=Combat.doorLimit) label=Combat.doorLimit+'/'+Combat.doorLimit;
+        else if (suspended) label='중지';
         if (key==='sabotage' && f.inside?.visited) label='활성';
         if (daggerWaiting) label = '대기';
         else if (podsOff) label = '종료';

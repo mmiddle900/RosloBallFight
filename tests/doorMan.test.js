@@ -15,7 +15,7 @@ const notices=m=>m.fx.filter(e=>e.type==='notice').map(e=>skillEnglish[e.name]);
 test('Door Man starts at full HP, lays a door on each 3s beat and waits for a target',()=>{
   const {m,f}=setup();
   assert.deepEqual([f.hp,f.maxHp,f.cane,f.door,f.sabotage],[2000,2000,5,3,15]);
-  assert.deepEqual([doorWidth,doorHeight],[.35,1.5]);
+  assert.deepEqual([doorWidth,doorHeight],[.7,1.5]);
   f.slowPct=100;
   f.slowTicks=1000;
   advance(m,3-step);
@@ -76,7 +76,7 @@ test('A door opens after 3s, heals once, holds for 1s, and requires separation f
 test('Rounded door corners respect the fighter radius and ignore another Door Man’s doors',()=>{
   const {m,f,t}=setup('doorMan');
   t.doors.push(door(2));
-  f.doors.push(door(2.64,6.18));
+  f.doors.push(door(2.815,6.18));
   advance(m,step);
   assert.equal(f.inside,null);
   f.y=5.95;
@@ -115,21 +115,28 @@ test('Sabotage waits for contact, visits nearest unused doors, keeps the final 3
   assert.equal(f.inside.visited.size,1);
   assert.equal(f.inside.current,doors[0]);
 });
-test('Sabotage stops placement and makes four 150 stabs at radius 3, including the last tick',()=>{
+test('Sabotage hits on contact, jumps immediately and hits once per door',()=>{
   const {m,f,t}=setup();
   Object.assign(f,{sabotage:0,door:0,cane:0});
-  f.doors.push(door(2));
-  Object.assign(t,{x:2,y:8});
-  advance(m,step);
-  for(let i=0;i<4;i++) {
-    advance(m,.75-step);
-    assert.equal(t.hp,t.maxHp-i*150);
+  f.doors.push(door(2),door(8),door(4));
+  Object.assign(t,{x:5,y:5});
+  for(const [i,x] of [4,8,null].entries()){
     advance(m,step);
     assert.equal(t.hp,t.maxHp-(i+1)*150);
+    assert.equal(f.inside?.current.x ?? null,x);
   }
-  assert.equal(f.doors.length,1);
-  assert.equal(f.inside,null);
-  assert.equal(f.cane,0);
+  assert.equal(f.doors.length,3);
+  assert.equal(f.sabotage,15);
+});
+test('Five doors stay in place when construction is ready again',()=>{
+  const {m,f}=setup();
+  f.doors=[1,2,3,4].map(x=>door(x,1));
+  f.door=0;
+  advance(m,step);
+  assert.equal(f.doors.length,5);
+  const placed=f.doors.map(d=>d.placed);
+  advance(m,7);
+  assert.deepEqual(f.doors.map(d=>d.placed),placed);
 });
 test('Sabotage does not stab outside the radius or target a hidden opponent',()=>{
   const {m,f,t}=setup('doorMan');
@@ -151,14 +158,14 @@ for (const mode of ['normal','sabotage']) {
     if (mode==='sabotage') f.sabotage=0;
     f.doors.push(door(2));
     advance(m,step);
-    Object.assign(t,{x:2,y:5});
+    Object.assign(t,{x:mode==='normal'?2:6,y:5});
     m.projectiles.push({type:'missile',side:1,x:2,y:5,vx:1,vy:0,life:1});
     m.zones.push({owner:t,x:2,y:5,radius:1.5,ticks:0,interval:1,amount:75,gain:1});
     advance(m,.1);
     assert.equal(m.projectiles.length,1);
     assert.equal(f.hp,2000);
     assert.equal(t.fission,0);
-    assert.deepEqual([f.x,f.y,t.x,t.y],[2,5,2,5]);
+    assert.deepEqual([f.x,f.y,t.x,t.y],[2,5,mode==='normal'?2:6,5]);
     t.fission=100;
     advance(m,step);
     assert.equal(f.hp,0);
@@ -191,9 +198,9 @@ test('Sabotage retains protection on its last stab for either player slot',()=>{
     const f=m.fighters[side],t=m.fighters[1-side];
     Object.assign(f,{x:2,y:5,dx:1,dy:0,sabotage:0});
     f.doors.push(door(2));
-    Object.assign(t,{x:4,y:5,dx:-1,dy:0,stun:3+step});
-    advance(m,3+step);
-    assert.deepEqual([f.inside,f.hp,t.hp],[null,2000,1400]);
+    Object.assign(t,{x:4,y:5,dx:-1,dy:0,slash:0,stun:step});
+    advance(m,step);
+    assert.deepEqual([f.inside,f.hp,t.hp],[null,2000,1850]);
     advance(m,step);
     assert.equal(f.hp,1815);
   }

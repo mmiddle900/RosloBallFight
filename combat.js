@@ -13,9 +13,9 @@ const Combat = (() => {
   const cleaveDepth = 3;
   const knightPrepTicks = Math.round(.5 / step);
   const daggerCooldown = 3;
-  const doorWidth=.35, doorHeight=1.5, doorDelay=3;
+  const doorLimit=5, doorWidth=.7, doorHeight=1.5, doorDelay=3;
   const caneWidth=1.25, caneLength=4, sabotageRadius=3;
-  const visitTicks=Math.round(3/step), stabTicks=Math.round(.75/step);
+  const visitTicks=Math.round(3/step);
   const daggerSlowPct = 6;
   const daggerSlowTicks = Math.round(3 / step);
   const daggerExtensionTicks = Math.round(1 / step);
@@ -522,7 +522,7 @@ const Combat = (() => {
     // even if both players have built doors along the same path.
     const occupied=m.fighters.flatMap(t=>t.doors ?? []);
     const origin={x:f.x,y:Math.min(size-doorHeight/2,Math.max(doorHeight/2,f.y))};
-    for (const [spacing,height] of [[.8,1.8],[.5,doorHeight]]) {
+    for (const [spacing,height] of [[.8,1.8],[doorWidth,doorHeight]]) {
       let best, closest=Infinity;
       const consider=(x,y)=>{
         if (x<radius || x>size-radius || y<doorHeight/2 || y>size-doorHeight/2) return;
@@ -601,26 +601,21 @@ const Combat = (() => {
   function doorSkills(m,f) {
     const state=f.inside;
     if (f.stun || f.push || !f.hp) return;
-    if (!state?.visited && !f.door) placeDoor(m,f);
+    if (!state?.visited && !f.door && f.doors.length<doorLimit) placeDoor(m,f);
     if (!state) {
       basicCane(m,f);
       return;
     }
-    if (state.entered===m.time) return;
-    state.ticks++;
+    if (state.entered!==m.time) state.ticks++;
     if (!state.visited) {
       if (state.ticks>=Math.round(1/step)) state.done=true;
       return;
     }
-    // The fourth stab belongs to the old door, including on the final visit.
-    if (state.ticks%stabTicks===0) {
-      const target=nearest(m,f);
-      if (target && distance(f,target)<=sabotageRadius+1e-9) {
-        caneStrike(m,f,direction(f,target),distance(f,target),150);
-        damage(m,target,150,f);
-      }
-    }
-    if (state.ticks<visitTicks) return;
+    const target=nearest(m,f);
+    if (target && distance(f,target)<=sabotageRadius+1e-9) {
+      caneStrike(m,f,direction(f,target),distance(f,target),150);
+      damage(m,target,150,f);
+    } else if (state.ticks<visitTicks) return;
     let next;
     for (const d of f.doors) {
       if (state.visited.has(d)) continue;
@@ -1305,7 +1300,7 @@ const Combat = (() => {
       if (!m.over) tick(m);
     }
   }
-  return { create, advance, hidden, doorWidth, doorHeight, doorDelay, caneLength, caneWidth, sabotageRadius, visitTicks,
+  return { create, advance, hidden, doorLimit, doorWidth, doorHeight, doorDelay, caneLength, caneWidth, sabotageRadius, visitTicks,
     daggerLocked, lastSwordReach, cleaveDepth, cleaveTravel, knightPrepTicks, stormRadius, noticeColor, skillEnglish, roster, size, radius, mistRadius, step, halfArc, swordWait, parryRadius, guarding, shieldHalfArc, shieldReductionPct, inArc, inLine, facing, direction, podsScheduled };
 })();
 if (typeof module !== 'undefined') module.exports = Combat;
