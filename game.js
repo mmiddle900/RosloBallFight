@@ -51,6 +51,7 @@
     updatePick(side);
   });
   const skillsByKind = {
+    commando: [['training','코만도 훈련'],['drop','데드 드롭'],['operation','작전 개시']],
     doorMan: [['cane','지팡이'], ['door','문'], ['sabotage','문의 공작']],
     samurai: [['mist','안개 동화'], ['thrust','찌르기']],
     majorJoe: [['grenade','수류탄'], ['bayonet','총검 돌격'], ['bundle','수류탄 묶음']],
@@ -96,6 +97,9 @@
         const podsOff = key==='pods' && !f.salvo && !Combat.podsScheduled(f);
         const daggerWaiting = key==='dagger' && !tenths && Combat.daggerLocked(match,f);
         const suspended=f.inside?.visited && (key==='door' || key==='cane');
+        if (key==='training' && f.inbound) label='진입 전';
+        if (key==='drop' && f.radio) label='무전 중';
+        if (key==='operation' && f.burst) label=f.burst+'회';
         if (key==='door' && f.doors.length>=Combat.doorLimit) label=Combat.doorLimit+'/'+Combat.doorLimit;
         else if (suspended) label='중지';
         if (key==='sabotage' && f.inside?.visited) label='활성';
@@ -111,8 +115,14 @@
       if (match.combo?.attackers.includes(f)) skill = '안개 동화 ×' + Math.ceil(match.combo.ticks / 6);
       else if (f.smoke > 0) skill = '안개 동화';
       else if (f.push?.ticks) skill='날아가는 중 '+(Math.ceil(f.push.ticks*Combat.step*10)/10).toFixed(1)+'초';
-      else if (f.pin) skill = '고정';
+      else if (f.pin || f.rooted) skill = '고정';
       else if (f.stun) skill = '기절';
+      else if (f.kind==='commando') {
+        if (f.inbound) skill=match.time<3 ? '작전 · 포격 '+(3-match.time).toFixed(1)+'초' : '헬기 강하 '+(5-match.time).toFixed(1)+'초';
+        else if (f.radio) skill='무전 중 '+f.radio.toFixed(1)+'초';
+        else if (f.burst) skill='작전 개시 · '+f.burst+'회 남음';
+        else skill=f.attack?.type==='knife' ? '단검 찌르기' : '특수전 권총';
+      }
       else if (f.kind==='doorMan') {
         const state=f.inside;
         if (state?.visited) {

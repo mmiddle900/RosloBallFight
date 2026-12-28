@@ -261,6 +261,43 @@ const Art = (() => {
     path(ctx,'M-.025 0L.078 -.122L.084 -.016Z','#fff4d0');
     ctx.restore();
   }
+  function commando(ctx) {
+    // Olive ballistic helmet, amber wraparound visor and headset.
+    oval(ctx,0,0,1,1,'#17202a',ink,.07);
+    oval(ctx,0,-.06,.94,.88,'#3e5042');
+    path(ctx,'M-.83 .15Q-.58 1 .22 .91L.7 .59L.85 .12Z','#242c36',ink,.04);
+    path(ctx,'M-.73 -.28L-.46 -.45L.93 -.38Q1.1 -.04 .85 .24L.55 .27L.39 .1L.18 .28L-.45 .25Z','#0b1019',ink,.055);
+    path(ctx,'M-.45 -.24L.31 -.28L.27 .03L.12 .16L-.32 .12Z M.48 -.27L.91 -.25L.81 .13L.61 .12L.49 .02Z','#d86621');
+    path(ctx,'M-.42 -.22L.29 -.26L.28 -.1L-.38 -.02Z M.5 -.24L.9 -.22L.87 -.1H.51Z','#ffce69');
+    path(ctx,'M-.25 .1L-.09 -.24H.03L-.13 .1Z M.57 .08L.71 -.22H.78L.64 .08Z','#fff6cd');
+    path(ctx,'M-1 -.24Q-.93 -1.13 -.12 -1.14Q.68 -1.19 .98 -.46L1.08 -.31L-.39 -.27L-.87 -.06Z','#50624a',ink,.065);
+    path(ctx,'M-.88 -.45Q-.65 -1.06 .04 -1.05L.44 -.89L-.26 -.86L-.54 -.48Z','#819565');
+    path(ctx,'M-.91 -.43L-.39 -.53L.94 -.51L1.05 -.35L-.39 -.31L-.92 -.16Z','#29352d',ink,.035);
+    path(ctx,'M-.07 -.96H.43L.49 -.49H-.13Z','#232e2e',ink,.044);
+    path(ctx,'M.01 -.86H.35V-.62H.01Z','#59665c');
+    path(ctx,'M.055 -.71L.18 -.8L.31 -.71 M.055 -.62L.18 -.71L.31 -.62',null,'#d7e8ac',.035);
+    for(let i=0;i<3;i++) path(ctx,'M'+(-.11+i*.19)+' .39l.04 .23',null,'#78848a',.063);
+    oval(ctx,-.78,.03,.27,.39,'#131922',ink,.04);
+    oval(ctx,-.81,0,.185,.274,'#667956','#293230',.045);
+    path(ctx,'M-.77 .18Q-.6 .62 -.2 .56',null,ink,.082);
+    oval(ctx,-.22,.56,.124,.081,'#4b5960',ink,.036);
+  }
+  function sidearm(ctx,recoil=0) {
+    ctx.save();
+    ctx.translate(-.17*recoil,0);
+    ctx.rotate(-.16*recoil);
+    path(ctx,'M-.17 -.17H.77V.055H.21L.09 .18H-.02L-.08 .43H-.33L-.19 .04Z','#242b35',ink,.05);
+    path(ctx,'M-.15 -.16H.7V-.055H-.15Z','#677887');
+    path(ctx,'M.63 -.14H1.23V.01H.63Z','#101723',ink,.034);
+    path(ctx,'M.68 -.11H1.19',null,'#82929a',.026);
+    path(ctx,'M.39 -.2V-.25H.59V-.2Z','#a9fc86');
+    oval(ctx,-.17,.18,.21,.19,'#506143',ink,.045);
+    if (recoil>.25) {
+      glow(ctx,1.29,-.06,.46,'#ffa12adc');
+      path(ctx,'M1.23 -.06L1.53 -.24L1.47 -.09L1.9 -.04L1.4 .03L1.53 .19Z','#fff4b2');
+    }
+    ctx.restore();
+  }
   function gentleman(ctx,side) {
     const t={mid:'#812440',main:'#cf4865'};
     oval(ctx,0,0,1,1,'#19182b',ink,.07);
@@ -310,6 +347,8 @@ const Art = (() => {
       wanderer(ctx, side);
     } else if (kind === 'doorMan') {
       gentleman(ctx,side);
+    } else if (kind==='commando') {
+      commando(ctx);
     } else if (kind === 'lastKnight') {
       knight(ctx,side,time);
     } else if (kind === 'majorJoe') {
@@ -451,8 +490,14 @@ const Art = (() => {
       littleBoy(ctx);
       ctx.restore();
     }
-    if (kind==='doorMan') ctx.translate(0,.08);
+    if (kind==='commando' || kind==='doorMan') ctx.translate(0,.08);
     body(ctx, kind, side, time, side === 1);
+    if (kind==='commando') {
+      ctx.scale(side ? -1 : 1,1);
+      ctx.translate(.94,.37);
+      ctx.rotate(-.35+.03*Math.sin(time*3));
+      sidearm(ctx);
+    }
     if (kind==='doorMan') {
       ctx.scale(side ? -1 : 1,1);
       cane(ctx,1.02,.14,1.32+.035*Math.sin(time*2),.98);
@@ -474,6 +519,6 @@ const Art = (() => {
     }
     ctx.restore();
   }
-  return { palette, cane, greatsword, trefoil, littleBoy, oval, glow, path, portrait, body, sword, rifle, wounds, alloy, pod };
+  return { palette, sidearm, cane, greatsword, trefoil, littleBoy, oval, glow, path, portrait, body, sword, rifle, wounds, alloy, pod };
 })();
 if (typeof module !== 'undefined') module.exports = Art;
