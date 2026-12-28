@@ -517,9 +517,35 @@ const Combat = (() => {
     const y=Math.max(0,Math.abs(f.y-d.y)-doorHeight/2);
     return x*x+y*y<=radius*radius+1e-9;
   }
+  function doorPosition(m,f) {
+    // A placement can fall during an ordinary visit. Keep every portal visible,
+    // even if both players have built doors along the same path.
+    const occupied=m.fighters.flatMap(t=>t.doors ?? []);
+    const origin={x:f.x,y:Math.min(size-doorHeight/2,Math.max(doorHeight/2,f.y))};
+    for (const [spacing,height] of [[.8,1.8],[.5,doorHeight]]) {
+      let best, closest=Infinity;
+      const consider=(x,y)=>{
+        if (x<radius || x>size-radius || y<doorHeight/2 || y>size-doorHeight/2) return;
+        const dist=(x-origin.x)**2+(y-origin.y)**2;
+        if (dist>=closest || occupied.some(d=>Math.abs(d.x-x)<spacing-1e-9 && Math.abs(d.y-y)<height-1e-9)) return;
+        best={x,y};
+        closest=dist;
+      };
+      consider(origin.x,origin.y);
+      if (best) return best;
+      // The closest free point sits on one or two existing clearance boundaries.
+      const xs=[origin.x], ys=[origin.y];
+      for (const d of occupied) {
+        xs.push(d.x-spacing,d.x+spacing);
+        ys.push(d.y-height,d.y+height);
+      }
+      for (const x of xs) for (const y of ys) consider(x,y);
+      if (best) return best;
+    }
+    return origin;
+  }
   function placeDoor(m,f) {
-    const y=Math.min(size-doorHeight/2,Math.max(doorHeight/2,f.y));
-    f.doors.push({x:f.x,y,placed:m.time,blocked:false,fresh:true});
+    f.doors.push({...doorPosition(m,f),placed:m.time,blocked:false,fresh:true});
     f.door=doorDelay;
     notifySkill(m,f,'문');
   }

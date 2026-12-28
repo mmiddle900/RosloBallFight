@@ -198,3 +198,18 @@ test('Sabotage retains protection on its last stab for either player slot',()=>{
     assert.equal(f.hp,1815);
   }
 });
+test('Placement during a heal finds a distinct spot even at a corner with opposing doors',()=>{
+  const {m,f,t}=setup('doorMan');
+  Object.assign(f,{x:.5,y:.75,door:step*2,dx:0,dy:1});
+  f.doors.push(door(.5,.75));
+  t.doors.push(door(1.3,.75));
+  advance(m,step*2);
+  assert.ok(f.inside);
+  assert.equal(f.doors.length,2);
+  const d=f.doors[1];
+  assert.ok(d.x>=.5 && d.x<=9.5 && d.y>=.75 && d.y<=9.25);
+  for (const prev of [f.doors[0],t.doors[0]]) {
+    assert.ok(Math.abs(prev.x-d.x)>=doorWidth || Math.abs(prev.y-d.y)>=doorHeight);
+  }
+  assert.equal(f.door,3);
+});
