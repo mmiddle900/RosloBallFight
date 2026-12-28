@@ -90,3 +90,29 @@ test('Start operation at 60 s gives exactly ten fast attacks then normal cooldow
   advance(m,step);
   assert.equal(hp-t.hp,825);
 });
+
+test('Overlapping insertions share one barrage effect',()=>{
+  const m=create('commando','commando');
+  advance(m,3);
+  assert.equal(m.fx.filter(e=>e.type==='barrage').length,1);
+  assert.ok(m.fighters.every(f=>f.bombarded && hidden(f)));
+  advance(m,2);
+  assert.ok(m.fighters.every(f=>!hidden(f) && f.hp===2000));
+  assert.ok(!m.fx.some(e=>e.type==='barrage'));
+});
+
+test('Burst counter excludes the prior shot and counts both pistol and knife hits',()=>{
+  const {m,f,t}=setup();
+  advance(m,6.1);
+  assert.equal(t.maxHp-t.hp,35);
+  f.operation=step;
+  advance(m,.57);
+  t.x=7;
+  advance(m,.5);
+  const tally=m.fx.filter(e=>e.type==='damage' && e.rapid);
+  assert.equal(tally.length,1);
+  assert.equal(tally[0].count,10);
+  assert.equal(tally[0].total,5*35+5*75);
+  assert.equal(t.maxHp-t.hp,35+tally[0].total);
+  assert.equal(m.fx.find(e=>e.type==='notice' && e.name==='코만도 훈련').count,10);
+});

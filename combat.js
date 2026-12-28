@@ -201,8 +201,21 @@ const Combat = (() => {
     }
     const heavy = amount >= 300;
     if (!light) effect(m, 'impact', target, 0.31, { heavy });
-    const numberLife = light ? .38 : .87;
-    effect(m, 'damage', target, numberLife, { amount, light, group, count: 1 });
+    // Accumulate only the floating label. Every shot still resolves independently.
+    const rapid = source?.rapid || source?.attack?.rapid;
+    const tally = rapid && m.fx.find(e=>e.type==='damage' && e.rapid && e.side===target.side);
+    if (tally) {
+      tally.total+=amount;
+      tally.count++;
+      tally.age=0;
+      tally.x=target.x;
+      tally.y=target.y;
+    } else {
+      const numberLife = light ? .38 : .87;
+      const data={ amount, light, group, count:1 };
+      if (rapid) { data.rapid=true; data.total=amount; }
+      effect(m, 'damage', target, numberLife, data);
+    }
     // Normal basic attacks do not pause the simulation; only heavy hits use hitstop.
     m.stop = Math.max(m.stop, heavy ? 0.12 : 0);
     m.shake = Math.max(m.shake, heavy ? 0.26 : light ? .022 : 0.16);
@@ -1134,13 +1147,14 @@ const Combat = (() => {
         if (foe(f,t) && Math.min(Math.abs(t.x-t.y), Math.abs(t.x+t.y-size))<=Math.SQRT2+1e-9)
           damage(m,t,200,{x:size/2,y:size/2,side:f.side});
       }
-      for (let i=0;i<=10;i++) for (const y of (i===5 ? [5] : [i,10-i]))
-        effectAt(m,'explosion',i,y,f.side,.58,{radius:.95});
+      // One visual for the whole X, including simultaneous insertions.
+      if (!m.fx.some(e=>e.type==='barrage')) effect(m,'barrage',f,.73);
     }
     if (f.pending && !f.radio) {
       for (const item of f.pending) {
         if (item.mine && m.supplies.filter(s=>s.mine).length>=3)
           m.supplies.splice(m.supplies.findIndex(s=>s.mine),1);
+        item.landed=m.time;
         m.supplies.push(item);
       }
       f.pending=null;
@@ -1166,7 +1180,7 @@ const Combat = (() => {
       const item=m.supplies[i], owner=m.fighters[item.side];
       if(item.mine){
         if(!m.fighters.some(t=>foe(owner,t) && distance(t,item)<=radius+.3)) continue;
-        effect(m,'explosion',item,.62,{radius:2});
+        effect(m,'explosion',item,.62,{radius:2,mine:true});
         attackRange(m,item,'blast',{reach:2,angle:0});
         sound(m,'explosion',item);
         for(const t of m.fighters) if(foe(owner,t) && distance(t,item)<=2) damage(m,t,200,item);
@@ -1186,6 +1200,8 @@ const Combat = (() => {
       f.operation=60;
       f.burst=10;
       f.training=Math.min(f.training,.1);
+      // A regular shot less than a second ago must not count as burst shot 1.
+      m.fx=m.fx.filter(e=>!(e.type==='notice' && e.side===f.side && e.name==='코만도 훈련'));
       notifySkill(m,f,'작전 개시');
     }
     if (!f.drop) callDrop(m,f);
@@ -1194,7 +1210,7 @@ const Combat = (() => {
     if (!target) return;
     const angle=direction(f,target), reach=distance(f,target);
     const knife=reach<=3+1e-9;
-    f.attack={type:knife?'knife':'pistol',angle,reach,age:0,duration:f.burst ? .1 : .22};
+    f.attack={type:knife?'knife':'pistol',angle,reach,age:0,rapid:f.burst>0,duration:f.burst ? .1 : .22};
     if(f.burst) f.burst--;
     f.training=f.burst ? .1 : 1;
     notifySkill(m,f,'코만도 훈련',knife?75:35);
@@ -1202,8 +1218,9 @@ const Combat = (() => {
       if(damage(m,target,75,f)) target.rooted=1;
       sound(m,'thrust',f);
     } else {
+      effectAt(m,'brass',f.x+.57*Math.cos(angle),f.y+.57*Math.sin(angle),f.side,.26,{angle});
       launch(m,{type:'bullet',side:f.side,x:f.x,y:f.y,origin:{x:f.x,y:f.y},angle,
-        vx:80*Math.cos(angle),vy:80*Math.sin(angle),life:.2,damage:35,pistol:true});
+        vx:80*Math.cos(angle),vy:80*Math.sin(angle),life:.2,damage:35,pistol:true,rapid:f.attack.rapid});
       sound(m,'rifle',f);
     }
   }

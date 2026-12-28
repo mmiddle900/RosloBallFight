@@ -76,7 +76,7 @@
       title.append(name, english);
       item.append(title, value);
       row.append(item);
-      return {key, value};
+      return {key, value, item};
     });
   }
   const pad = n => String(Math.floor(n)).padStart(2,'0');
@@ -91,7 +91,7 @@
         panel.querySelector('i').style.width = f.hp / f.maxHp * 100 + '%';
       }
       let skill = '';
-      for (const {key,value} of timers[f.side]) {
+      for (const {key,value,item} of timers[f.side]) {
         const tenths = Math.ceil(f[key]*10 - 1e-8);
         let label = tenths > 0 ? (tenths/10).toFixed(1)+'초' : '준비';
         const podsOff = key==='pods' && !f.salvo && !Combat.podsScheduled(f);
@@ -100,6 +100,8 @@
         if (key==='training' && f.inbound) label='진입 전';
         if (key==='drop' && f.radio) label='무전 중';
         if (key==='operation' && f.burst) label=f.burst+'회';
+        if (key==='drop') item.classList.toggle('active',f.radio>0);
+        if (key==='operation') item.classList.toggle('active',f.burst>0);
         if (key==='door' && f.doors.length>=Combat.doorLimit) label=Combat.doorLimit+'/'+Combat.doorLimit;
         else if (suspended) label='중지';
         if (key==='sabotage' && f.inside?.visited) label='활성';

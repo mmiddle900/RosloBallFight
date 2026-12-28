@@ -330,3 +330,27 @@ h2::after { transform: scaleX(-1); }
   margin-inline:auto;
   translate:min(0px, 49vw - 57.5%) 0;
 }
+
+/* Reserve enough room for both words of Commando training on small screens. */
+.player[data-kind="commando"] .cooldowns div {
+  background: #141f28f2;
+  box-shadow: inset 0 -2px #42585b;
+  justify-content: flex-start;
+}
+.player[data-kind="commando"] .cooldowns strong { margin-top:auto; }
+.player[data-kind="commando"] .action { color:#b7e3d8; font-variant-numeric:tabular-nums; }
+.player[data-kind="commando"] .cooldowns .active {
+  color:#9bffcf;
+  box-shadow:inset 0 -2px currentColor;
+  background:#193630;
+}
+.player[data-kind="commando"] .cooldowns .active:last-child {
+  color:#ffc27b;
+  background:#38291e;
+}
+.player[data-kind="commando"] .active strong { color:inherit; }
+@container (max-width: 540px) {
+  .player[data-kind="commando"] .cooldowns div:first-child { flex-grow:1.32; }
+  .player[data-kind="commando"] .skill-name small { font-size:clamp(8px,2.25cqw,10px); letter-spacing:-.02em; }
+  .player[data-kind="commando"] .action { font-size:clamp(10px,3.05cqw,14px); }
+}

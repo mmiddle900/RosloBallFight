@@ -5,6 +5,7 @@ const Arena = (() => {
   const edgeCtx = edge.getContext('2d');
   const { palette, glow, path, oval, body, sword, rifle, wounds } = Art;
   const unit = canvas.width / Combat.size;
+  const commando = CommandoFX(ctx);
   const pi = Math.PI;
   const limit = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
   const swing = age => Math.min(1, .42 + age * 5.8) * 2 * Combat.halfArc - Combat.halfArc;
@@ -435,121 +436,6 @@ const Arena = (() => {
     Art.cane(ctx,grip/.66,0,0,(tip-grip)/.66);
     ctx.restore();
   }
-  function commandoGear(f,opponent) {
-    ctx.save();
-    const a=f.attack;
-    if(f.radio) {
-      ctx.translate(.82,-.28);
-      ctx.rotate(-.19);
-      path(ctx,'M-.2 -.42V-1.03M.13 -.4V-.54',null,'#a4b1b7',.07);
-      path(ctx,'M-.31 -.43H.28V.52H-.31Z','#253432','#9baa97',.046);
-      path(ctx,'M-.21 -.29H.17V-.09H-.21Z','#9cff76');
-      path(ctx,'M-.17 .04H.15M-.17 .14H.15',null,'#889697',.04);
-      oval(ctx,-.15,.39,.27,.21,'#56664b','#10181a',.04);
-      for(let i=0;i<3;i++) {
-        ctx.globalAlpha=(3*f.radio+i/3)%1;
-        ctx.beginPath();ctx.arc(-.2,-1.03,.26+i*.26,-1.12,.23);
-        ctx.strokeStyle='#80ffd8';ctx.lineWidth=.07;ctx.stroke();
-      }
-    } else {
-      const angle=a?.angle ?? (Combat.hidden(opponent)?Combat.facing(f):Combat.direction(f,opponent));
-      ctx.rotate(angle);
-      if(Math.cos(angle)<0) ctx.scale(1,-1);
-      if(a?.type==='knife') {
-        const thrust=1-Math.pow(a.age/a.duration,2);
-        const end=1.65+Math.max(0,2*a.reach-1.65)*thrust;
-        ctx.fillStyle='#b3eaff77';ctx.fillRect(.6,-.06,end-.6,.12);
-        ctx.translate(end-1.18,0);
-        path(ctx,'M0 -.17L.85 -.12L1.18 0L.71 .12H0Z','#96bbcc','#203644',.04);
-        path(ctx,'M0 .03L1.18 0L.71 .12H0Z','#f4ffff');
-        path(ctx,'M0 -.28V.27',null,'#7b885e',.1);
-        oval(ctx,-.23,0,.24,.21,'#4e5e42','#101715',.05);
-      } else {
-        ctx.translate(.94,.1);
-        Art.sidearm(ctx,a?Math.max(0,1-a.age/.1):0);
-      }
-    }
-    ctx.restore();
-  }
-
-  function supply(item,time,x=item.x,y=item.y) {
-    ctx.save();ctx.translate(x,y);
-    oval(ctx,0,.19,.36,.12,'#000a');
-    if(item.mine) {
-      oval(ctx,0,.05,.33,.23,'#303a31','#bac3ab',.024);
-      oval(ctx,0,-.04,.29,.18,'#677157','#1d241d',.04);
-      oval(ctx,0,-.07,.17,.11,'#202825');
-      glow(ctx,0,-.09,.16+.05*Math.cos(time*12),'#ff3131ed');
-      oval(ctx,0,-.09,.063,.049,'#ff6854');
-    } else {
-      path(ctx,'M-.13 -.21V-.31H.13V-.21',null,'#d8e8df',.055);
-      path(ctx,'M-.3 -.22H.3V.22H-.3Z','#218c63','#c1ffe6',.035);
-      path(ctx,'M-.15 0H.15M0 -.15V.15',null,'white',.105);
-    }
-    ctx.restore();
-  }
-
-  function helicopter(x,y,time) {
-    ctx.save();ctx.translate(x,y);
-    const rotor=time*43;
-    path(ctx,'M-.51 .26L-.65 .56M.51 .26L.61 .56M-.93 .56H.88L1.06 .46M0 -.37V-.73',null,'#b2bbb5',.058);
-    path(ctx,'M-.73 .1L-2.02 -.22L-2.27 -.86H-2L-1.76 -.44L-.54 -.32Z','#5c694d','#a3b09b',.032);
-    path(ctx,'M-1.43 -.39L-1.54 -.12M-1.25 -.37L-1.36 -.08',null,'#dab868',.06);
-    path(ctx,'M-.92 -.02L-.67 -.43L-.34 -.54H.29Q.95 -.48 1.23 .09Q1.25 .38 .74 .39H-.48Z','#59674e','#a2b396',.035);
-    path(ctx,'M.26 -.42Q.86 -.4 1.11 .05H.31Z','#173445','#8dc6d3',.03);
-    path(ctx,'M.52 -.36L.72 .05H.86L.64 -.33Z','#73aec5');
-    path(ctx,'M-.53 -.35H.12V.35H-.53Z','#111c20','#354435',.052);
-    path(ctx,'M-.48 .31H.08M.52 .23H.9',null,'#d4ba6d',.052);
-    oval(ctx,0,-.72,1.84,.075,'#d7e7e540');
-    ctx.fillStyle='#bdc8c5';
-    const span=1.94*Math.cos(rotor);
-    ctx.fillRect(-span,-.75,2*span,.055);
-    ctx.translate(-2,-.41);ctx.rotate(rotor*1.7);
-    ctx.fillRect(-.38,-.03,.76,.06);ctx.fillRect(-.03,-.38,.06,.76);
-    oval(ctx,0,0,.073,.073,'#ff6242');
-    ctx.restore();
-  }
-
-  function airSupport(m) {
-    const t=m.time, crew=m.fighters.filter(f=>f.kind==='commando');
-    if(crew.length && t>=3.35 && t<5.7) {
-      const x=5-8*Math.max(0,(4.1-t)/.75)**2+8*Math.max(0,(t-5)/.7)**2;
-      const y=2+.05*Math.sin(t*12);
-      if(t>=4.1 && t<5) crew.forEach((f,i)=>{
-        const p=(t-4.1)/.9, offset=(i-(crew.length-1)/2)*.86;
-        ctx.save();ctx.translate(5+offset*(1-p),y);
-        ctx.fillStyle='#b7b399';ctx.fillRect(-.022,0,.044,(5-y)*Math.min(1,p*2));
-        ctx.translate(0,(5-y)*p);ctx.scale(.5,.5);
-        body(ctx,'commando',f.side,t,!!i,0);
-        ctx.restore();
-      });
-      helicopter(x,y,t);
-    }
-    for(const f of crew) if(f.pending) {
-      const p=1-f.radio, x=5+7.7*(2*p-1)**3, y=1.48+.24*Math.sin(t*6);
-      for(const item of f.pending) {
-        oval(ctx,item.x,item.y,.36,.23,null,'#b1eace95',.023);
-        const q=limit((p-.28)/.72,0,1);
-        if(q) supply(item,t,x+(item.x-x)*q,y+.23+(item.y-y-.23)*q*q);
-      }
-      helicopter(x,y,t);
-    }
-  }
-
-  function dropZone(m) {
-    if(m.time<3 && m.fighters.some(f=>f.inbound)) {
-      for(const angle of [-pi/4,pi/4]) {
-        ctx.save();ctx.translate(5,5);ctx.rotate(angle);
-        ctx.fillStyle='#ff382522';ctx.fillRect(-8,-1,16,2);
-        ctx.strokeStyle='#ff715398';ctx.lineWidth=.026;ctx.setLineDash([.22,.12]);
-        ctx.lineDashOffset=-m.time;ctx.strokeRect(-8,-1,16,2);
-        for(const sign of [-1,1]) glow(ctx,sign*7*(1-m.time/3),0,.56,'#ff573abb');
-        ctx.restore();
-      }
-    }
-    for(const item of m.supplies) supply(item,m.time);
-  }
-
   function character(f, m) {
     if(f.inbound) return;
     if (!f.hp) return;
@@ -557,7 +443,7 @@ const Arena = (() => {
     const combo=m.combo?.attackers.includes(f);
     ctx.save();
     ctx.translate(f.x,f.y);
-    if(f.rooted) oval(ctx,0,0,.59,.59,null,"#9ddfff",.048);
+    if(f.rooted) commando.immobilized(f.rooted);
     if(f.smoke) {
       cloud(m.time,1.6,f.side);
       if (!f.used) oval(ctx,0,0,Combat.mistRadius,Combat.mistRadius,'#cfdeef12','#cfdeef63',.016);
@@ -577,7 +463,7 @@ const Arena = (() => {
     if (f.kind==='robot333') robotGear(f,m);
     body(ctx,f.kind,f.side,m.time,flip,f.flash/.12);
     wounds(ctx, f.wounds, m.time);
-    if(f.kind==='commando') commandoGear(f,opponent);
+    if(f.kind==='commando') commando.gear(f,opponent,flip);
     else if(f.kind==='doorMan') {
       if (f.attack?.type==='cane') caneThrust(f.attack);
       else {
@@ -733,8 +619,9 @@ const Arena = (() => {
     } else if (p.type === 'bullet') {
       ctx.rotate(p.angle);
       const travel = Math.hypot(p.x-p.origin.x,p.y-p.origin.y);
-      if (p.pistol || travel >= .86) {
-        ctx.scale(p.pistol?Math.min(1.6,travel*.85):Math.min(1,travel-.7),1);
+      if (p.pistol) commando.tracer(travel);
+      else if (travel >= .86) {
+        ctx.scale(Math.min(1,travel-.7),1);
         glow(ctx,0,0,.18,'#ffb93985');
         path(ctx,'M-1.14 0L-.04 -.052L.12 0L-.04 .052Z','#ff9629');
         path(ctx,'M-.84 0L0 -.028L.12 0L0 .028Z','#fffaca');
@@ -1013,8 +900,14 @@ const Arena = (() => {
     ctx.save();
     ctx.setTransform(1,0,0,1,0,0);
     ctx.globalAlpha=limit((1-p)*2.8,0,1);
-    const hits = e.count>1 ? '×'+e.count : '';
-    textAt('−'+e.amount+hits,hits ? limit(x,.58,9.42) : x,limit(y,.4,9.6),size,heavy?'#ffae52':'#fff5b7');
+    if (e.rapid) {
+      const cx=limit(x,1.55,8.45),cy=limit(y,.4,9.6);
+      textAt('−'+Number(e.total.toFixed(2)),cx-.44,cy,.5+pop*.07,'#ffb963');
+      textAt(e.count+'연타',cx+.85,cy,.315,'#d4faff');
+    } else {
+      const hits = e.count>1 ? '×'+e.count : '';
+      textAt('−'+e.amount+hits,hits ? limit(x,.58,9.42) : x,limit(y,.4,9.6),size,heavy?'#ffae52':'#fff5b7');
+    }
     ctx.restore();
   }
   function parryImpact(e,p) {
@@ -1120,7 +1013,10 @@ const Arena = (() => {
       ctx.stroke();
     }
     if(e.type==='thrust') thrust(e,p,color);
-    if(e.type==='explosion') explosion(e,p);
+    if(e.type==='explosion') {
+      explosion(e,p);
+      if(e.mine) commando.fragments(p);
+    }
     if(e.type==='manhattan') manhattanCloud(p);
     if(e.type==='rush') rush(e,p);
     if(e.type==='brass') brass(e,p);
@@ -1163,7 +1059,7 @@ const Arena = (() => {
       ctx.fillRect(i,0,1/unit,10);
       ctx.fillRect(0,i,10,1/unit);
     }
-    dropZone(m);
+    commando.ground(m);
     for(const z of m.zones) radiationZone(z);
     for(const f of m.fighters) if (f.doors && f.hp) doorField(f,m.time);
     for(const e of m.fx) if (e.type==='doorJump') effect(e);
@@ -1171,6 +1067,7 @@ const Arena = (() => {
     for(const f of m.fighters) if (f.knight && f.hp) knightRange(f,m);
     for(const f of m.fighters) if (Combat.guarding(f) && f.hp) parryZone(f);
     for(const f of m.fighters) if (f.shield && f.hp) tacticalShield(f,m.time);
+    commando.airSupport(m);
     for(const p of m.projectiles) projectile(p);
     for (const f of m.fighters) if (f.hp && f.push?.ticks) {
       ctx.save();
@@ -1181,7 +1078,6 @@ const Arena = (() => {
       ctx.restore();
     }
     for(const f of m.fighters) character(f,m);
-    airSupport(m);
     for(const e of m.fx) if (e.type==='caneSwing') effect(e);
     for(const e of m.fx) if(['impact','cut','brass','spark','stormBlock','waveAfterimage','bayonetHit','parry','manhattan'].includes(e.type)) effect(e);
     for(const f of m.fighters) {
@@ -1189,6 +1085,7 @@ const Arena = (() => {
       const left=limit(f.x-.55,.03,8.87);
       let y=(f.kind==='samurai' || f.kind==='lastKnight') ? f.y-1.12 : f.kind==='majorJoe' ? f.y-.87 : f.y>.77 ? f.y-.71 : f.y+.62;
       if (f.kind==='doorMan') y=f.y-1.04;
+      if (f.kind==='commando') y=f.y>1.07 ? f.y-.88 : f.y+.68;
       if (f.kind==='robot333' && (f.shield || f.salvo || (Combat.podsScheduled(f) && f.pods<.22))) {
         const gap=f.shield ? .96 : 1.24;
         y=f.y>gap+.03 ? f.y-gap : f.y+gap-.07;
@@ -1198,12 +1095,14 @@ const Arena = (() => {
       ctx.fillRect(left,y,1.1,.067);
       ctx.fillStyle=palette.health;
       ctx.fillRect(left,y,1.1*f.hp/f.maxHp,.067);
+      if(f.burst) commando.rapid(f,left,y);
     }
     ctx.restore();
     for(const e of m.fx) if(e.type==='damage'||e.type==='heal') effect(e);
     for(const e of m.fx) if(e.type==='kitPickup') {
-      ctx.save();ctx.resetTransform();ctx.globalAlpha=1-e.age/e.life;
-      textAt('CD −25%',limit(e.x,1,9),Math.max(.4,e.y-1-e.age),.35,'#76ffba');
+      commando.pickup(e);
+      ctx.save();ctx.resetTransform();ctx.globalAlpha=limit((e.life-e.age)*4,0,1);
+      textAt('작전 개시 −25%',limit(e.x,1.52,8.48),e.y<2?e.y+1.46-e.age*.48:e.y-1.19-e.age*.58,.36,'#76ffba');
       ctx.restore();
     }
     // Continue only the gauge beyond the right wall, in the same world coordinates.
