@@ -265,7 +265,9 @@ const Art = (() => {
     oval(ctx,0,0,1,1,'#19182b',ink,.07);
     oval(ctx,0,0,.96,.96,'#d9ac77');
     oval(ctx,.04,-.045,.9,.9,'#fff1ca');
-    for(const x of [-.19,.42]) oval(ctx,x,-.065,.061,.136,ink);
+    oval(ctx,-.23,-.025,.27,.27,'#b5e5f9',ink,.096);
+    oval(ctx,-.23,-.025,.27,.27,null,'#f7ca68',.05);
+    path(ctx,'M-.405 -.048L-.26 -.193 M-.36 .035L-.275 -.05',null,'#fff',.044);
     ctx.save();
     ctx.translate(-.05,-.51);
     ctx.rotate(-.095);
