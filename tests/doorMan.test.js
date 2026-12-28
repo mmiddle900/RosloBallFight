@@ -219,7 +219,7 @@ test('Placement during a heal finds a distinct spot even at a corner with opposi
   const d=f.doors[1];
   assert.ok(d.x>=.5 && d.x<=9.5 && d.y>=.75 && d.y<=9.25);
   for (const prev of [f.doors[0],t.doors[0]]) {
-    assert.ok(Math.abs(prev.x-d.x)>=doorWidth || Math.abs(prev.y-d.y)>=doorHeight);
+    assert.ok(Math.hypot(prev.x-d.x,prev.y-d.y)>=2.5);
   }
   assert.equal(f.door,3);
 });
@@ -236,4 +236,23 @@ test('Sabotage skips cooling doors and starts each cooldown on departure',()=>{
   advance(m,1.5);
   assert.equal(f.inside,null);
   assert.equal(f.doors[2].reopenAt,m.time+3);
+});
+test('New doors maintain radial spacing even between two rival doors',()=>{
+  const {m,f,t}=setup('doorMan');
+  Object.assign(f,{x:5,y:5,door:0,slowPct:100,slowTicks:10});
+  t.doors=[door(3),door(7)];
+  advance(m,step);
+  const d=f.doors[0];
+  assert.ok(Math.abs(d.x-5)<1e-6 && Math.abs(Math.abs(d.y-5)-1.5)<1e-6);
+  for (const other of t.doors) assert.ok(Math.hypot(d.x-other.x,d.y-other.y)>=2.5);
+});
+test('A fully covered board defers construction instead of overlapping',()=>{
+  const {m,f,t}=setup('doorMan');
+  const grid=[2,5,8].flatMap(x=>[2,5,8].map(y=>door(x,y)));
+  f.doors=grid.slice(0,4);
+  t.doors=grid.slice(4);
+  f.door=0;
+  advance(m,step);
+  assert.equal(f.doors.length,4);
+  assert.equal(f.door,3);
 });

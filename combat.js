@@ -13,7 +13,7 @@ const Combat = (() => {
   const cleaveDepth = 3;
   const knightPrepTicks = Math.round(.5 / step);
   const daggerCooldown = 3;
-  const doorLimit=5, doorWidth=.7, doorHeight=1.5, doorDelay=3;
+  const doorLimit=5, doorSpacing=2.5, doorWidth=.7, doorHeight=1.5, doorDelay=3;
   const caneWidth=1.25, caneLength=4, sabotageRadius=3;
   const visitTicks=Math.round(1.5/step), caneDuration=.28;
   const daggerSlowPct = 6;
@@ -517,34 +517,49 @@ const Combat = (() => {
     return x*x+y*y<=radius*radius+1e-9;
   }
   function doorPosition(m,f) {
-    // A placement can fall during an ordinary visit. Keep every portal visible,
-    // even if both players have built doors along the same path.
     const occupied=m.fighters.flatMap(t=>t.doors ?? []);
-    const origin={x:f.x,y:Math.min(size-doorHeight/2,Math.max(doorHeight/2,f.y))};
-    for (const [spacing,height] of [[.8,1.8],[doorWidth,doorHeight]]) {
-      let best, closest=Infinity;
-      const consider=(x,y)=>{
-        if (x<radius || x>size-radius || y<doorHeight/2 || y>size-doorHeight/2) return;
-        const dist=(x-origin.x)**2+(y-origin.y)**2;
-        if (dist>=closest || occupied.some(d=>Math.abs(d.x-x)<spacing-1e-9 && Math.abs(d.y-y)<height-1e-9)) return;
-        best={x,y};
-        closest=dist;
-      };
-      consider(origin.x,origin.y);
-      if (best) return best;
-      // The closest free point sits on one or two existing clearance boundaries.
-      const xs=[origin.x], ys=[origin.y];
-      for (const d of occupied) {
-        xs.push(d.x-spacing,d.x+spacing);
-        ys.push(d.y-height,d.y+height);
-      }
-      for (const x of xs) for (const y of ys) consider(x,y);
-      if (best) return best;
+    const xs=[radius,size-radius], ys=[doorHeight/2,size-doorHeight/2];
+    const origin={x:f.x,y:Math.min(ys[1],Math.max(ys[0],f.y))};
+    let best, closest=Infinity;
+    function consider(x,y) {
+      if (x<xs[0] || x>xs[1] || y<ys[0] || y>ys[1]) return;
+      const dist=(x-origin.x)**2+(y-origin.y)**2;
+      if (dist>=closest || occupied.some(d=>(d.x-x)**2+(d.y-y)**2<doorSpacing**2)) return;
+      best={x,y};
+      closest=dist;
     }
-    return origin;
+    consider(origin.x,origin.y);
+    if (best) return best;
+    // Project onto each exclusion circle and check where arcs meet walls or other arcs.
+    const r=doorSpacing+1e-9;
+    for (const x of xs) for (const y of ys) consider(x,y);
+    for (const [i,d] of occupied.entries()) {
+      const a=Math.atan2(origin.y-d.y,origin.x-d.x);
+      consider(d.x+r*Math.cos(a),d.y+r*Math.sin(a));
+      for (const sign of [-1,1]) {
+        for (const x of xs) if (Math.abs(x-d.x)<=r)
+          consider(x,d.y+sign*Math.sqrt(r*r-(x-d.x)**2));
+        for (const y of ys) if (Math.abs(y-d.y)<=r)
+          consider(d.x+sign*Math.sqrt(r*r-(y-d.y)**2),y);
+      }
+      for (let j=0;j<i;j++) {
+        const dx=occupied[j].x-d.x, dy=occupied[j].y-d.y;
+        const len=Math.hypot(dx,dy);
+        if (!len || len>2*r) continue;
+        const k=Math.sqrt(r*r-len*len/4)/len;
+        for (const sign of [-1,1])
+          consider(d.x+dx/2-sign*dy*k,d.y+dy/2+sign*dx*k);
+      }
+    }
+    return best;
   }
   function placeDoor(m,f) {
-    f.doors.push({...doorPosition(m,f),placed:m.time,blocked:false,fresh:true});
+    const position=doorPosition(m,f);
+    if (!position) {
+      f.door=doorDelay;
+      return;
+    }
+    f.doors.push({...position,placed:m.time,blocked:false,fresh:true});
     f.door=doorDelay;
     notifySkill(m,f,'문');
   }
