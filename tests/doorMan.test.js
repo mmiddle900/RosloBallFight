@@ -23,7 +23,7 @@ test('Door Man starts at full HP, lays a door on each 3s beat and waits for a ta
   advance(m,step);
   assert.deepEqual([f.doors[0].x,f.doors[0].y],[f.x,f.y]);
   assert.deepEqual(notices(m),['Door']);
-  f.x=4;
+  f.x=4.5;
   advance(m,3);
   assert.equal(f.doors.length,2);
   assert.equal(f.inside,null);
@@ -208,20 +208,15 @@ test('Sabotage retains protection on its last swing for either player slot',()=>
     assert.equal(f.hp,1815);
   }
 });
-test('Placement during a heal finds a distinct spot even at a corner with opposing doors',()=>{
+test('Construction stays ready while healing inside a corner door',()=>{
   const {m,f,t}=setup('doorMan');
   Object.assign(f,{x:.5,y:.75,door:step*2,dx:0,dy:1});
   f.doors.push(door(.5,.75));
   t.doors.push(door(1.3,.75));
   advance(m,step*2);
   assert.ok(f.inside);
-  assert.equal(f.doors.length,2);
-  const d=f.doors[1];
-  assert.ok(d.x>=.5 && d.x<=9.5 && d.y>=.75 && d.y<=9.25);
-  for (const prev of [f.doors[0],t.doors[0]]) {
-    assert.ok(Math.hypot(prev.x-d.x,prev.y-d.y)>=2.5);
-  }
-  assert.equal(f.door,3);
+  assert.equal(f.doors.length,1);
+  assert.equal(f.door,0);
 });
 test('Sabotage skips cooling doors and starts each cooldown on departure',()=>{
   const {m,f,t}=setup();
@@ -237,22 +232,33 @@ test('Sabotage skips cooling doors and starts each cooldown on departure',()=>{
   assert.equal(f.inside,null);
   assert.equal(f.doors[2].reopenAt,m.time+3);
 });
-test('New doors maintain radial spacing even between two rival doors',()=>{
+test('Wait in place until exactly 2.5 cells from both rival doors, then build immediately',()=>{
   const {m,f,t}=setup('doorMan');
-  Object.assign(f,{x:5,y:5,door:0,slowPct:100,slowTicks:10});
+  Object.assign(f,{x:5,y:5,door:0,slowPct:100,slowTicks:100});
   t.doors=[door(3),door(7)];
+  advance(m,.25);
+  assert.equal(f.doors.length,0);
+  assert.equal(f.door,0);
+  assert.deepEqual(notices(m),[]);
+  f.y=6.5;
   advance(m,step);
-  const d=f.doors[0];
-  assert.ok(Math.abs(d.x-5)<1e-6 && Math.abs(Math.abs(d.y-5)-1.5)<1e-6);
-  for (const other of t.doors) assert.ok(Math.hypot(d.x-other.x,d.y-other.y)>=2.5);
-});
-test('A fully covered board defers construction instead of overlapping',()=>{
-  const {m,f,t}=setup('doorMan');
-  const grid=[2,5,8].flatMap(x=>[2,5,8].map(y=>door(x,y)));
-  f.doors=grid.slice(0,4);
-  t.doors=grid.slice(4);
-  f.door=0;
-  advance(m,step);
-  assert.equal(f.doors.length,4);
+  assert.equal(f.doors.length,1);
+  assert.deepEqual([f.doors[0].x,f.doors[0].y],[f.x,f.y]);
   assert.equal(f.door,3);
+});
+test('Never offset a door at the wall or near an own door',()=>{
+  const {m,f}=setup();
+  Object.assign(f,{y:.5,door:0,slowPct:100,slowTicks:10});
+  advance(m,step);
+  assert.equal(f.doors.length,0);
+  f.y=.75;
+  advance(m,step);
+  assert.equal(f.doors[0].y,.75);
+  f.door=0;
+  f.x=4.499;
+  advance(m,step);
+  assert.equal(f.doors.length,1);
+  f.x=4.5;
+  advance(m,step);
+  assert.equal(f.doors[1].x,4.5);
 });

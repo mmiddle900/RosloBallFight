@@ -516,50 +516,13 @@ const Combat = (() => {
     const y=Math.max(0,Math.abs(f.y-d.y)-doorHeight/2);
     return x*x+y*y<=radius*radius+1e-9;
   }
-  function doorPosition(m,f) {
-    const occupied=m.fighters.flatMap(t=>t.doors ?? []);
-    const xs=[radius,size-radius], ys=[doorHeight/2,size-doorHeight/2];
-    const origin={x:f.x,y:Math.min(ys[1],Math.max(ys[0],f.y))};
-    let best, closest=Infinity;
-    function consider(x,y) {
-      if (x<xs[0] || x>xs[1] || y<ys[0] || y>ys[1]) return;
-      const dist=(x-origin.x)**2+(y-origin.y)**2;
-      if (dist>=closest || occupied.some(d=>(d.x-x)**2+(d.y-y)**2<doorSpacing**2)) return;
-      best={x,y};
-      closest=dist;
-    }
-    consider(origin.x,origin.y);
-    if (best) return best;
-    // Project onto each exclusion circle and check where arcs meet walls or other arcs.
-    const r=doorSpacing+1e-9;
-    for (const x of xs) for (const y of ys) consider(x,y);
-    for (const [i,d] of occupied.entries()) {
-      const a=Math.atan2(origin.y-d.y,origin.x-d.x);
-      consider(d.x+r*Math.cos(a),d.y+r*Math.sin(a));
-      for (const sign of [-1,1]) {
-        for (const x of xs) if (Math.abs(x-d.x)<=r)
-          consider(x,d.y+sign*Math.sqrt(r*r-(x-d.x)**2));
-        for (const y of ys) if (Math.abs(y-d.y)<=r)
-          consider(d.x+sign*Math.sqrt(r*r-(y-d.y)**2),y);
-      }
-      for (let j=0;j<i;j++) {
-        const dx=occupied[j].x-d.x, dy=occupied[j].y-d.y;
-        const len=Math.hypot(dx,dy);
-        if (!len || len>2*r) continue;
-        const k=Math.sqrt(r*r-len*len/4)/len;
-        for (const sign of [-1,1])
-          consider(d.x+dx/2-sign*dy*k,d.y+dy/2+sign*dx*k);
-      }
-    }
-    return best;
-  }
   function placeDoor(m,f) {
-    const position=doorPosition(m,f);
-    if (!position) {
-      f.door=doorDelay;
-      return;
+    // Keep construction ready until the entire door fits at the fighter's center.
+    if (f.y<doorHeight/2 || f.y>size-doorHeight/2) return;
+    for (const fighter of m.fighters) {
+      if (fighter.doors?.some(d=>distance(f,d)<doorSpacing)) return;
     }
-    f.doors.push({...position,placed:m.time,blocked:false,fresh:true});
+    f.doors.push({x:f.x,y:f.y,placed:m.time,blocked:false,fresh:true});
     f.door=doorDelay;
     notifySkill(m,f,'문');
   }
@@ -620,7 +583,7 @@ const Combat = (() => {
   function doorSkills(m,f) {
     const state=f.inside;
     if (f.stun || f.push || !f.hp) return;
-    if (!state?.visited && !f.door && f.doors.length<doorLimit) placeDoor(m,f);
+    if (!state && !f.door && f.doors.length<doorLimit) placeDoor(m,f);
     if (!state) {
       basicCane(m,f);
       return;
