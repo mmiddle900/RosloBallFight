@@ -265,9 +265,10 @@ const Art = (() => {
     oval(ctx,0,0,1,1,'#19182b',ink,.07);
     oval(ctx,0,0,.96,.96,'#d9ac77');
     oval(ctx,.04,-.045,.9,.9,'#fff1ca');
-    oval(ctx,-.23,-.025,.27,.27,'#b5e5f9',ink,.096);
-    oval(ctx,-.23,-.025,.27,.27,null,'#f7ca68',.05);
-    path(ctx,'M-.405 -.048L-.26 -.193 M-.36 .035L-.275 -.05',null,'#fff',.044);
+    oval(ctx,-.28,-.045,.335,.335,'#b5e5f9',ink,.096);
+    oval(ctx,-.28,-.045,.335,.335,null,'#f7ca68',.052);
+    path(ctx,'M-.51 -.06L-.3 -.27 M-.445 .04L-.33 -.075',null,'#fff',.047);
+    path(ctx,'M.04 .36C-.25 .13 -.41 .69 -.78 .32Q-.68 .89 .04 .55Q.76 .89 .86 .32C.49 .69 .33 .13 .04 .36Z','#201b28',ink,.035);
     ctx.save();
     ctx.translate(-.05,-.51);
     ctx.rotate(-.095);
@@ -285,17 +286,17 @@ const Art = (() => {
     ctx.translate(x,y);
     ctx.rotate(angle);
     ctx.lineCap='round';
-    for(const [width,color] of [[.136,ink],[.086,'#714633'],[.029,'#ffdd91']]) {
+    for(const [width,color] of [[.17,'#a4adbc'],[.14,'#050509'],[.024,'#353642']]) {
       ctx.strokeStyle=color;
       ctx.lineWidth=width;
       ctx.beginPath(); ctx.moveTo(-.24,0); ctx.lineTo(length,0); ctx.stroke();
     }
-    ctx.fillStyle='#ffc854';
-    ctx.fillRect(length-.17,-.054,.18,.108);
-    ctx.fillRect(-.23,-.08,.41,.16);
-    oval(ctx,-.33,0,.17,.155,'#d39139',ink,.045);
-    oval(ctx,-.36,-.03,.115,.102,'#ffda75');
-    oval(ctx,-.39,-.065,.06,.046,'#fffce3');
+    ctx.fillStyle='#121217';
+    ctx.fillRect(length-.13,-.075,.13,.15);
+    ctx.fillRect(-.23,-.09,.41,.18);
+    oval(ctx,-.33,0,.17,.155,'#07070a','#999fab',.032);
+    oval(ctx,-.38,-.05,.077,.05,'#454958');
+    oval(ctx,-.4,-.068,.032,.023,'#c9d1dc');
     oval(ctx,0,0,.155,.18,'#fff9e7',ink,.05);
     path(ctx,'M-.054 -.12V0M.024 -.12V0',null,'#b4a89b',.024);
     ctx.restore();

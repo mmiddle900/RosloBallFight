@@ -15,7 +15,7 @@ const Combat = (() => {
   const daggerCooldown = 3;
   const doorLimit=5, doorWidth=.7, doorHeight=1.5, doorDelay=3;
   const caneWidth=1.25, caneLength=4, sabotageRadius=3;
-  const visitTicks=Math.round(3/step);
+  const visitTicks=Math.round(1.5/step), caneDuration=.28;
   const daggerSlowPct = 6;
   const daggerSlowTicks = Math.round(3 / step);
   const daggerExtensionTicks = Math.round(1 / step);
@@ -492,11 +492,10 @@ const Combat = (() => {
     else effect(m,'heal',owner,.52,{amount:gained});
   }
   function caneStrike(m,f,angle,length,amount) {
-    const width=amount===200 ? caneWidth : .32;
-    effect(m,'cane',f,.18,{angle,length,fromDoor:!!f.inside});
-    attackRange(m,f,'cane',{angle,length,width});
+    if (f.inside) effect(m,'caneSwing',f,.32,{angle,length});
+    else attackRange(m,f,'cane',{angle,length,width:caneWidth});
     notifySkill(m,f,'지팡이',amount);
-    sound(m,'thrust',f);
+    sound(m,f.inside ? 'slash' : 'thrust',f);
   }
   function basicCane(m,f) {
     if (f.cane) return;
@@ -508,7 +507,7 @@ const Combat = (() => {
     });
     if (!targets.length) return;
     f.cane=5;
-    f.attack={type:'cane',angle,age:0,duration:.18};
+    f.attack={type:'cane',angle,age:0,duration:caneDuration};
     caneStrike(m,f,angle,caneLength,200);
     for (const target of targets) damage(m,target,200,f);
   }
@@ -555,9 +554,13 @@ const Combat = (() => {
       f[key]=f[key]<=step+1e-9 ? 0 : f[key]-step;
     }
   }
+  const coolingDoor=(d,time)=>time+1e-9<(d.reopenAt ?? 0);
   function visitDoor(m,f,d) {
     const state=f.inside;
-    if (state.current) effect(m,'doorJump',f,.38,{toX:d.x,toY:d.y});
+    if (state.current) {
+      state.current.reopenAt=m.time+doorDelay;
+      effect(m,'doorJump',f,.38,{toX:d.x,toY:d.y});
+    }
     f.x=d.x;
     f.y=d.y;
     state.current=d;
@@ -576,7 +579,7 @@ const Combat = (() => {
         continue;
       }
       // Sabotage can use a newly touched door, but placing one is not a new contact.
-      if (d.blocked || ((f.sabotage || d.fresh) && m.time-d.placed<doorDelay-1e-9)) continue;
+      if (d.blocked || coolingDoor(d,m.time) || ((f.sabotage || d.fresh) && m.time-d.placed<doorDelay-1e-9)) continue;
       if (!entry || distance(f,d)<distance(f,entry)) entry=d;
     }
     if (!entry) return;
@@ -591,6 +594,7 @@ const Combat = (() => {
     }
   }
   function leaveDoor(m,f) {
+    f.inside.current.reopenAt=m.time+doorDelay;
     if (f.inside.visited) f.sabotage=15;
     f.inside=null;
     f.exitAt=m.time;
@@ -618,7 +622,7 @@ const Combat = (() => {
     } else if (state.ticks<visitTicks) return;
     let next;
     for (const d of f.doors) {
-      if (state.visited.has(d)) continue;
+      if (state.visited.has(d) || coolingDoor(d,m.time)) continue;
       if (!next || distance(f,d)<distance(f,next)) next=d;
     }
     if (next) visitDoor(m,f,next);

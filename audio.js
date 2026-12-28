@@ -27,7 +27,7 @@ const AudioFx = (() => {
     source.loop = true;
     source.loopEnd = Math.min(60, track.duration);
     gain.gain.setValueAtTime(0, now);
-    gain.gain.linearRampToValueAtTime(.22, now + .04);
+    gain.gain.linearRampToValueAtTime(.286, now + .04);
     source.connect(gain).connect(master);
     source.start(now, offset);
     playing = {source, gain, started:now};

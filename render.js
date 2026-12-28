@@ -368,7 +368,8 @@ const Arena = (() => {
   function drawDoor(f,d,time) {
     const t=teams[f.side], state=f.inside, current=state?.current===d;
     const spent=state?.visited?.has(d), age=time-d.placed;
-    const ready=age>=Combat.doorDelay-1e-9;
+    const remaining=Math.max(0,Combat.doorDelay-age,(d.reopenAt ?? 0)-time);
+    const ready=remaining<=1e-9;
     const w=Combat.doorWidth, h=Combat.doorHeight;
     const trim=ready ? '#e7bd72' : '#8f88a3';
     ctx.save();
@@ -391,7 +392,7 @@ const Arena = (() => {
     ctx.strokeRect(-w/2,-h/2,w,h);
     if (!ready && !current) {
       ctx.fillStyle=t.light;
-      ctx.fillRect(-w/2,.78,w*age/Combat.doorDelay,.036);
+      ctx.fillRect(-w/2,.78,w*(1-remaining/Combat.doorDelay),.036);
     }
     ctx.restore();
   }
@@ -410,6 +411,29 @@ const Arena = (() => {
       ctx.strokeRect(0,-Combat.caneWidth/2,Combat.caneLength,Combat.caneWidth);
       ctx.restore();
     }
+  }
+  function caneThrust(attack) {
+    const p=limit(attack.age/attack.duration,0,1);
+    const reach=p<.26 ? 1-(1-p/.26)**3 : p<.43 ? 1 : .5+.5*Math.cos(pi*(p-.43)/.57);
+    const grip=.46+.23*reach, tip=1.02+(Combat.caneLength-1.02)*reach;
+    ctx.save();
+    ctx.scale(1/Combat.radius,1/Combat.radius);
+    ctx.rotate(attack.angle);
+    ctx.rotate((1-reach)*(p<.26 ? -.28 : .55));
+    if (reach>.2) {
+      ctx.save();
+      ctx.globalAlpha*=reach;
+      for (const sign of [-1,1]) {
+        ctx.scale(1,sign);
+        path(ctx,`M${tip-.1} .09L${tip-1.2} .15L${tip-.33} .16Z`,'#e2f9ffdc');
+        path(ctx,`M${tip-.45} .23l-1.2 .06l.94 -.012Z`,'#9fdfffaa');
+      }
+      glow(ctx,tip,0,.32,'#bdefffdb');
+      ctx.restore();
+    }
+    ctx.scale(.66,.66);
+    Art.cane(ctx,grip/.66,0,0,(tip-grip)/.66);
+    ctx.restore();
   }
   function character(f, m) {
     if (!f.hp) return;
@@ -437,7 +461,8 @@ const Arena = (() => {
     body(ctx,f.kind,f.side,m.time,flip,f.flash/.12);
     wounds(ctx, f.wounds, m.time);
     if(f.kind==='doorMan') {
-      if (!f.attack) {
+      if (f.attack?.type==='cane') caneThrust(f.attack);
+      else {
         ctx.save();
         ctx.scale(flip ? -1 : 1,1);
         Art.cane(ctx,1.02,.14,1.32+.05*Math.sin(m.time*6),.98);
@@ -922,15 +947,26 @@ const Arena = (() => {
     ctx.save();
     ctx.translate(e.x,e.y);
     ctx.globalAlpha=1-p;
-    if (e.type==='cane') {
+    if (e.type==='caneSwing') {
+      const t=limit(p/.8,0,1), sweep=-1.23*Math.cos(pi*t);
+      const tip=Math.max(1.12,e.length+.14);
       ctx.rotate(e.angle);
-      const grip=e.fromDoor ? .26 : .53;
-      const length=Math.max(grip+.11,e.length*(.32+.68*Math.min(1,p*5,2.5*(1-p))));
-      ctx.fillStyle='#fff4bcab';
-      ctx.fillRect(grip,-.04,length-grip,.08);
-      ctx.scale(.55,.55);
-      Art.cane(ctx,grip/.55,0,0,(length-grip)/.55);
-      glow(ctx,length/.55,0,.5,'#ffe085dc');
+      ctx.scale(1,e.side ? -1 : 1);
+      ctx.globalAlpha=limit((1-p)*4,0,1);
+      ctx.lineCap='round';
+      for (let i=0;i<14;i++) {
+        const a=sweep-i*.1;
+        if (a<=-1.23) break;
+        ctx.beginPath();
+        ctx.arc(0,0,tip-.06,Math.max(-1.23,a-.11),a);
+        ctx.lineWidth=.16*(1-i/15);
+        ctx.strokeStyle='rgba(183,231,255,'+(.74-i*.05)+')';
+        ctx.stroke();
+      }
+      ctx.rotate(sweep);
+      glow(ctx,tip,0,.24,'#e7faffda');
+      ctx.scale(.7,.7);
+      Art.cane(ctx,.48,0,0,tip/.7-.48);
     }
     if (e.type==='doorJump') {
       const dx=e.toX-e.x,dy=e.toY-e.y;
@@ -1026,7 +1062,7 @@ const Arena = (() => {
       ctx.restore();
     }
     for(const f of m.fighters) character(f,m);
-    for(const e of m.fx) if (e.type==='cane') effect(e);
+    for(const e of m.fx) if (e.type==='caneSwing') effect(e);
     for(const e of m.fx) if(['impact','cut','brass','spark','stormBlock','waveAfterimage','bayonetHit','parry','manhattan'].includes(e.type)) effect(e);
     for(const f of m.fighters) {
       if(!f.hp || f.smoke>0) continue;

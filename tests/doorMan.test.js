@@ -69,6 +69,9 @@ test('A door opens after 3s, heals once, holds for 1s, and requires separation f
   f.x=4;
   advance(m,step);
   f.x=2.675; f.hp=1990;
+  advance(m,2.5-2*step);
+  assert.equal(f.inside,null);
+  assert.equal(f.hp,1990);
   advance(m,step);
   assert.equal(f.hp,2000);
   assert.ok(f.inside);
@@ -84,7 +87,7 @@ test('Rounded door corners respect the fighter radius and ignore another Door Ma
   assert.ok(f.inside);
   assert.equal(t.inside,null);
 });
-test('Sabotage waits for contact, visits nearest unused doors, keeps the final 3s, resets on exit',()=>{
+test('Sabotage waits for contact, visits nearest unused doors, keeps the final 1.5s, resets on exit',()=>{
   const {m,f}=setup();
   Object.assign(f,{sabotage:step,door:.1,hp:1800});
   advance(m,step);
@@ -98,7 +101,7 @@ test('Sabotage waits for contact, visits nearest unused doors, keeps the final 3
   for (const [i,d] of [doors[0],doors[2],doors[3],doors[1]].entries()) {
     assert.equal(f.inside.current,d);
     assert.equal(f.inside.visited.size,i+1);
-    advance(m,3-step);
+    advance(m,1.5-step);
     assert.equal(f.inside.current,d);
     assert.equal(f.doors.length,4);
     advance(m,step);
@@ -138,7 +141,7 @@ test('Five doors stay in place when construction is ready again',()=>{
   advance(m,7);
   assert.deepEqual(f.doors.map(d=>d.placed),placed);
 });
-test('Sabotage does not stab outside the radius or target a hidden opponent',()=>{
+test('Sabotage does not swing outside the radius or target a hidden opponent',()=>{
   const {m,f,t}=setup('doorMan');
   f.sabotage=0;
   f.doors.push(door(2));
@@ -147,7 +150,7 @@ test('Sabotage does not stab outside the radius or target a hidden opponent',()=
   assert.equal(t.hp,2000);
   Object.assign(t,{x:4,stun:0,dx:1,dy:0,sabotage:0});
   t.doors.push(door(4));
-  advance(m,1.5);
+  advance(m,.5);
   assert.ok(f.inside && t.inside);
   assert.deepEqual([f.hp,t.hp],[2000,2000]);
   assert.notEqual(f.inside.visited,t.inside.visited);
@@ -192,7 +195,7 @@ test('Ready sabotage does not trigger on placement but starts on a fresh contact
   assert.equal(f.inside.visited.size,1);
   assert.equal(f.inside.current,f.doors[0]);
 });
-test('Sabotage retains protection on its last stab for either player slot',()=>{
+test('Sabotage retains protection on its last swing for either player slot',()=>{
   for(const side of [0,1]){
     const m=create(...(side?['samurai','doorMan']:['doorMan','samurai']));
     const f=m.fighters[side],t=m.fighters[1-side];
@@ -219,4 +222,18 @@ test('Placement during a heal finds a distinct spot even at a corner with opposi
     assert.ok(Math.abs(prev.x-d.x)>=doorWidth || Math.abs(prev.y-d.y)>=doorHeight);
   }
   assert.equal(f.door,3);
+});
+test('Sabotage skips cooling doors and starts each cooldown on departure',()=>{
+  const {m,f,t}=setup();
+  f.sabotage=0;
+  f.doors=[door(2),{...door(3),reopenAt:2},door(8)];
+  Object.assign(t,{x:4,y:5});
+  advance(m,step);
+  assert.equal(f.inside.current,f.doors[2]);
+  assert.equal(f.doors[0].reopenAt,m.time+3);
+  assert.equal(f.doors[2].reopenAt,undefined);
+  assert.equal(m.fx.filter(e=>e.type==='caneSwing' && e.x===2).length,1);
+  advance(m,1.5);
+  assert.equal(f.inside,null);
+  assert.equal(f.doors[2].reopenAt,m.time+3);
 });
