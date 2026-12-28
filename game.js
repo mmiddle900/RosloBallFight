@@ -133,7 +133,8 @@
       else if (f.kind === 'majorJoe' && match.time - f.bundleAt < .76) skill = '수류탄 묶음';
       else if (f.kind === 'majorJoe' && match.time - f.thrownAt < .76) skill = '수류탄';
       else if (f.attack) skill = f.attack.type==='thrust' ? '찌르기' : '베기';
-      const line = [skill, f.bleed ? '출혈 '+f.bleed : ''].filter(Boolean).join(' · ');
+      const slow = f.slowTicks ? '감속 '+f.slowPct+'% '+(Math.ceil(f.slowTicks*Combat.step*10)/10).toFixed(1)+'초' : '';
+      const line = [skill, f.bleed ? '출혈 '+f.bleed : '', slow].filter(Boolean).join(' · ');
       const action = panel.querySelector('.action');
       if (action.textContent !== line) action.textContent = line;
     }

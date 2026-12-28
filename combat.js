@@ -13,6 +13,9 @@ const Combat = (() => {
   const cleaveDepth = 3;
   const knightPrepTicks = Math.round(.5 / step);
   const daggerCooldown = 3;
+  const daggerSlowPct = 10;
+  const daggerSlowTicks = Math.round(3 / step);
+  const daggerExtensionTicks = Math.round(1 / step);
   const stormReductionPerDagger = .25;
   const stormRadius = 2.5;
   const stormInterval = Math.round(.1 / step);
@@ -52,6 +55,7 @@ const Combat = (() => {
     return {
       kind, side, team:side, x: side ? 8 : 2, y: 5, ...unit(Math.random() * 2 * Math.PI),
       hp: roster[kind].hp, maxHp: roster[kind].hp, bleed: 0, bleedTimer: 0, wounds: [],
+      slowPct: 0, slowTicks: 0,
       slash: 3, mist: 10, thrust: 8, smoke: 0, used: false,
       rifle: 0, grenade: 8, bundle: bundleCooldown, bundleAt: -1, thrownAt: -1, bayonet: 12, charge: null, dashEnded: -1, stun: 0, pin: 0, aim: null,
       ...(kind === 'lastKnight' && {lastSword:5, dagger:daggerCooldown, daggerAt:-1, storm:20, knight:null}),
@@ -253,7 +257,7 @@ const Combat = (() => {
       return;
     }
     if (f.attack && f.attack.type !== 'metal' && f.attack.age < 0.09) return;
-    const velocity = f.push ? 50 : f.smoke > 0 ? speed * 0.1 : speed;
+    const velocity = f.push ? 50 : speed * (f.smoke > 0 ? 0.1 : 1) * (1 - f.slowPct / 100);
     f.x += f.dx * velocity * step;
     f.y += f.dy * velocity * step;
     if (walls(f) && f.push) {
@@ -456,9 +460,15 @@ const Combat = (() => {
   }
   function drain(m,owner,victim,amount,source,ratio) {
     const hp=victim.hp;
-    if (!damage(m,victim,amount,source,source.type==='dagger'?'dagger':'storm') || !owner.hp) return;
+    const dagger=source.type==='dagger';
+    if (!damage(m,victim,amount,source,dagger?'dagger':'storm')) return;
+    if (dagger) {
+      victim.slowPct=Math.min(100,victim.slowPct+daggerSlowPct);
+      victim.slowTicks+=victim.slowTicks ? daggerExtensionTicks : daggerSlowTicks;
+    }
+    if (!owner.hp) return;
     // Count each landed blade even if the heal is capped or damage labels merge.
-    if (source.type==='dagger' && owner.kind==='lastKnight') {
+    if (dagger && owner.kind==='lastKnight') {
       owner.storm=Math.max(0,owner.storm-stormReductionPerDagger);
     }
     heal(m,owner,(hp-victim.hp)*ratio);
@@ -1083,6 +1093,10 @@ const Combat = (() => {
       }
       if (before) resolveDash(m, before);
       resolveContact(m);
+    }
+    // A hit follows movement. Count full movement ticks before the next volley lands.
+    for (const f of m.fighters) {
+      if (f.slowTicks && !--f.slowTicks) f.slowPct=0;
     }
     updateFallout(m);
     // Establish both players' guards before any projectile can hit on the cast tick.
