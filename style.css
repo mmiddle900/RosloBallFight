@@ -115,7 +115,7 @@ h2::before, h2::after {
 }
 h2::after { transform: scaleX(-1); }
 .match { width: 100%; display: grid; grid-template-columns: 43% 14% 43%; align-items: center; }
-.pick, .player { --team: #efc678; --deep: #936233; }
+.pick, .player { --health: #ff3948; }
 .pick { min-width: 0; display: grid; grid-template-columns: minmax(0,1fr); justify-items: center; }
 .side {
   position: relative;
@@ -128,7 +128,7 @@ h2::after { transform: scaleX(-1); }
   letter-spacing: .03em;
   color: white;
   text-shadow: 0 2px #100a2650;
-  background: linear-gradient(115deg, var(--deep), #74502b);
+  background: linear-gradient(115deg, #635d92, #373655);
   clip-path: polygon(12% 0,100% 0,88% 100%,0 100%);
 }
 .portrait { width: 100%; display: block; margin: 0 0 1.2svh; }
@@ -144,12 +144,13 @@ h2::after { transform: scaleX(-1); }
   text-shadow: 0 3px 0 #34304e, 0 4px 8px black;
 }
 .hp {
+  color: #ff656b;
   gap: .45em;
   font: 700 clamp(16px, 2.45svh, 24px)/1 Arial,sans-serif;
   margin-top: 1.6svh;
   text-shadow: 0 2px #000;
 }
-.hp svg { color: var(--team); width: .95em; height: .9em; }
+.hp svg { color: var(--health); width: .95em; height: .9em; }
 .launch { position: relative; margin-top: 6.5svh; }
 .primary {
   width: clamp(235px, 36svh, 350px);
@@ -209,9 +210,9 @@ h2::after { transform: scaleX(-1); }
 .hud { display: grid; grid-template-columns: 1fr auto 1fr; gap: 3%; align-items: start; }
 .fighter { display: flex; justify-content: space-between; align-items: baseline; font-size: clamp(13px, 2.4svh, 22px); }
 .fighter b { font-style: italic; }
-.fighter span { font-size: .9em; color: var(--team); font-weight: 800; }
+.fighter span { font-size: .9em; color: #ff656b; font-weight: 800; }
 .life { height: clamp(7px,1.2svh,12px); background: #333345; margin: 6px 0; border-radius: 3px; overflow: hidden; }
-.life i { background: var(--team); height: 100%; display: block; }
+.life i { background: var(--health); height: 100%; display: block; }
 .action { font-size: 14px; min-height: 25px; color: #c8c9e0; }
 @container (max-width: 620px) {
   .player[data-kind="robot333"] { min-width: 0; }

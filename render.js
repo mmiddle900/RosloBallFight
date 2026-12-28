@@ -93,7 +93,7 @@ const Arena = (() => {
     const shield=f.shield;
     const k=1-Math.pow(1-limit((time-shield.opened)/.24,0,1),3);
     const flash=limit(1-(time-shield.lastBlock)/.16,0,1);
-    const trim=palette.main;
+    const trim=palette.robot;
     const ink='#070e1d';
     ctx.save();
     ctx.translate(f.x,f.y);
@@ -366,12 +366,12 @@ const Arena = (() => {
     ctx.restore();
   }
   function drawDoor(f,d,time) {
-    const t=palette, state=f.inside, current=state?.current===d;
+    const t=palette.door, state=f.inside, current=state?.current===d;
     const spent=state?.visited?.has(d), age=time-d.placed;
     const remaining=Math.max(0,Combat.doorDelay-age,(d.reopenAt ?? 0)-time);
     const ready=remaining<=1e-9;
     const w=Combat.doorWidth, h=Combat.doorHeight;
-    const trim=ready ? '#e7bd72' : '#8f88a3';
+    const trim=ready ? t.frame : '#8f88a3';
     ctx.save();
     ctx.translate(d.x,d.y);
     ctx.globalAlpha=current ? 1 : spent ? .3 : ready ? .9 : .62;
@@ -386,7 +386,7 @@ const Arena = (() => {
     ctx.lineWidth=.014;
     ctx.strokeRect(-w/2+.11,-.59,w-.22,.52);
     ctx.strokeRect(-w/2+.11,.19,w-.22,.38);
-    oval(ctx,w/2-.1,.063,.047,.047,trim,'#302237',.016);
+    oval(ctx,w/2-.1,.063,.047,.047,'#e7bd72','#302237',.016);
     ctx.strokeStyle=current ? '#b2ff61' : trim;
     ctx.lineWidth=current ? .055 : .031;
     ctx.strokeRect(-w/2,-h/2,w,h);
@@ -403,8 +403,8 @@ const Arena = (() => {
       ctx.save();
       ctx.translate(f.x,f.y);
       ctx.rotate(Combat.facing(f));
-      ctx.fillStyle='#ffc35e12';
-      ctx.strokeStyle='#ffdc8a80';
+      ctx.fillStyle='#a6dcff12';
+      ctx.strokeStyle='#b8deff80';
       ctx.lineWidth=.02;
       ctx.setLineDash([.11,.09]);
       ctx.fillRect(0,-Combat.caneWidth/2,Combat.caneLength,Combat.caneWidth);
@@ -606,7 +606,7 @@ const Arena = (() => {
       ctx.fillRect(-.25,-.014,.16,.028);
       ctx.fillStyle='#bfdbed';
       ctx.fillRect(-.115,-.038,.19,.076);
-      ctx.fillStyle=palette.main;
+      ctx.fillStyle=palette.robot;
       ctx.beginPath();
       ctx.moveTo(.04,-.044);
       ctx.lineTo(.16,0);
@@ -972,9 +972,9 @@ const Arena = (() => {
       const dx=e.toX-e.x,dy=e.toY-e.y;
       ctx.rotate(Math.atan2(dy,dx));
       const len=Math.hypot(dx,dy);
-      ctx.fillStyle='#ffdc88';
+      ctx.fillStyle='#dce4ff';
       ctx.fillRect(len*p,-.024,len*(1-p),.048);
-      glow(ctx,len*p,0,.44,'#ffdf85cb');
+      glow(ctx,len*p,0,.44,'#b9bdffcb');
     }
     if(e.type==='stormBlock') {
       ctx.rotate(e.angle);
@@ -1076,7 +1076,7 @@ const Arena = (() => {
       if(y<.03) y=f.y+1.08;
       ctx.fillStyle='#33333f';
       ctx.fillRect(left,y,1.1,.067);
-      ctx.fillStyle=palette.main;
+      ctx.fillStyle=palette.health;
       ctx.fillRect(left,y,1.1*f.hp/f.maxHp,.067);
     }
     ctx.restore();

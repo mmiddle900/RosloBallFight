@@ -1,7 +1,11 @@
 // Fighter artwork uses a unit circle. The grip and blade rotate about the same hand.
 const Art = (() => {
   const tau = Math.PI * 2;
-  const palette = { light:'#fff0be', main:'#efc678', mid:'#936233', low:'#503724', glow:'#ffdc95' };
+  const palette = {
+    health:'#ff3948', light:'#e2e7ff', glow:'#a8e5ff', robot:'#53dadd',
+    knight:{light:'#b7dbff',main:'#578cf5',mid:'#3449ad',low:'#192458'},
+    door:{light:'#b49b8e',low:'#553536',frame:'#ccb3a1'}
+  };
   const ink = '#08091c';
   function path(ctx, d, color, outline, width = .04) {
     const shape = new Path2D(d);
@@ -33,14 +37,14 @@ const Art = (() => {
     path(ctx, 'M-.93 -.52Q-.81 -1.21 .02 -1.24Q.62 -1.23 .74 -.6L-.35 -.39Z', '#839857');
     path(ctx, 'M-.78 -.74Q-.51 -1.19 .09 -1.16Q-.49 -1.03 -.78 -.74', '#c2d18c');
     path(ctx, 'M-.99 -.56Q-.28 -.37 .99 -.58L1.01 -.32Q0 -.09 -1 -.32Z', '#394431', ink, .042);
-    path(ctx, 'M-.8 -.51L-.65 -.49L-.67 -.29L-.83 -.32Z', palette.main);
+    path(ctx, 'M-.8 -.51L-.65 -.49L-.67 -.29L-.83 -.32Z', '#abbc8b');
     path(ctx, 'M-1.09 -.36Q-.18 -.18 1.04 -.4L1.13 -.23Q.25 -.01 -1.12 -.18Z', '#75884b', ink, .055);
     path(ctx, 'M-.98 -.31Q0 -.16 .98 -.35', null, '#bec88a', .036);
     path(ctx, 'M.19 -1.04L.27 -.84L.5 -.83L.32 -.68L.38 -.46L.19 -.59L0 -.46L.06 -.68L-.12 -.83L.11 -.84Z', '#ffdb73', '#363823', .042);
   }
   function robot(ctx, side, time) {
     // Ceramic shell, recessed visor and three illuminated vents.
-    const trim = palette.main;
+    const trim = palette.robot;
     oval(ctx,0,0,1,1,'#46516a',ink,.074);
     oval(ctx,-.05,-.09,.92,.89,'#a2b7ca');
     path(ctx,'M-.96 -.08Q-.87 -1.02 .06 -.96Q.72 -.89 .93 -.37L.5 -.12L-.44 -.02Z','#edf6ff');
@@ -86,7 +90,7 @@ const Art = (() => {
     ctx.lineJoin='round';
     path(ctx,'M-.62 -.32L-.39 -.47H.4L.72 -.28V.28L.4 .47H-.39L-.62 .32Z','#61758e',ink,.065);
     path(ctx,'M-.53 -.32L-.34 -.4H.35L.54 -.29H.03L-.09 -.09H-.53Z','#c8dae5');
-    path(ctx,'M-.47 .04H-.21L-.35 .3H-.56Z',palette.main);
+    path(ctx,'M-.47 .04H-.21L-.35 .3H-.56Z',palette.robot);
     path(ctx,'M-.13 -.37H.59L.72 -.28V.28L.59 .37H-.13Z','#1a2133',ink,.041);
     for (let i=0;i<8;i++) {
       const x=.08+Math.floor(i/4)*.34,y=(i%4-1.5)*.165;
@@ -102,7 +106,7 @@ const Art = (() => {
     ctx.restore();
   }
   function wanderer(ctx, side) {
-    // The same plain ball as Joe, with a low straw hat and a gold ribbon.
+    // The same plain ball as Joe, with a low straw hat and a crimson ribbon.
     oval(ctx, 0, 0, 1, 1, '#c8cdab', ink, .062);
     oval(ctx, -.06, -.08, .92, .92, '#f7f3d9');
     path(ctx,'M-.96 -.31Q-.04 .12 .99 -.13L.89 -.52H-.83Z','#b8af8c');
@@ -111,7 +115,7 @@ const Art = (() => {
     path(ctx,'M-1.35 -.31L-.14 -1.24Q0 -1.32 .14 -1.24L1.35 -.31Q0 -.06 -1.35 -.31Z','#ad814d',ink,.065);
     path(ctx,'M-1.18 -.37L-.11 -1.2Q0 -1.26 .11 -1.2L.75 -.34Q0 -.26 -1.18 -.37Z','#ddbb79');
     path(ctx,'M-.85 -.55L-.15 -1.13L-.58 -.59Z','#f6dea0');
-    path(ctx,'M-.42 -1.03Q0 -1.11 .42 -1.03L.62 -.87Q0 -.96 -.62 -.87Z',palette.main,ink,.04);
+    path(ctx,'M-.42 -1.03Q0 -1.11 .42 -1.03L.62 -.87Q0 -.96 -.62 -.87Z','#bc384b',ink,.04);
     path(ctx,'M-1.36 -.35Q0 -.45 1.36 -.35L1.42 -.24Q0 -.14 -1.42 -.24Z','#795432',ink,.05);
     ctx.restore();
   }
@@ -138,7 +142,7 @@ const Art = (() => {
     oval(ctx,-.04,-.06,.93,.91,'#ffc849');
     path(ctx,'M-.8 -.45Q-.55 -.96 .17 -.92Q-.34 -.83 -.55 -.53Z','#fff4b4');
     path(ctx,'M-.98 -.29L-.65 -.33V.21L-.99 .25Z','#424659',ink,.045);
-    path(ctx,'M-.95 -.17L-.74 -.19V.08L-.95 .12Z',palette.main);
+    path(ctx,'M-.95 -.17L-.74 -.19V.08L-.95 .12Z','#9bd461');
     path(ctx,'M-.67 -.35Q-.55 -.6 .65 -.52Q1.08 -.49 .97 .08Q.93 .38 .17 .34Q-.77 .37 -.67 -.35Z','#173241',ink,.064);
     path(ctx,'M-.59 -.31Q-.46 -.54 .64 -.45Q.95 -.44 .91 -.14Q.62 .09 -.58 .12Z','#377476');
     path(ctx,'M-.51 -.27Q-.44 -.43 .03 -.4L-.35 -.04H-.53ZM.19 -.39L.34 -.38L.02 -.08H-.1Z','#baf4dd');
@@ -157,7 +161,7 @@ const Art = (() => {
     trefoil(ctx,-.025,0,.12,ink);
   }
   function knight(ctx,side,time) {
-    const t=palette;
+    const t=palette.knight;
     const steel=ctx.createLinearGradient(-.94,-.5,.81,.49);
     steel.addColorStop(0,'#607295');
     steel.addColorStop(.31,'#cddcf1');
@@ -258,7 +262,7 @@ const Art = (() => {
     ctx.restore();
   }
   function gentleman(ctx,side) {
-    const t=palette;
+    const t={mid:'#812440',main:'#cf4865'};
     oval(ctx,0,0,1,1,'#19182b',ink,.07);
     oval(ctx,0,0,.96,.96,'#d9ac77');
     oval(ctx,.04,-.045,.9,.9,'#fff1ca');
@@ -420,7 +424,7 @@ const Art = (() => {
     ctx.clearRect(0, 0, 380, 230);
     // A small display disc keeps attention on the character.
     oval(ctx, 190, 192, 94, 14, '#11121b');
-    oval(ctx, 190, 190, 94, 11, '#24252c', '#837050', 1.5);
+    oval(ctx, 190, 190, 94, 11, '#24252c', '#666782', 1.5);
     oval(ctx, 190, 188, 84, 7, '#14151c', '#4a4b50', 1);
     ctx.save();
     ctx.translate(190, 111);
