@@ -13,7 +13,7 @@ const Combat = (() => {
   const cleaveDepth = 3;
   const knightPrepTicks = Math.round(.5 / step);
   const daggerCooldown = 3;
-  const daggerSlowPct = 10;
+  const daggerSlowPct = 6;
   const daggerSlowTicks = Math.round(3 / step);
   const daggerExtensionTicks = Math.round(1 / step);
   const stormReductionPerDagger = .25;

@@ -353,7 +353,7 @@ test('One landed dagger reduces Storm by 0.25s and two missed blades give nothin
   b.x=7;
   advance(m,.8);
   assert.equal(b.hp,9949);
-  assert.equal(b.slowPct,10);
+  assert.equal(b.slowPct,6);
   assert.equal(m.projectiles.length,0);
   near(a.storm,20-m.time-.25);
 });
@@ -363,7 +363,7 @@ test('Three hits reduce Storm by 0.75s even when two heals are capped',()=>{
   b.x=3.6;
   advance(m,.25);
   assert.deepEqual([a.hp,b.hp],[1750,9849]);
-  assert.equal(b.slowPct,30);
+  assert.equal(b.slowPct,18);
   near(a.storm,20-m.time-.75);
 });
 test('Blood Dagger slows only the struck fighter and adds one second to remaining time',()=>{
@@ -374,40 +374,40 @@ test('Blood Dagger slows only the struck fighter and adds one second to remainin
     advance(m,step);
   };
   hit();
-  assert.deepEqual([b.slowPct,b.slowTicks*step,a.slowPct],[10,3,0]);
+  assert.deepEqual([b.slowPct,b.slowTicks*step,a.slowPct],[6,3,0]);
   Object.assign(b,{stun:0,dx:1,dy:0});
   advance(m,.25);
-  near(b.x,4+8*.9*.25);
+  near(b.x,4+8*.94*.25);
   b.stun=60;
   advance(m,1.75-step);
   hit();
-  assert.deepEqual([b.slowPct,b.slowTicks*step],[20,2]);
+  assert.deepEqual([b.slowPct,b.slowTicks*step],[12,2]);
   advance(m,2-step);
   assert.equal(b.slowTicks,1);
   advance(m,step);
   assert.deepEqual([b.slowPct,b.slowTicks],[0,0]);
   hit();
-  assert.deepEqual([b.slowPct,b.slowTicks*step],[10,3]);
+  assert.deepEqual([b.slowPct,b.slowTicks*step],[6,3]);
 });
-test('Simultaneous blades give five seconds at 70% speed, then restore full speed',()=>{
+test('Simultaneous blades give five seconds at 82% speed, then restore full speed',()=>{
   const {m,a,b}=setup();
   a.stun=60;
   for (let n=0;n<3;n++) m.projectiles.push(projectile(a,'dagger',b.x,b.y,0));
   advance(m,step);
-  assert.deepEqual([b.slowPct,b.slowTicks*step],[30,5]);
+  assert.deepEqual([b.slowPct,b.slowTicks*step],[18,5]);
   advance(m,5-.25);
   Object.assign(b,{stun:0,dx:1,dy:0});
   advance(m,.25);
-  near(b.x,4+8*.7*.25);
+  near(b.x,4+8*.82*.25);
   advance(m,.25);
-  near(b.x,4+8*.7*.25+8*.25);
+  near(b.x,4+8*.82*.25+8*.25);
 });
 test('Slow cannot reverse movement and extra hits at 100% still extend it',()=>{
   const {m,a,b}=setup();
   a.stun=60;
-  for (let n=0;n<11;n++) m.projectiles.push(projectile(a,'dagger',b.x,b.y,0));
+  for (let n=0;n<18;n++) m.projectiles.push(projectile(a,'dagger',b.x,b.y,0));
   advance(m,step);
-  assert.deepEqual([b.slowPct,b.slowTicks*step],[100,13]);
+  assert.deepEqual([b.slowPct,b.slowTicks*step],[100,20]);
   b.stun=0;
   advance(m,.25);
   near(b.x,4);
