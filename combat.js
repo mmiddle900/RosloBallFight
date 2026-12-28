@@ -13,6 +13,9 @@ const Combat = (() => {
   const cleaveDepth = 3;
   const knightPrepTicks = Math.round(.5 / step);
   const daggerCooldown = 3;
+  const doorWidth=.35, doorHeight=1.5, doorDelay=3;
+  const caneWidth=1.25, caneLength=4, sabotageRadius=3;
+  const visitTicks=Math.round(3/step), stabTicks=Math.round(.75/step);
   const daggerSlowPct = 6;
   const daggerSlowTicks = Math.round(3 / step);
   const daggerExtensionTicks = Math.round(1 / step);
@@ -32,6 +35,7 @@ const Combat = (() => {
   const rangeLife = 0.34;
   const bleedDamagePerStack = 1;
   const skillEnglish = {
+    '지팡이':'Cane', '문':'Door', '문의 공작':"Door's Sabotage",
     '마지막 검':'Last Sword', '피의 단검':'Blood Dagger', '폭풍의 눈':"Storm's Eye",
     '안개 동화':'Mist Form', '찌르기':'Thrust', '안개 베기':'Mist Slash',
     '수류탄':'Grenade', '총검 돌격':'Bayonet Charge', '수류탄 묶음':'Grenade Bundle',
@@ -45,7 +49,8 @@ const Combat = (() => {
     majorJoe: { name: 'Major Joe', hp: 2000 },
     nuclearPlanner: { name: 'Nuclear Planner', hp: 1500 },
     robot333: { name: 'Robot - 333', hp: 2250 },
-    lastKnight: { name:'Last Knight', hp:1750 }
+    lastKnight: { name:'Last Knight', hp:1750 },
+    doorMan: { name:'Door Man', hp:2000 }
   };
   const direction = (a, b) => Math.atan2(b.y - a.y, b.x - a.x);
   const distance = (a, b) => Math.hypot(b.y - a.y, b.x - a.x);
@@ -57,6 +62,7 @@ const Combat = (() => {
       hp: roster[kind].hp, maxHp: roster[kind].hp, bleed: 0, bleedTimer: 0, wounds: [],
       slowPct: 0, slowTicks: 0,
       slash: 3, mist: 10, thrust: 8, smoke: 0, used: false,
+      ...(kind==='doorMan' && {cane:5, door:doorDelay, sabotage:15, doors:[], inside:null, exitAt:-1}),
       rifle: 0, grenade: 8, bundle: bundleCooldown, bundleAt: -1, thrownAt: -1, bayonet: 12, charge: null, dashEnded: -1, stun: 0, pin: 0, aim: null,
       ...(kind === 'lastKnight' && {lastSword:5, dagger:daggerCooldown, daggerAt:-1, storm:20, knight:null}),
       ...(kind === 'nuclearPlanner' && { ground:10, littleBoy:20, smr:30, fission:0, reactor:false, reactorTicks:0 }),
@@ -129,14 +135,16 @@ const Combat = (() => {
     sound(m,'parry',f);
     notifySkill(m, f, '패링 성공!');
   }
+  const hidden = f => !!(f.smoke || f.inside);
   function damage(m, target, amount, source, group = null) {
     // Manhattan has no attacking source for counter or shield calculations.
-    if (target.smoke > 0 && group !== 'manhattan') return false;
+    if (hidden(target) && group !== 'manhattan') return false;
     // Only a fighter's direct hit can be countered here. Swap once, before
     // mitigation, so a second waiting sword cannot start a reflection loop.
     const counter = guarding(target) && source?.kind && amount >= parryThreshold;
     if (counter) {
       parry(m,target,source,false);
+      if (source.inside) return false;
       [target,source] = [source,target];
     }
     const light = amount === 5 && (!!source || group === 'radiation');
@@ -245,6 +253,7 @@ const Combat = (() => {
     if (!--f.push.ticks) f.push=null;
   }
   function move(m, f) {
+    if (f.inside) return;
     if (f.push?.ticks) return moveBlownFighter(f);
     if (f.stun > 0 || (f.charge?.phase === 'prepare')) return;
     if (f.knight && !f.push) return moveKnight(m,f);
@@ -354,7 +363,7 @@ const Combat = (() => {
     return true;
   }
   function shoot(m, f) {
-    const target = m.fighters.find(t => t.side !== f.side && t.hp > 0 && !t.smoke);
+    const target = m.fighters.find(t => t.side !== f.side && t.hp > 0 && !hidden(t));
     if (!target) return;
     const angle = direction(f, target);
     f.aim = angle;
@@ -372,7 +381,7 @@ const Combat = (() => {
     effect(m, 'explosion', p, .68, { radius: reach });
     sound(m, 'explosion', p);
     for (const target of m.fighters) {
-      if (target.side === p.side || !target.hp || target.smoke) continue;
+      if (target.side === p.side || !target.hp || hidden(target)) continue;
       if (distance(target, p) <= reach) {
         damage(m, target, projectileDamage(p), p);
         target.stun = Math.max(target.stun, .5);
@@ -391,7 +400,7 @@ const Combat = (() => {
     if (f.stun || f.push || (f.ground && f.littleBoy)) return;
     let target;
     for (const t of m.fighters) {
-      if (!t.hp || t.team===f.team || t.smoke) continue;
+      if (!t.hp || t.team===f.team || hidden(t)) continue;
       if (!target || distance(f,t)<distance(f,target)) target=t;
     }
     if (!f.ground) {
@@ -450,7 +459,7 @@ const Combat = (() => {
     }
   }
   // A knight's combo, projectiles and healing belong to that fighter alone.
-  const foe = (f,t) => t.team!==f.team && t.hp>0 && !t.smoke;
+  const foe = (f,t) => t.team!==f.team && t.hp>0 && !hidden(t);
   function nearest(m,f) {
     let best;
     for (const t of m.fighters) {
@@ -481,6 +490,118 @@ const Combat = (() => {
     const recent=m.fx.find(e=>e.type==='heal' && e.side===owner.side && e.age<.13);
     if (recent) recent.amount+=gained;
     else effect(m,'heal',owner,.52,{amount:gained});
+  }
+  function caneStrike(m,f,angle,length,amount) {
+    const width=amount===200 ? caneWidth : .32;
+    effect(m,'cane',f,.18,{angle,length,fromDoor:!!f.inside});
+    attackRange(m,f,'cane',{angle,length,width});
+    notifySkill(m,f,'지팡이',amount);
+    sound(m,'thrust',f);
+  }
+  function basicCane(m,f) {
+    if (f.cane) return;
+    const angle=facing(f), c=Math.cos(angle), s=Math.sin(angle);
+    const targets=m.fighters.filter(t=>{
+      if (!foe(f,t)) return false;
+      const x=t.x-f.x, y=t.y-f.y, forward=x*c+y*s;
+      return forward>=0 && forward<=caneLength+1e-9 && Math.abs(y*c-x*s)<=caneWidth/2+1e-9;
+    });
+    if (!targets.length) return;
+    f.cane=5;
+    f.attack={type:'cane',angle,age:0,duration:.18};
+    caneStrike(m,f,angle,caneLength,200);
+    for (const target of targets) damage(m,target,200,f);
+  }
+  function touchesDoor(f,d) {
+    const x=Math.max(0,Math.abs(f.x-d.x)-doorWidth/2);
+    const y=Math.max(0,Math.abs(f.y-d.y)-doorHeight/2);
+    return x*x+y*y<=radius*radius+1e-9;
+  }
+  function placeDoor(m,f) {
+    const y=Math.min(size-doorHeight/2,Math.max(doorHeight/2,f.y));
+    f.doors.push({x:f.x,y,placed:m.time,blocked:false,fresh:true});
+    f.door=doorDelay;
+    notifySkill(m,f,'문');
+  }
+  function doorClock(f) {
+    for (const key of ['cane','door','sabotage']) {
+      if (f.inside?.visited && key!=='cane') continue;
+      f[key]=f[key]<=step+1e-9 ? 0 : f[key]-step;
+    }
+  }
+  function visitDoor(m,f,d) {
+    const state=f.inside;
+    if (state.current) effect(m,'doorJump',f,.38,{toX:d.x,toY:d.y});
+    f.x=d.x;
+    f.y=d.y;
+    state.current=d;
+    state.visited?.add(d);
+    state.ticks=0;
+    state.entered=m.time;
+    sound(m,'mist',f);
+  }
+  function doorContact(m,f) {
+    if (f.inside || f.stun || f.push || !f.hp) return;
+    let entry;
+    for (const d of f.doors) {
+      if (!touchesDoor(f,d)) {
+        d.blocked=false;
+        d.fresh=false;
+        continue;
+      }
+      // Sabotage can use a newly touched door, but placing one is not a new contact.
+      if (d.blocked || ((f.sabotage || d.fresh) && m.time-d.placed<doorDelay-1e-9)) continue;
+      if (!entry || distance(f,d)<distance(f,entry)) entry=d;
+    }
+    if (!entry) return;
+    const sabotage=!f.sabotage;
+    f.attack=null;
+    f.inside={visited:sabotage ? new Set() : null};
+    visitDoor(m,f,entry);
+    if (sabotage) notifySkill(m,f,'문의 공작',150);
+    else {
+      heal(m,f,25);
+      notifySkill(m,f,'문',-25);
+    }
+  }
+  function leaveDoor(m,f) {
+    if (f.inside.visited) f.sabotage=15;
+    f.inside=null;
+    f.exitAt=m.time;
+    // Overlapping doors must all be cleared before another entry.
+    for (const d of f.doors) d.blocked=touchesDoor(f,d);
+    walls(f);
+  }
+  function doorSkills(m,f) {
+    const state=f.inside;
+    if (f.stun || f.push || !f.hp) return;
+    if (!state?.visited && !f.door) placeDoor(m,f);
+    if (!state) {
+      basicCane(m,f);
+      return;
+    }
+    if (state.entered===m.time) return;
+    state.ticks++;
+    if (!state.visited) {
+      if (state.ticks>=Math.round(1/step)) state.done=true;
+      return;
+    }
+    // The fourth stab belongs to the old door, including on the final visit.
+    if (state.ticks%stabTicks===0) {
+      const target=nearest(m,f);
+      if (target && distance(f,target)<=sabotageRadius+1e-9) {
+        caneStrike(m,f,direction(f,target),distance(f,target),150);
+        damage(m,target,150,f);
+      }
+    }
+    if (state.ticks<visitTicks) return;
+    let next;
+    for (const d of f.doors) {
+      if (state.visited.has(d)) continue;
+      if (!next || distance(f,d)<distance(f,next)) next=d;
+    }
+    if (next) visitDoor(m,f,next);
+    else state.done=true;
   }
   function lastSwordHit(m,owner,target,amount,shot=null) {
     const before=target.hp;
@@ -532,7 +653,7 @@ const Combat = (() => {
     const toWall=(pos,v)=>v===0 ? Infinity : ((v>0 ? size-radius : radius)-pos)/v;
     let travel=Math.min(cleaveStep,toWall(f.x,dx),toWall(f.y,dy));
     for (const t of m.fighters) {
-      if (t===f || !t.hp || t.smoke) continue;
+      if (t===f || !t.hp || hidden(t)) continue;
       const x=t.x-f.x, y=t.y-f.y;
       const along=x*dx+y*dy, across=y*dx-x*dy;
       const d=4*radius*radius-across*across;
@@ -722,7 +843,7 @@ const Combat = (() => {
         p.x = Math.max(edge, Math.min(size-edge, p.x));
         p.y = Math.max(edge, Math.min(size-edge, p.y));
       }
-      const target = m.fighters.find(f => f.side !== p.side && f.hp > 0 && !f.smoke &&
+      const target = m.fighters.find(f => f.side !== p.side && f.hp > 0 && !hidden(f) &&
         distance(f,p) <= radius + (grenade ? edge : .12));
       if (!(wall || target || ((!grenade || p.reflected) && p.life <= 0))) continue;
       if (p.type === 'grenade') {
@@ -736,7 +857,7 @@ const Combat = (() => {
         effectAt(m, 'range', p.origin.x + Math.cos(p.angle)*start, p.origin.y + Math.sin(p.angle)*start,
           p.side, .12, { shape: 'rifle', length: length - start, width: .065, angle: p.angle });
         if (target) damage(m, target, projectileDamage(p), p);
-        if ((!target && wall) || (target && !target.smoke)) {
+        if ((!target && wall) || (target && !hidden(target))) {
           effect(m, 'spark', p, .135, { angle: p.angle });
         }
       }
@@ -752,7 +873,7 @@ const Combat = (() => {
     const dx = a.x-b.x-x, dy = a.y-b.y-y;
     const speed2 = dx*dx+dy*dy, dot = x*dx+y*dy;
     const det = dot*dot - speed2*(x*x+y*y-4*radius*radius);
-    if (speed2 > 0 && dot < 0 && det >= 0) {
+    if (!a.inside && !b.inside && speed2 > 0 && dot < 0 && det >= 0) {
       const time = Math.max(0,(-dot-Math.sqrt(det))/speed2);
       if (time < 1) {
         for (const f of m.fighters) {
@@ -767,14 +888,14 @@ const Combat = (() => {
       if (f.kind === 'robot333') {
         const target = m.fighters[1-f.side];
         metalStrike(m, f, target);
-        if (f.charge.wall || distance(f,target) <= 2*radius + 1e-9) {
+        if (f.charge.wall || (!target.inside && distance(f,target) <= 2*radius + 1e-9)) {
           if (f.charge.wall) effect(m, 'spark', f, .18, { angle: f.charge.angle });
           f.charge = null;
           f.dashEnded = m.time;
         }
         continue;
       }
-      const target = m.fighters.find(t => t.side !== f.side && t.hp > 0 && !t.smoke);
+      const target = m.fighters.find(t => t.side !== f.side && t.hp > 0 && !hidden(t));
       f.charge.trail.length = distance(f.charge.trail, f);
       const hit = target && distance(f, target) <= 2 * radius + 1e-9;
       if (!hit && !f.charge.wall) continue;
@@ -795,7 +916,7 @@ const Combat = (() => {
   }
   function majorJoeSkills(m, f) {
     if (f.stun > 0 || f.push?.ticks || f.charge || f.dashEnded === m.time) return;
-    const target = m.fighters.find(t => t.side !== f.side && t.hp > 0 && !t.smoke);
+    const target = m.fighters.find(t => t.side !== f.side && t.hp > 0 && !hidden(t));
     if (!target) return;
     if (f.bayonet <= 0) {
       f.bayonet = 12;
@@ -832,7 +953,7 @@ const Combat = (() => {
   function resolveContact(m) {
     const [a, b] = m.fighters;
     const d = distance(a, b);
-    if (d > mistRadius + radius || a.push || b.push) return;
+    if (a.inside || b.inside || d > mistRadius + radius || a.push || b.push) return;
     const attackers = m.fighters.filter(f => f.smoke > 0 && !f.used && !m.fighters[1-f.side].smoke);
     if (d > 2 * radius + 1e-9 && !attackers.length) return;
     if (!attackers.length) {
@@ -910,7 +1031,7 @@ const Combat = (() => {
   }
   function metalStrike(m, f, target) {
     const dash = f.charge;
-    if (dash.struck || f.stun || target.smoke || !inArc(f,target,dash.angle,3)) return;
+    if (dash.struck || f.stun || hidden(target) || !inArc(f,target,dash.angle,3)) return;
     dash.struck = true;
     f.attack = { type:'metal', angle:dash.angle, age:0, duration:.24 };
     attackRange(m, f, 'slash', { angle:dash.angle, reach:3, halfAngle:halfArc });
@@ -959,7 +1080,7 @@ const Combat = (() => {
   }
   function faceShield(f, opponent) {
     if (f.charge) f.shield.angle = f.charge.angle;
-    else if (!opponent.smoke) f.shield.angle = direction(f,opponent);
+    else if (!hidden(opponent)) f.shield.angle = direction(f,opponent);
   }
   const podsReady = f => podsScheduled(f) && !f.pods && !f.attack;
   function swordTiming(m,f,opponent) {
@@ -967,14 +1088,14 @@ const Combat = (() => {
     // A salvo due on the same tick takes priority. Once started, a windup
     // finishes before a new salvo can open.
     if (f.windup || f.metal || f.stun || f.push || f.charge || f.salvo || m.combo ||
-        opponent.smoke || podsReady(f)) return;
+        hidden(opponent) || podsReady(f)) return;
     const duration = f.shield ? swordWait * shieldTimeScale : swordWait;
     f.windup = { duration, left:duration, angle:direction(f,opponent) };
   }
   function robotSkills(m, f) {
     if (f.stun || f.push || f.charge || f.dashEnded === m.time) return;
     const target = m.fighters[1-f.side];
-    if (target.smoke) return;
+    if (hidden(target)) return;
     if (!f.windup && !f.salvo && podsReady(f)) {
       f.pods = 15;
       notifySkill(m, f, '미사일 포드', projectileDamage({type:'missile'}));
@@ -994,6 +1115,7 @@ const Combat = (() => {
     }
   }
   function skills(m, f) {
+    if (f.kind==='doorMan') return doorSkills(m,f);
     if (f.kind==='lastKnight') return knightSkills(m,f,f.castHp);
     if (f.kind==='nuclearPlanner') return plannerSkills(m,f);
     if (f.kind === 'robot333') return robotSkills(m, f);
@@ -1002,7 +1124,7 @@ const Combat = (() => {
       return;
     }
     if (f.kind !== 'samurai' || (f.stun && !f.pin) || f.push || f.attack || f.smoke > 0) return;
-    const enemies = m.fighters.filter(t => t.side !== f.side && !t.smoke);
+    const enemies = m.fighters.filter(t => t.side !== f.side && !hidden(t));
     if (f.mist <= 0) {
       f.smoke = 3;
       f.mist = 10;
@@ -1035,6 +1157,7 @@ const Combat = (() => {
   function tick(m) {
     m.time += step;
     for (const f of m.fighters) {
+      if (f.kind==='doorMan') doorClock(f);
       if (f.kind==='lastKnight') {
         for (const key of ['lastSword','dagger','storm']) f[key]=f[key]<=step+1e-9 ? 0 : f[key]-step;
       }
@@ -1061,7 +1184,7 @@ const Combat = (() => {
       if (f.attack && (f.attack.age += step) >= f.attack.duration) f.attack = null;
       if (f.stun === 0 && f.dx === 0 && f.dy === 0) Object.assign(f, unit(Math.random() * 2 * Math.PI));
       if (f.kind === 'majorJoe' && f.charge?.phase === 'prepare') {
-        const target = m.fighters.find(t => t.side !== f.side && t.hp > 0 && !t.smoke);
+        const target = m.fighters.find(t => t.side !== f.side && t.hp > 0 && !hidden(t));
         if (!target) {
           f.charge = null;
           f.bayonet = 0;
@@ -1089,10 +1212,12 @@ const Combat = (() => {
       for (const f of m.fighters) {
         const opponent = m.fighters[1-f.side];
         if (f.shield) faceShield(f,opponent);
-        if (guarding(f) && !opponent.smoke) f.windup.angle = direction(f,opponent);
+        if (guarding(f) && !hidden(opponent)) f.windup.angle = direction(f,opponent);
       }
       if (before) resolveDash(m, before);
       resolveContact(m);
+      // Resolve entries for both sides before any projectile or active skill can target them.
+      if (!m.combo) for (const f of m.fighters) if (f.kind==='doorMan') doorContact(m,f);
     }
     // A hit follows movement. Count full movement ticks before the next volley lands.
     for (const f of m.fighters) {
@@ -1123,6 +1248,7 @@ const Combat = (() => {
     }
     // Resolve simultaneous triggers before deciding a winner.
     for (const f of m.fighters) {
+      if (f.inside?.done) leaveDoor(m,f);
       // Apply after both skill passes so simultaneous Storm hits are symmetric.
       if (f.blowAngle!==undefined) {
         Object.assign(f,unit(f.blowAngle));
@@ -1153,6 +1279,7 @@ const Combat = (() => {
       if (!m.over) tick(m);
     }
   }
-  return { create, advance, daggerLocked, lastSwordReach, cleaveDepth, cleaveTravel, knightPrepTicks, stormRadius, noticeColor, skillEnglish, roster, size, radius, mistRadius, step, halfArc, swordWait, parryRadius, guarding, shieldHalfArc, shieldReductionPct, inArc, inLine, facing, direction, podsScheduled };
+  return { create, advance, hidden, doorWidth, doorHeight, doorDelay, caneLength, caneWidth, sabotageRadius, visitTicks,
+    daggerLocked, lastSwordReach, cleaveDepth, cleaveTravel, knightPrepTicks, stormRadius, noticeColor, skillEnglish, roster, size, radius, mistRadius, step, halfArc, swordWait, parryRadius, guarding, shieldHalfArc, shieldReductionPct, inArc, inLine, facing, direction, podsScheduled };
 })();
 if (typeof module !== 'undefined') module.exports = Combat;

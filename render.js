@@ -27,7 +27,7 @@ const Arena = (() => {
     let aim=Combat.facing(f);
     const a=f.attack;
     const combo=m.combo?.attackers.includes(f);
-    const ready=f.thrust<.27 && !f.smoke && !m.fighters[1-f.side].smoke;
+    const ready=f.thrust<.27 && !f.smoke && !Combat.hidden(m.fighters[1-f.side]);
     if (combo) aim=m.combo.angle+f.side*pi;
     else if (a) aim=a.angle;
     else if (ready) aim=Combat.direction(f,m.fighters[1-f.side]);
@@ -56,7 +56,7 @@ const Arena = (() => {
   function joeAim(f,m) {
     if (f.charge?.phase === 'dash') return f.charge.trail.angle;
     if (!f.charge && f.rifle > .045 && f.aim !== null) return f.aim;
-    return m.fighters[1-f.side].smoke ? f.aim ?? Combat.facing(f) : Combat.direction(f, m.fighters[1-f.side]);
+    return Combat.hidden(m.fighters[1-f.side]) ? f.aim ?? Combat.facing(f) : Combat.direction(f, m.fighters[1-f.side]);
   }
   function joeWeapon(f, angle) {
     const windup = f.charge?.phase === 'prepare';
@@ -201,7 +201,7 @@ const Arena = (() => {
     const target=m.fighters[1-f.side];
     const aim=Combat.direction(f,target);
     const dash=f.charge;
-    const volley=f.salvo && !dash && !target.smoke && !f.stun && !f.push && !m.combo;
+    const volley=f.salvo && !dash && !Combat.hidden(target) && !f.stun && !f.push && !m.combo;
     if (dash) {
       ctx.save();
       ctx.rotate(dash.angle);
@@ -210,7 +210,7 @@ const Arena = (() => {
       path(ctx,'M-.86 -.17L-2.74 0L-.86 .17Z','#e1ffff');
       ctx.restore();
     }
-    const lifting=Combat.podsScheduled(f) && !f.windup && !dash && !f.attack && !target.smoke &&
+    const lifting=Combat.podsScheduled(f) && !f.windup && !dash && !f.attack && !Combat.hidden(target) &&
       f.pods<.22 && !f.stun && !f.push && !m.combo;
     if (volley || lifting) {
       const k=volley?1:1-f.pods/.22;
@@ -270,7 +270,7 @@ const Arena = (() => {
       Art.alloy(ctx,x,1.13,angle,2.55);
       glow(ctx,x+2.55*Math.cos(angle),1.13+2.55*Math.sin(angle),.33,'#7cffffae');
     } else if (!f.salvo && !f.shield) {
-      if (m.fighters[1-f.side].smoke ? f.dx<0 : m.fighters[1-f.side].x<f.x) ctx.scale(-1,1);
+      if (Combat.hidden(m.fighters[1-f.side]) ? f.dx<0 : m.fighters[1-f.side].x<f.x) ctx.scale(-1,1);
       Art.alloy(ctx,.72,.62,-.92+Math.sin(m.time*4)*.04,2.08);
     }
   }
@@ -365,8 +365,82 @@ const Arena = (() => {
     }
     ctx.restore();
   }
+  function drawDoor(f,d,time) {
+    const t=teams[f.side], state=f.inside, current=state?.current===d;
+    const spent=state?.visited?.has(d), age=time-d.placed;
+    const ready=age>=Combat.doorDelay-1e-9;
+    const w=Combat.doorWidth, h=Combat.doorHeight;
+    const trim=current ? '#fff4be' : ready ? '#e7bd72' : '#8f88a3';
+    ctx.save();
+    ctx.translate(d.x,d.y);
+    if (current && state.visited) {
+      const r=Combat.sabotageRadius, p=state.ticks*Combat.step%.75/.75;
+      oval(ctx,0,0,r,r,t.main+'13',t.light+'60',.018);
+      ctx.beginPath();
+      ctx.arc(0,0,r,-pi/2,2*pi*p-pi/2);
+      ctx.strokeStyle='#ffda88';
+      ctx.lineWidth=.035;
+      ctx.stroke();
+    }
+    if (current || (!f.sabotage && ready && !spent)) glow(ctx,0,0,current ? 1.24 : .82,t.glow+'7a');
+    ctx.globalAlpha=current ? 1 : spent ? .3 : ready ? .9 : .62;
+    const rise=limit(age/.17,0,1);
+    ctx.translate(0,h/2*(1-rise));
+    ctx.scale(1,Math.max(.01,rise));
+    oval(ctx,0,h/2,.36,.066,'#050412ad');
+    ctx.fillStyle='#0f0e1e';
+    ctx.fillRect(-w/2,-h/2,w,h);
+    ctx.strokeStyle=trim;
+    ctx.lineWidth=.031;
+    ctx.strokeRect(-w/2,-h/2,w,h);
+    path(ctx,'M-.24 -.71L-.24 -.8L0 -.9L.24 -.8V-.71Z M-.23 .69H.23V.76H-.23Z','#36334a',trim,.023);
+    path(ctx,'M0 -.86L.065 -.79L0 -.72L-.065 -.79Z',t.main);
+    if (current) {
+      ctx.fillStyle=t.low;
+      ctx.fillRect(-.15,-.69,.3,1.36);
+      path(ctx,'M-.16 -.67L-.49 -.55V.79L-.16 .67Z','#47304a',trim,.026);
+      oval(ctx,-.39,.09,.036,.044,'#ffd776');
+      ctx.save();
+      ctx.scale(.29,.29);
+      body(ctx,f.kind,f.side,time,f.dx<0);
+      ctx.restore();
+      const duration=state.visited ? Combat.visitTicks : 1/Combat.step;
+      ctx.fillStyle='#ffde89';
+      ctx.fillRect(-.26,.83,.52*(1-state.ticks/duration),.042);
+    } else {
+      ctx.fillStyle=spent ? '#46405a' : t.low;
+      ctx.fillRect(-.13,-.67,.26,1.32);
+      ctx.strokeStyle=t.light;
+      ctx.lineWidth=.014;
+      ctx.strokeRect(-.09,-.59,.18,.52);
+      ctx.strokeRect(-.09,.19,.18,.38);
+      oval(ctx,.083,.063,.047,.047,trim,'#302237',.016);
+      if (!ready) {
+        ctx.fillStyle=t.light;
+        ctx.fillRect(-.17,.78,.34*age/Combat.doorDelay,.036);
+      }
+    }
+    ctx.restore();
+  }
+  function doorField(f,time) {
+    for (const d of f.doors) if (d!==f.inside?.current) drawDoor(f,d,time);
+    if (f.inside) drawDoor(f,f.inside.current,time);
+    else if (!f.cane && !f.stun && !f.push) {
+      ctx.save();
+      ctx.translate(f.x,f.y);
+      ctx.rotate(Combat.facing(f));
+      ctx.fillStyle='#ffc35e12';
+      ctx.strokeStyle='#ffdc8a80';
+      ctx.lineWidth=.02;
+      ctx.setLineDash([.11,.09]);
+      ctx.fillRect(0,-Combat.caneWidth/2,Combat.caneLength,Combat.caneWidth);
+      ctx.strokeRect(0,-Combat.caneWidth/2,Combat.caneLength,Combat.caneWidth);
+      ctx.restore();
+    }
+  }
   function character(f, m) {
     if (!f.hp) return;
+    if (f.inside && m.time-f.inside.entered>=.15) return;
     const combo=m.combo?.attackers.includes(f);
     ctx.save();
     ctx.translate(f.x,f.y);
@@ -376,21 +450,33 @@ const Arena = (() => {
     }
     ctx.scale(Combat.radius,Combat.radius);
     ctx.globalAlpha=f.smoke ? .19 : 1;
+    if (f.kind==='doorMan') {
+      const p=limit(f.inside ? 1-(m.time-f.inside.entered)/.15 : (m.time-f.exitAt)/.18,0,1);
+      ctx.globalAlpha=p;
+      ctx.scale(.3+.7*p,.6+.4*p);
+    }
     const joe = f.kind === 'majorJoe';
     const aim = joe ? joeAim(f,m) : 0;
     const opponent = m.fighters[1-f.side];
     const flip = f.shield ? Math.cos(f.shield.angle)<0 :
-      (f.kind==='robot333' || f.kind==='lastKnight') && !opponent.smoke ? opponent.x<f.x : joe ? Math.cos(aim)<0 : f.dx<0;
+      (f.kind==='robot333' || f.kind==='lastKnight') && !Combat.hidden(opponent) ? opponent.x<f.x : joe ? Math.cos(aim)<0 : f.dx<0;
     if (f.kind==='robot333') robotGear(f,m);
     body(ctx,f.kind,f.side,m.time,flip,f.flash/.12);
     wounds(ctx, f.wounds, m.time);
-    if(f.kind==='samurai') {
+    if(f.kind==='doorMan') {
+      if (!f.attack) {
+        ctx.save();
+        ctx.scale(flip ? -1 : 1,1);
+        Art.cane(ctx,1.02,.14,1.32+.05*Math.sin(m.time*6),.98);
+        ctx.restore();
+      }
+    } else if(f.kind==='samurai') {
       if(combo) ctx.globalAlpha=1;
       blade(f,m);
     } else if (f.kind==='lastKnight') {
       knightBlade(f,flip);
     } else if (joe) {
-      if (m.fighters[1-f.side].smoke) rifle(ctx,aim);
+      if (Combat.hidden(m.fighters[1-f.side])) rifle(ctx,aim);
       else joeWeapon(f, aim);
     } else if (f.kind==='robot333') {
       ctx.save();
@@ -863,6 +949,24 @@ const Arena = (() => {
     ctx.save();
     ctx.translate(e.x,e.y);
     ctx.globalAlpha=1-p;
+    if (e.type==='cane') {
+      ctx.rotate(e.angle);
+      const grip=e.fromDoor ? .26 : .53;
+      const length=Math.max(grip+.11,e.length*(.32+.68*Math.min(1,p*5,2.5*(1-p))));
+      ctx.fillStyle='#fff4bcab';
+      ctx.fillRect(grip,-.04,length-grip,.08);
+      ctx.scale(.55,.55);
+      Art.cane(ctx,grip/.55,0,0,(length-grip)/.55);
+      glow(ctx,length/.55,0,.5,'#ffe085dc');
+    }
+    if (e.type==='doorJump') {
+      const dx=e.toX-e.x,dy=e.toY-e.y;
+      ctx.rotate(Math.atan2(dy,dx));
+      const len=Math.hypot(dx,dy);
+      ctx.fillStyle='#ffdc88';
+      ctx.fillRect(len*p,-.024,len*(1-p),.048);
+      glow(ctx,len*p,0,.44,'#ffdf85cb');
+    }
     if(e.type==='stormBlock') {
       ctx.rotate(e.angle);
       glow(ctx,0,0,.54,'#ff4468ce');
@@ -933,6 +1037,8 @@ const Arena = (() => {
       ctx.fillRect(0,i,10,1/unit);
     }
     for(const z of m.zones) radiationZone(z);
+    for(const f of m.fighters) if (f.doors && f.hp) doorField(f,m.time);
+    for(const e of m.fx) if (e.type==='doorJump') effect(e);
     for(const e of m.fx) if(['range','slash','metal','thrust','cloud','explosion','rush'].includes(e.type)) effect(e,m.fighters);
     for(const f of m.fighters) if (f.knight && f.hp) knightRange(f,m);
     for(const f of m.fighters) if (Combat.guarding(f) && f.hp) parryZone(f);
@@ -947,11 +1053,13 @@ const Arena = (() => {
       ctx.restore();
     }
     for(const f of m.fighters) character(f,m);
+    for(const e of m.fx) if (e.type==='cane') effect(e);
     for(const e of m.fx) if(['impact','cut','brass','spark','stormBlock','waveAfterimage','bayonetHit','parry','manhattan'].includes(e.type)) effect(e);
     for(const f of m.fighters) {
       if(!f.hp || f.smoke>0) continue;
       const left=limit(f.x-.55,.03,8.87);
       let y=(f.kind==='samurai' || f.kind==='lastKnight') ? f.y-1.12 : f.kind==='majorJoe' ? f.y-.87 : f.y>.77 ? f.y-.71 : f.y+.62;
+      if (f.kind==='doorMan') y=f.y-1.04;
       if (f.kind==='robot333' && (f.shield || f.salvo || (Combat.podsScheduled(f) && f.pods<.22))) {
         const gap=f.shield ? .96 : 1.24;
         y=f.y>gap+.03 ? f.y-gap : f.y+gap-.07;

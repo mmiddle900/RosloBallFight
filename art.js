@@ -260,12 +260,68 @@ const Art = (() => {
     path(ctx,'M-.025 0L.078 -.122L.084 -.016Z','#fff4d0');
     ctx.restore();
   }
+  function gentleman(ctx,side) {
+    const t=teams[side], gold='#f7ca68';
+    oval(ctx,0,0,1,1,'#19182b',ink,.07);
+    oval(ctx,0,-.13,.935,.82,'#d9ac77');
+    oval(ctx,.055,-.17,.885,.76,'#fff1ca');
+    // Tailcoat, satin lapels and a silk bow tie.
+    path(ctx,'M-.96 .21Q-.73 .4 0 .42Q.78 .39 .97 .17Q.81 .99 0 1Q-.79 .99 -.96 .21Z','#212034',ink,.05);
+    path(ctx,'M-.45 .34L.08 .94L.55 .33Q.11 .45 -.45 .34Z','#fffce9',ink,.034);
+    path(ctx,'M-.48 .29L.06 .96L-.64 .61L-.52 .54L-.77 .45Z M.56 .27L.12 .95L.7 .59L.59 .53L.8 .41Z','#4e5069',ink,.032);
+    path(ctx,'M.08 .54Q-.34 .23 -.25 .69L.08 .56Q.53 .84 .4 .4Z',t.main,ink,.045);
+    oval(ctx,.08,.54,.087,.084,t.mid,ink,.032);
+    oval(ctx,.08,.76,.034,.034,gold);
+    // Waxed moustache and a chain hung from the monocle.
+    path(ctx,'M.13 .18C-.04 .02 -.2 .37 -.44 .13Q-.34 .5 .13 .27Q.54 .48 .71 .1C.51 .34 .33 .02 .13 .18Z','#261933',ink,.024);
+    path(ctx,'M-.5 -.02Q-.68 .76 -.9 .22',null,'#b77a32',.034);
+    oval(ctx,-.23,-.067,.243,.244,'#abe4f755',ink,.083);
+    oval(ctx,-.23,-.067,.24,.24,null,gold,.045);
+    for(const x of [-.19,.42]) oval(ctx,x,-.065,.061,.136,ink);
+    path(ctx,'M-.4 -.1L-.28 -.22 M-.37 -.026L-.3 -.096',null,'#fff',.04);
+    // Tall beaver hat with a brass diamond pin.
+    ctx.save();
+    ctx.translate(-.05,-.51);
+    ctx.rotate(-.095);
+    path(ctx,'M-.64 0L-.78 -.94Q0 -1.12 .78 -.94L.65 0Z','#1c1b2f',ink,.065);
+    path(ctx,'M-.68 -.9L-.37 -.91L-.34 -.28L-.59 -.25Z','#46455b');
+    oval(ctx,0,-.94,.776,.115,'#37364e',ink,.045);
+    path(ctx,'M-.7 -.36Q0 -.23 .7 -.36L.67 -.095Q0 .02 -.67 -.095Z',t.mid,ink,.035);
+    path(ctx,'M-.69 -.33Q0 -.2 .69 -.33L.68 -.25Q0 -.12 -.68 -.25Z',t.main);
+    oval(ctx,0,0,1.11,.157,'#333347',ink,.06);
+    path(ctx,'M-.94 .02Q0 .19 .93 .02',null,'#78768b',.033);
+    path(ctx,'M-.55 -.24L-.43 -.39L-.31 -.24L-.43 -.08Z',gold,ink,.036);
+    oval(ctx,-.43,-.24,.043,.061,t.low);
+    ctx.restore();
+  }
+  function cane(ctx,x,y,angle,length) {
+    ctx.save();
+    ctx.translate(x,y);
+    ctx.rotate(angle);
+    ctx.lineCap='round';
+    for(const [width,color] of [[.136,ink],[.086,'#714633'],[.029,'#ffdd91']]) {
+      ctx.strokeStyle=color;
+      ctx.lineWidth=width;
+      ctx.beginPath(); ctx.moveTo(-.24,0); ctx.lineTo(length,0); ctx.stroke();
+    }
+    ctx.fillStyle='#ffc854';
+    ctx.fillRect(length-.17,-.054,.18,.108);
+    ctx.fillRect(-.23,-.08,.41,.16);
+    oval(ctx,-.33,0,.17,.155,'#d39139',ink,.045);
+    oval(ctx,-.36,-.03,.115,.102,'#ffda75');
+    oval(ctx,-.39,-.065,.06,.046,'#fffce3');
+    oval(ctx,0,0,.155,.18,'#fff9e7',ink,.05);
+    path(ctx,'M-.054 -.12V0M.024 -.12V0',null,'#b4a89b',.024);
+    ctx.restore();
+  }
   function body(ctx, kind, side, time, flip, flash=0) {
     ctx.save();
     ctx.lineJoin = 'round';
     if (flip) ctx.scale(-1, 1);
     if (kind === 'samurai') {
       wanderer(ctx, side);
+    } else if (kind === 'doorMan') {
+      gentleman(ctx,side);
     } else if (kind === 'lastKnight') {
       knight(ctx,side,time);
     } else if (kind === 'majorJoe') {
@@ -407,7 +463,12 @@ const Art = (() => {
       littleBoy(ctx);
       ctx.restore();
     }
+    if (kind==='doorMan') ctx.translate(0,.08);
     body(ctx, kind, side, time, side === 1);
+    if (kind==='doorMan') {
+      ctx.scale(side ? -1 : 1,1);
+      cane(ctx,1.02,.14,1.32+.035*Math.sin(time*2),.98);
+    }
     if (kind === 'lastKnight') {
       ctx.scale(side ? -1 : 1, 1);
       greatsword(ctx,.94,.56,-.91+.025*Math.sin(time*2),2.44);
@@ -425,6 +486,6 @@ const Art = (() => {
     }
     ctx.restore();
   }
-  return { teams, greatsword, trefoil, littleBoy, oval, glow, path, portrait, body, sword, rifle, wounds, alloy, pod };
+  return { teams, cane, greatsword, trefoil, littleBoy, oval, glow, path, portrait, body, sword, rifle, wounds, alloy, pod };
 })();
 if (typeof module !== 'undefined') module.exports = Art;

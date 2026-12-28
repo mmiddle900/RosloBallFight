@@ -51,6 +51,7 @@
     updatePick(side);
   });
   const skillsByKind = {
+    doorMan: [['cane','지팡이'], ['door','문'], ['sabotage','문의 공작']],
     samurai: [['mist','안개 동화'], ['thrust','찌르기']],
     majorJoe: [['grenade','수류탄'], ['bayonet','총검 돌격'], ['bundle','수류탄 묶음']],
     robot333: [['pods','미사일 포드'], ['shieldIn','전술 방패']],
@@ -94,13 +95,16 @@
         let label = tenths > 0 ? (tenths/10).toFixed(1)+'초' : '준비';
         const podsOff = key==='pods' && !f.salvo && !Combat.podsScheduled(f);
         const daggerWaiting = key==='dagger' && !tenths && Combat.daggerLocked(match,f);
+        const suspended=f.inside?.visited && (key==='door' || key==='cane');
+        if (suspended) label='중지';
+        if (key==='sabotage' && f.inside?.visited) label='활성';
         if (daggerWaiting) label = '대기';
         else if (podsOff) label = '종료';
         else if (key==='pods' && f.salvo) label = '연사 중';
         if ((key==='shieldIn' && f.shield) || (key==='smr' && f.reactor)) label = '활성';
         if (value.textContent !== label) {
           value.textContent = label;
-          value.classList.toggle('ready', !podsOff && !daggerWaiting && tenths <= 0);
+          value.classList.toggle('ready', !suspended && !podsOff && !daggerWaiting && tenths <= 0);
         }
       }
       if (match.combo?.attackers.includes(f)) skill = '안개 동화 ×' + Math.ceil(match.combo.ticks / 6);
@@ -108,11 +112,19 @@
       else if (f.push?.ticks) skill='날아가는 중 '+(Math.ceil(f.push.ticks*Combat.step*10)/10).toFixed(1)+'초';
       else if (f.pin) skill = '고정';
       else if (f.stun) skill = '기절';
+      else if (f.kind==='doorMan') {
+        const state=f.inside;
+        if (state?.visited) {
+          const left=Math.ceil((Combat.visitTicks-state.ticks)*Combat.step*10)/10;
+          skill='공작 '+state.visited.size+'/'+f.doors.length+' · '+left.toFixed(1)+'초';
+        } else if (state) skill='문 안 · '+(1-state.ticks*Combat.step).toFixed(1)+'초';
+        else skill=f.attack ? '지팡이' : !f.sabotage ? '문 접촉 대기' : !f.cane ? '지팡이 대기' : '문 '+f.doors.length+'개';
+      }
       else if (f.kind === 'robot333') {
         if (f.parry && match.time-f.parry.time<.32) skill = f.parry.projectile ? '투사체 반사' : '피해 반사';
         else if (Combat.guarding(f)) skill = '반사 대기 '+(Math.ceil(f.windup.left*10-1e-8)/10).toFixed(1)+'초';
         else if (f.charge || f.attack) skill = '메탈 소드 어택';
-        else if (f.salvo && !match.fighters[1-f.side].smoke) skill = '크레벨스 미사일 포드';
+        else if (f.salvo && !Combat.hidden(match.fighters[1-f.side])) skill = '크레벨스 미사일 포드';
         else if (f.shield && match.time-f.shield.opened<1) skill = '전술 방패 활성화';
         else if (f.shield && match.time-f.shield.lastBlock<.4) skill = '방패 방어 · 피해 −'+Combat.shieldReductionPct+'%';
       }
