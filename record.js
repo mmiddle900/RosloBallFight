@@ -106,7 +106,7 @@ const Recording = (() => {
     }
     label($('#clock').textContent,960,54,36,'white','center');
     session.panels.forEach((panel,i)=>{
-      const x=i ? 1030 : 500, color=i ? '#48baff' : '#ff5365';
+      const x=i ? 1030 : 500, color=Art.palette.main;
       label(panel.querySelector('b').textContent,x,47,32,'white');
       label(panel.querySelector('span').textContent,x+390,47,30,color,'right');
       const width=390*parseFloat(panel.querySelector('i').style.width)/100;

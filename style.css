@@ -115,8 +115,7 @@ h2::before, h2::after {
 }
 h2::after { transform: scaleX(-1); }
 .match { width: 100%; display: grid; grid-template-columns: 43% 14% 43%; align-items: center; }
-.red { --team: #ff5362; --deep: #a8173d; }
-.blue { --team: #53baff; --deep: #1358d1; }
+.pick, .player { --team: #efc678; --deep: #936233; }
 .pick { min-width: 0; display: grid; grid-template-columns: minmax(0,1fr); justify-items: center; }
 .side {
   position: relative;
@@ -129,7 +128,7 @@ h2::after { transform: scaleX(-1); }
   letter-spacing: .03em;
   color: white;
   text-shadow: 0 2px #100a2650;
-  background: linear-gradient(115deg, var(--deep), var(--team));
+  background: linear-gradient(115deg, var(--deep), #74502b);
   clip-path: polygon(12% 0,100% 0,88% 100%,0 100%);
 }
 .portrait { width: 100%; display: block; margin: 0 0 1.2svh; }

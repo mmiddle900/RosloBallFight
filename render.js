@@ -3,7 +3,7 @@ const Arena = (() => {
   const ctx = canvas.getContext('2d', {alpha: false});
   const edge = document.querySelector('#gaugeEdge');
   const edgeCtx = edge.getContext('2d');
-  const { teams, glow, path, oval, body, sword, rifle, wounds } = Art;
+  const { palette, glow, path, oval, body, sword, rifle, wounds } = Art;
   const unit = canvas.width / Combat.size;
   const pi = Math.PI;
   const limit = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
@@ -93,7 +93,7 @@ const Arena = (() => {
     const shield=f.shield;
     const k=1-Math.pow(1-limit((time-shield.opened)/.24,0,1),3);
     const flash=limit(1-(time-shield.lastBlock)/.16,0,1);
-    const trim=teams[f.side].main;
+    const trim=palette.main;
     const ink='#070e1d';
     ctx.save();
     ctx.translate(f.x,f.y);
@@ -366,7 +366,7 @@ const Arena = (() => {
     ctx.restore();
   }
   function drawDoor(f,d,time) {
-    const t=teams[f.side], state=f.inside, current=state?.current===d;
+    const t=palette, state=f.inside, current=state?.current===d;
     const spent=state?.visited?.has(d), age=time-d.placed;
     const remaining=Math.max(0,Combat.doorDelay-age,(d.reopenAt ?? 0)-time);
     const ready=remaining<=1e-9;
@@ -606,7 +606,7 @@ const Arena = (() => {
       ctx.fillRect(-.25,-.014,.16,.028);
       ctx.fillStyle='#bfdbed';
       ctx.fillRect(-.115,-.038,.19,.076);
-      ctx.fillStyle=teams[p.side].main;
+      ctx.fillStyle=palette.main;
       ctx.beginPath();
       ctx.moveTo(.04,-.044);
       ctx.lineTo(.16,0);
@@ -780,7 +780,7 @@ const Arena = (() => {
     oval(ctx,0,0,r,r,fog,'#b3fc6d',.031);
     ctx.setLineDash([.17,.16]);
     ctx.lineDashOffset=-t*.35;
-    oval(ctx,0,0,r-.09,r-.09,null,teams[z.side].light,.035);
+    oval(ctx,0,0,r-.09,r-.09,null,palette.light,.035);
     ctx.setLineDash([]);
     Art.trefoil(ctx,0,0,Math.min(.83,r*.29),'#bcff636e');
     for (let i=0;i<(r>2 ? 54 : 12);i++) {
@@ -875,7 +875,7 @@ const Arena = (() => {
       ctx.font='bold '+Math.round(.31*unit)+'px Arial,sans-serif';
       ctx.fillStyle='#e0e5f6';
       ctx.fillText(english,(w+.62*unit)/2,.195*unit,w-1.08*unit);
-      ctx.fillStyle = teams[e.side].light;
+      ctx.fillStyle = palette.light;
       ctx.font = 'bold '+Math.round(.28*unit)+'px Arial, sans-serif';
       ctx.fillText('P'+(e.side+1),.38*unit,0);
       ctx.restore();
@@ -925,7 +925,7 @@ const Arena = (() => {
   }
   function effect(e, fighters) {
     const p=e.age/e.life;
-    const color=teams[e.side].glow;
+    const color=palette.glow;
     if(e.type==='damage') return damage(e,p);
     if(e.type==='waveAfterimage') {
       ctx.save();
@@ -1076,7 +1076,7 @@ const Arena = (() => {
       if(y<.03) y=f.y+1.08;
       ctx.fillStyle='#33333f';
       ctx.fillRect(left,y,1.1,.067);
-      ctx.fillStyle=teams[f.side].main;
+      ctx.fillStyle=palette.main;
       ctx.fillRect(left,y,1.1*f.hp/f.maxHp,.067);
     }
     ctx.restore();
