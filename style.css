@@ -1,4 +1,5 @@
 :root {
+  --ui-scale: .75;
   color-scheme: dark;
   font-family: Arial, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
   color: #fff;
@@ -39,7 +40,17 @@ button svg, .hp svg {
   transition: filter .3s;
 }
 .fighting #scenery { filter: brightness(.23) saturate(.65); }
-main { min-height: 100svh; display: grid; place-items: center; }
+/* Scale the rendered UI once, keeping canvas resolution and the backdrop intact. */
+main {
+  height: 100svh;
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  place-items: center;
+  transform: scale(var(--ui-scale));
+}
+.tools, #clips, #review { transform: scale(var(--ui-scale)); }
+.tools { transform-origin: top right; }
+#clips { transform-origin: bottom right; }
 .tools {
   position: absolute;
   z-index: 2;
@@ -181,7 +192,7 @@ h2::after { transform: scaleX(-1); }
 #review form { display:flex; justify-content:center; gap:14px; margin-top:10px; }
 #review a { background:#ce203f; font-weight:700; }
 @media(max-width:1000px) {
-  #clips { top:8px; left:8px; right:auto; bottom:auto; max-width:58vw; max-height:52px; }
+  #clips { transform-origin: top left; top:8px; left:8px; right:auto; bottom:auto; max-width:58vw; max-height:52px; }
   .controls { flex-wrap:wrap; }
 }
 @media(max-width:450px) { #battle .controls button { font-size:12px; padding:0 5px; } }
