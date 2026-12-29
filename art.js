@@ -427,6 +427,11 @@ const Art = (() => {
     ctx.restore();
   }
   function horror(ctx,opening) {
+    if(opening) {
+      ctx.save();ctx.scale(opening,1);
+      path(ctx,'M-.91 -.94Q0 -1.16 .91 -.94V.94Q0 .69 -.91 .94Z','#000');
+      ctx.restore();
+    }
     for(const sign of [-1,1]) {
       ctx.save();
       ctx.scale(sign,1);

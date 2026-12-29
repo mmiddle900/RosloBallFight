@@ -51,7 +51,7 @@
     updatePick(side);
   });
   const skillsByKind = {
-    horrorMan: [['trauma','관통상'],['meal','식사'],['hug','안아주기']],
+    horrorMan: [['blackout','암전'],['fearCd','공포'],['changed','변신']],
     commando: [['training','코만도 훈련'],['drop','데드 드롭'],['operation','작전 개시']],
     doorMan: [['cane','지팡이'], ['door','문'], ['sabotage','문의 공작']],
     samurai: [['mist','안개 동화'], ['thrust','찌르기']],
@@ -86,18 +86,20 @@
     if ($('#clock').textContent !== clock) $('#clock').textContent = clock;
     for (const f of match.fighters) {
       const panel = panels[f.side], hp = panel.querySelector('span');
-      const value = f.hp.toLocaleString('en-US');
+      const value = f.hp.toLocaleString('en-US',{maximumFractionDigits:1});
       if (hp.textContent !== value) {
         hp.textContent = value;
         panel.querySelector('i').style.width = f.hp / f.maxHp * 100 + '%';
       }
       let skill = '';
       for (const {key,value,item} of timers[f.side]) {
-        const tenths = Math.ceil(f[key]*10 - 1e-8);
+        const tenths = key==='changed' ? (f.changed ? 0 : 1) : Math.ceil(f[key]*10 - 1e-8);
         let label = tenths > 0 ? (tenths/10).toFixed(1)+'초' : '준비';
         const podsOff = key==='pods' && !f.salvo && !Combat.podsScheduled(f);
         const daggerWaiting = key==='dagger' && !tenths && Combat.daggerLocked(match,f);
         const suspended=f.inside?.visited && (key==='door' || key==='cane');
+        if (key==='changed') label=f.changed?'활성':'HP 50%';
+        if (key==='fearCd' && match.fighters[1-f.side].eyes.length===10) label='최대';
         if (key==='training' && f.inbound) label='진입 전';
         if (key==='drop' && f.radio) label='무전 중';
         if (key==='operation' && f.burst) label=f.burst+'회';
@@ -121,9 +123,9 @@
       else if (f.pin || f.rooted) skill = '고정';
       else if (f.stun) skill = '기절';
       else if (f.kind==='horrorMan') {
-        if (f.bite || f.jaw) skill='식사';
-        else if (f.grip) skill='안아주기 · '+Math.floor(f.grip.taken)+'/500';
-        else if (match.fighters[1-f.side].pierced) skill='관통상';
+        const left=Combat.flickerDuration+1-(match.time-f.darkAt);
+        if(left>0) skill='암전 · '+left.toFixed(1)+'초';
+        else if(f.changed) skill='변신 중';
       }
       else if (f.kind==='commando') {
         if (f.inbound) skill=match.time<3 ? '작전 · 포격 '+(3-match.time).toFixed(1)+'초' : '헬기 강하 '+(5-match.time).toFixed(1)+'초';
@@ -165,7 +167,7 @@
       else if (f.kind === 'majorJoe' && match.time - f.thrownAt < .76) skill = '수류탄';
       else if (f.attack) skill = f.attack.type==='thrust' ? '찌르기' : '베기';
       const slow = f.slowTicks ? '감속 '+f.slowPct+'% '+(Math.ceil(f.slowTicks*Combat.step*10)/10).toFixed(1)+'초' : '';
-      const line = [skill, f.pierced?'고정':'',f.grabbed?'붙잡힘':'',f.sealed?'쿨타임 정지 '+f.sealed.toFixed(1)+'초':'', f.bleed ? '출혈 '+f.bleed : '', slow].filter(Boolean).join(' · ');
+      const line = [skill, f.claw?'벽 고정':'',f.eyes.length?'공포 '+f.eyes.length+'/10':'', f.bleed ? '출혈 '+f.bleed : '', slow].filter(Boolean).join(' · ');
       const action = panel.querySelector('.action');
       if (action.textContent !== line) action.textContent = line;
     }

@@ -36,7 +36,7 @@ const Combat = (() => {
   const rangeLife = 0.34;
   const bleedDamagePerStack = 1;
   const skillEnglish = {
-    '관통상':'Perforating trauma', '식사':'Meal', '안아주기':'Hug',
+    '암전':'Blackout', '공포':'Fear', '변신':'Change',
     '작전':'Operation', '코만도 훈련':'Commando training', '데드 드롭':'Dead drop', '작전 개시':'Start operation',
     '지팡이':'Cane', '문':'Door', '문의 공작':"Door's Sabotage",
     '마지막 검':'Last Sword', '피의 단검':'Blood Dagger', '폭풍의 눈':"Storm's Eye",
@@ -67,8 +67,8 @@ const Combat = (() => {
       hp: roster[kind].hp, maxHp: roster[kind].hp, bleed: 0, bleedTimer: 0, wounds: [],
       slowPct: 0, slowTicks: 0,
       slash: 3, mist: 10, thrust: 8, smoke: 0, used: false,
-      rooted:0, pierced:0, retract:0, sealed:0, grabbed:false,
-      ...(kind==='horrorMan' && {trauma:5,meal:10,hug:24,grip:null,bite:null,jaw:0}),
+      rooted:0, eyes:[], claw:null, wallHeld:false,
+      ...(kind==='horrorMan' && {blackout:5,blackoutHitAt:Infinity,darkAt:-100,fearCd:0,changed:false,changeAt:-100}),
       ...(kind==='commando' && {x:5,y:5,inbound:true,training:6,drop:11.3,operation:60,radio:0,burst:0}),
       ...(kind==='doorMan' && {cane:5, door:doorDelay, sabotage:15, doors:[], inside:null, exitAt:-1}),
       rifle: 0, grenade: 8, bundle: bundleCooldown, bundleAt: -1, thrownAt: -1, bayonet: 12, charge: null, dashEnded: -1, stun: 0, pin: 0, aim: null,
@@ -175,13 +175,9 @@ const Combat = (() => {
         notifySkill(m,target,'방호복');
       }
     }
-    const lost=Math.min(target.hp,amount);
+    amount*=1+target.eyes.length*.1;
     target.hp = Math.max(0, target.hp - amount);
-    // In a duel all incoming damage, including bleed, belongs to the opponent.
-    if (target.grip && (target.grip.taken+=lost)>=500-1e-9) {
-      target.grip=null;
-      m.fighters[1-target.side].grabbed=false;
-    }
+    change(m,target);
     // Keep each hit independent, but combine overlapping numbers from the same volley.
     if (group) {
       const recent = m.fx.find(e => e.group === group && e.side === target.side && e.amount === amount && e.age < (group==='storm' ? .85 : .05));
@@ -196,8 +192,8 @@ const Combat = (() => {
         return true;
       }
     }
-    target.flash = Math.max(target.flash, light || group==='hug' ? .038 : .12);
-    const blackHit=source?.kind==="horrorMan" || group==="hug";
+    target.flash = Math.max(target.flash, light ? .038 : .12);
+    const blackHit=group==='blackout' || group==='crush';
     if (source && !blackHit) {
       const positionAngle = Math.random() * Math.PI * 2;
       const positionRadius = Math.sqrt(Math.random()) * .48;
@@ -211,7 +207,7 @@ const Combat = (() => {
       if (target.wounds.length > 6) target.wounds.shift();
     }
     const heavy = amount >= 300;
-    if (!light && group!=='hug') effect(m, 'impact', target, 0.31, { heavy, blackHit });
+    if (!light) effect(m, 'impact', target, 0.31, { heavy, blackHit });
     // Accumulate only the floating label. Every shot still resolves independently.
     const rapid = source?.rapid || source?.attack?.rapid;
     const tally = rapid && m.fx.find(e=>e.type==='damage' && e.rapid && e.side===target.side);
@@ -222,14 +218,14 @@ const Combat = (() => {
       tally.x=target.x;
       tally.y=target.y;
     } else {
-      const numberLife = group==='hug' ? .45 : light ? .38 : .87;
+      const numberLife = light ? .38 : .87;
       const data={ amount, light, group, count:1 };
       if (rapid) { data.rapid=true; data.total=amount; }
       effect(m, 'damage', target, numberLife, data);
     }
     // Normal basic attacks do not pause the simulation; only heavy hits use hitstop.
     m.stop = Math.max(m.stop, heavy ? 0.12 : 0);
-    m.shake = Math.max(m.shake, heavy ? 0.26 : light || group==='hug' ? .022 : 0.16);
+    m.shake = Math.max(m.shake, heavy ? 0.26 : light ? .022 : 0.16);
     return !counter;
   }
   const bounceSpread = Math.PI / 6;
@@ -281,21 +277,9 @@ const Combat = (() => {
     if (!--f.push.ticks) f.push=null;
   }
   function move(m, f) {
-    if (f.inside || f.inbound || f.rooted || f.pierced || f.radio) return;
+    if (f.inside || f.inbound || f.rooted || f.changed || f.claw || f.radio) return;
     if (f.push?.ticks) return moveBlownFighter(f);
     if (f.stun > 0 || (f.charge?.phase === 'prepare')) return;
-    if (f.grip) return;
-    if (f.bite) {
-      const target=m.fighters[1-f.side];
-      if (!foe(f,target)) return;
-      f.bite.angle=direction(f,target);
-      const d=Math.min(15*step,Math.max(0,distance(f,target)-2*radius));
-      f.x+=Math.cos(f.bite.angle)*d;
-      f.y+=Math.sin(f.bite.angle)*d;
-      return;
-    }
-    // Keep attack movement available while gripped.
-    if (f.grabbed && !f.knight && !f.charge) return;
     if (f.knight && !f.push) return moveKnight(m,f);
     if (f.charge?.phase === 'dash') {
       const travel = (f.kind === 'robot333' ? 20 : 100) * step;
@@ -306,7 +290,7 @@ const Combat = (() => {
       return;
     }
     if (f.kind!=='commando' && f.attack && f.attack.type !== 'metal' && f.attack.age < 0.09) return;
-    const velocity = f.push ? 50 : speed * (f.smoke > 0 ? 0.1 : 1) * (1 - f.slowPct / 100);
+    const velocity = f.push ? 50 : speed * (f.smoke > 0 ? 0.1 : 1) * (1 - f.slowPct / 100) * (1 - .05*f.eyes.length);
     f.x += f.dx * velocity * step;
     f.y += f.dy * velocity * step;
     if (walls(f) && f.push) {
@@ -479,7 +463,7 @@ const Combat = (() => {
     }
   }
   function plannerClock(m,f) {
-    if (!f.sealed) for (const key of ['ground','littleBoy','smr']) f[key]=f[key]<=step+1e-9 ? 0 : f[key]-step;
+    for (const key of ['ground','littleBoy','smr']) f[key]=f[key]<=step+1e-9 ? 0 : f[key]-step;
     if (!f.smr && !f.reactor) {
       f.reactor=true;
       notifySkill(m,f,'소형 핵분열기');
@@ -517,7 +501,7 @@ const Combat = (() => {
     }
     if (!owner.hp) return;
     // Count each landed blade even if the heal is capped or damage labels merge.
-    if (dagger && !owner.sealed && owner.kind==='lastKnight') {
+    if (dagger && owner.kind==='lastKnight') {
       owner.storm=Math.max(0,owner.storm-stormReductionPerDagger);
     }
     heal(m,owner,(hp-victim.hp)*ratio);
@@ -568,7 +552,7 @@ const Combat = (() => {
   }
   function doorClock(f) {
     for (const key of ['cane','door','sabotage']) {
-      if ((f.sealed || f.inside?.visited) && key!=='cane') continue;
+      if (f.inside?.visited && key!=='cane') continue;
       f[key]=f[key]<=step+1e-9 ? 0 : f[key]-step;
     }
   }
@@ -588,7 +572,7 @@ const Combat = (() => {
     sound(m,'mist',f);
   }
   function doorContact(m,f) {
-    if (f.inside || f.stun || f.push || !f.hp) return;
+    if (f.inside || f.claw || f.stun || f.push || !f.hp) return;
     let entry;
     for (const d of f.doors) {
       if (!touchesDoor(f,d)) {
@@ -794,7 +778,7 @@ const Combat = (() => {
         sound(m,'slash',f);
         return;
       }
-      const travel=cleaveTravel(m,f,angle);
+      const travel=f.claw ? 0 : cleaveTravel(m,f,angle);
       if (travel>1e-9) {
         effect(m,'rush',f,.16,{angle,length:travel});
         f.x+=travel*Math.cos(angle);
@@ -1007,8 +991,8 @@ const Combat = (() => {
     if (!attackers.length && (a.knight?.mode==='storm' || b.knight?.mode==='storm')) return;
     const angle = direction(a, b);
     const nx = Math.cos(angle), ny = Math.sin(angle);
-    const heldA = a.grip || a.pierced || a.grabbed || a.rooted || a.radio || a.stun > 0 || a.knight?.mode==='windup' || a.charge?.phase === 'prepare';
-    const heldB = b.grip || b.pierced || b.grabbed || b.rooted || b.radio || b.stun > 0 || b.knight?.mode==='windup' || b.charge?.phase === 'prepare';
+    const heldA = a.changed || a.claw || a.rooted || a.radio || a.stun > 0 || a.knight?.mode==='windup' || a.charge?.phase === 'prepare';
+    const heldB = b.changed || b.claw || b.rooted || b.radio || b.stun > 0 || b.knight?.mode==='windup' || b.charge?.phase === 'prepare';
     const overlap = Math.max(0, radius * 2 - d);
     const shiftA = heldA ? 0 : heldB ? overlap : overlap / 2;
     const shiftB = heldB ? 0 : heldA ? overlap : overlap / 2;
@@ -1159,7 +1143,6 @@ const Combat = (() => {
   }
   function commandoClock(m,f) {
     for (const key of ['drop','operation','training','radio']) {
-      if (f.sealed && (key==='drop'||key==='operation')) continue;
       f[key]=f[key]<=step+1e-9 ? 0 : f[key]-step;
     }
     if (f.inbound && !f.bombarded && m.time>=3-1e-9) {
@@ -1210,7 +1193,7 @@ const Combat = (() => {
         for(const t of m.fighters) if(foe(owner,t) && distance(t,item)<=2) damage(m,t,200,item);
       } else {
         const taker=m.fighters.find(t=>t.kind==='commando' && t.hp && !t.inbound && distance(t,item)<=radius+.32);
-        if(!taker || taker.sealed) continue;
+        if(!taker) continue;
         taker.operation*=.75;
         effect(m,'kitPickup',taker,.65);
         sound(m,'block',taker);
@@ -1248,60 +1231,74 @@ const Combat = (() => {
       sound(m,'rifle',f);
     }
   }
-  function holdInFront(f,t) {
-    // Use the target's heading. Reflect blocked axes to preserve the one-cell gap.
-    const {dx,dy}=unit(facing(t));
-    const offset=(v,d)=>v+d<radius || v+d>size-radius ? -d : d;
-    f.x=t.x+offset(t.x,dx);
-    f.y=t.y+offset(t.y,dy);
+  const flickerDuration=1.2;
+  function change(m,f) {
+    if (f.kind!=='horrorMan' || f.changed || !f.hp || f.hp>f.maxHp/2) return;
+    f.changed=true;
+    f.changeAt=m.time;
+    f.push=null;
+    notifySkill(m,f,'변신');
+    sound(m,'mist',f);
   }
-  function horrorSkills(m,f) {
-    if (!f.hp || f.stun || f.push) return;
-    const t=nearest(m,f);
-    if (!t) return;
-    if (!f.trauma) {
-      f.trauma=5;
-      if (damage(m,t,100,f)) t.pierced=1;
-      notifySkill(m,f,'관통상',100);
-      sound(m,'thrust',f);
-    }
-    if (!f.meal && !f.bite) {
-      f.meal=10;
-      f.bite={angle:direction(f,t),start:m.time};
-      notifySkill(m,f,'식사',100);
-      sound(m,'bayonetDash',f);
-    }
-    if (!f.hug && !f.grip) {
-      f.hug=24;
-      f.grip={ticks:0,taken:0};
-      t.grabbed=true;
-      if (!t.grip) holdInFront(f,t);
-      notifySkill(m,f,'안아주기');
-      sound(m,'slash',f);
-    }
-  }
-  function finishBite(m,f) {
+  function fearContact(m,f) {
     const t=m.fighters[1-f.side];
-    if (foe(f,t) && distance(f,t)<=2*radius+1e-9) {
-      if (damage(m,t,100,f)) {
-        t.stun=Math.max(t.stun,2);
-        t.bleed+=5;
-        t.sealed=3;
-      }
-      sound(m,'thrust',f);
-    } else return;
-    f.snapAngle=direction(f,t);
-    f.bite=null;
-    f.jaw=.24;
+    if (f.fearCd || t.eyes.length>=10 || !foe(f,t) || distance(f,t)>2*radius+1e-9) return;
+    // Keep the placement for the lifetime of the stack, even when the body turns.
+    let eye, best=-1;
+    for(let i=0;i<32;i++){
+      const a=Math.random()*Math.PI*2,r=.76*Math.sqrt(Math.random());
+      const pos={x:r*Math.cos(a),y:r*Math.sin(a)};
+      const gap=Math.min(...t.eyes.map(e=>distance(pos,e)));
+      if(gap>best) { eye=pos;best=gap; }
+      if(gap>.43) break;
+    }
+    t.eyes.push({...eye,at:m.time});
+    f.fearCd=1;
+    notifySkill(m,f,'공포');
+    sound(m,'cut',f);
   }
-  function squeeze(m,f) {
-    const t=m.fighters[1-f.side], g=f.grip;
-    if (++g.ticks%Math.round(1/step)===0 && foe(f,t)) {
-      damage(m,t,100,{side:f.side,x:f.x,y:f.y},'hug');
+  function horrorClock(m,f) {
+    change(m,f);
+    for(const key of ['blackout','fearCd']) f[key]=f[key]<=step+1e-9 ? 0 : f[key]-step;
+    if (!f.blackout) {
+      f.blackout=5;
+      f.darkAt=m.time;
+      f.blackoutHitAt=m.time+flickerDuration+1;
+      notifySkill(m,f,'암전');
+      sound(m,'mist',f);
+    }
+  }
+  function horrorHits(m,f) {
+    const t=m.fighters[1-f.side];
+    if (m.time+1e-9>=f.blackoutHitAt) {
+      f.blackoutHitAt=Infinity;
+      damage(m,t,50+t.hp*.05,null,'blackout');
+      sound(m,'thrust',f);
+    }
+    if(!f.changed) return;
+    if(t.claw) {
+      if(m.time-t.claw.at>=1-1e-9) {
+        t.claw=null;
+        damage(m,t,t.hp*.1,null,'crush');
+        sound(m,'bayonetHit',f);
+      }
+      return;
+    }
+    wallCatch(m,t);
+  }
+  function wallCatch(m,t) {
+    if(t.claw) return;
+    const gap=Math.min(t.x,t.y,size-t.x,size-t.y);
+    if(gap>radius+1e-9) { t.wallHeld=false; return; }
+    if(!t.wallHeld && t.hp && !hidden(t)) {
+      t.wallHeld=true;
+      const angle=gap===t.x ? 0 : gap===t.y ? Math.PI/2 : gap===size-t.x ? Math.PI : -Math.PI/2;
+      t.claw={at:m.time,angle};
+      sound(m,'block',t);
     }
   }
   function skills(m, f) {
-    if (f.kind==='horrorMan') return horrorSkills(m,f);
+    if (f.kind==='horrorMan') return;
     if (f.kind==='commando') return commandoSkills(m,f);
     if (f.kind==='doorMan') return doorSkills(m,f);
     if (f.kind==='lastKnight') return knightSkills(m,f,f.castHp);
@@ -1345,30 +1342,22 @@ const Combat = (() => {
   function tick(m) {
     m.time += step;
     for (const f of m.fighters) {
-      if (f.kind==='horrorMan') {
-        f.jaw=Math.max(0,f.jaw-step);
-        for(const key of ['trauma','meal','hug']) {
-          if(!f.sealed || key==='trauma') f[key]=f[key]<=step+1e-9?0:f[key]-step;
-        }
-      }
+      if (f.kind==='horrorMan') horrorClock(m,f);
       if (f.kind==='commando') commandoClock(m,f);
       if (f.kind==='doorMan') doorClock(f);
       if (f.kind==='lastKnight') {
-        for (const key of ['lastSword','dagger','storm']) if(!f.sealed || key==='lastSword') f[key]=f[key]<=step+1e-9 ? 0 : f[key]-step;
+        for (const key of ['lastSword','dagger','storm']) f[key]=f[key]<=step+1e-9 ? 0 : f[key]-step;
       }
       if (f.kind==='nuclearPlanner') plannerClock(m,f);
       if (f.kind === 'robot333') {
         for (const key of ['metal','pods','shieldIn']) {
-          if (f.sealed && key!=='metal') continue;
           f[key] = f[key] <= step + 1e-9 ? 0 : f[key] - step;
         }
         if (f.windup) f.windup.left = f.windup.left <= step+1e-9 ? 0 : f.windup.left-step;
         // Activate before contact, projectile or combo damage, even while stunned.
         if (!f.shieldIn && !f.shield) activateShield(m,f);
       }
-      f.retract = f.pierced > 0 && f.pierced <= step+1e-9 ? .12 : Math.max(0,f.retract-step);
-      for (const key of ['slash', 'mist', 'thrust', 'smoke', 'flash', 'rifle', 'grenade', 'bundle', 'bayonet', 'stun', 'pin', 'rooted', 'pierced', 'sealed']) {
-        if (f.sealed && ['mist','thrust','grenade','bundle','bayonet'].includes(key)) continue;
+      for (const key of ['slash', 'mist', 'thrust', 'smoke', 'flash', 'rifle', 'grenade', 'bundle', 'bayonet', 'stun', 'pin', 'rooted']) {
         f[key] = f[key] <= step + 1e-9 ? 0 : f[key] - step;
       }
       for (const wound of f.wounds) wound.age += step;
@@ -1406,6 +1395,10 @@ const Combat = (() => {
     if (!m.combo) {
       const before = m.fighters.some(f => f.charge?.phase === 'dash')
         ? m.fighters.map(f => ({ x:f.x, y:f.y })) : null;
+      for(const f of m.fighters) if(f.kind==='horrorMan') {
+        fearContact(m,f);
+        if(f.changed) wallCatch(m,m.fighters[1-f.side]);
+      }
       for (const f of m.fighters) move(m, f);
       for (const f of m.fighters) {
         const opponent = m.fighters[1-f.side];
@@ -1413,11 +1406,7 @@ const Combat = (() => {
         if (guarding(f) && !hidden(opponent)) f.windup.angle = direction(f,opponent);
       }
       if (before) resolveDash(m, before);
-      for (const f of m.fighters) {
-        const t=m.fighters[1-f.side];
-        if (f.grip && !t.grip) holdInFront(f,t);
-      }
-      for (const f of m.fighters) if(f.bite && !f.stun && !f.pierced && !f.rooted && !f.push) finishBite(m,f);
+      for(const f of m.fighters) if(f.kind==='horrorMan') fearContact(m,f);
       resolveContact(m);
       // Resolve entries for both sides before any projectile or active skill can target them.
       if (!m.combo) for (const f of m.fighters) if (f.kind==='doorMan') doorContact(m,f);
@@ -1430,7 +1419,7 @@ const Combat = (() => {
       f.inbound=false;
       effect(m,'impact',f,.28);
     }
-    for(const f of m.fighters) if(f.grip) squeeze(m,f);
+    for(const f of m.fighters) if(f.kind==='horrorMan') horrorHits(m,f);
     if (m.supplies.length) supplies(m);
     updateFallout(m);
     // Establish both players' guards before any projectile can hit on the cast tick.
@@ -1459,6 +1448,7 @@ const Combat = (() => {
     for (const f of m.fighters) {
       if (f.inside?.done) leaveDoor(m,f);
       // Apply after both skill passes so simultaneous Storm hits are symmetric.
+      if (f.changed) { f.push=null; delete f.blowAngle; }
       if (f.blowAngle!==undefined) {
         Object.assign(f,unit(f.blowAngle));
         delete f.blowAngle;
@@ -1488,7 +1478,7 @@ const Combat = (() => {
       if (!m.over) tick(m);
     }
   }
-  return { create, advance, hidden, knifeRootDuration, doorLimit, doorWidth, doorHeight, doorDelay, caneLength, caneWidth, sabotageRadius, visitTicks,
+  return { create, advance, hidden, flickerDuration, knifeRootDuration, doorLimit, doorWidth, doorHeight, doorDelay, caneLength, caneWidth, sabotageRadius, visitTicks,
     daggerLocked, lastSwordReach, cleaveDepth, cleaveTravel, knightPrepTicks, stormRadius, noticeColor, skillEnglish, roster, size, radius, mistRadius, step, halfArc, swordWait, parryRadius, guarding, shieldHalfArc, shieldReductionPct, inArc, inLine, facing, direction, podsScheduled };
 })();
 if (typeof module !== 'undefined') module.exports = Combat;
