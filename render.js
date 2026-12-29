@@ -456,7 +456,7 @@ const Arena = (() => {
         ctx.quadraticCurveTo((f.x+x)/2+sign*.94,(f.y+y)/2+.65,x+sign*.78,y+.22);
         ctx.strokeStyle='#000';ctx.lineWidth=.22;ctx.stroke();
         ctx.translate(x,y);ctx.scale(sign,1);
-        const squeeze=Math.pow(1-(f.grip.ticks*Combat.step%.5)/.5,5);
+        const squeeze=Math.pow(1-(f.grip.ticks*Combat.step%1),5);
         ctx.translate(.42*(1-p)-.085*squeeze,.035*Math.sin(time*12));
         path(ctx,'M.68 .58Q1.19 .38 .92 -.39L.82 -.63L.58 -.29L.49 .42Z','#000');
         for(let i=0;i<4;i++){

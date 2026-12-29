@@ -31,14 +31,15 @@ test('Meal strikes once, stuns for two seconds and freezes skill cooldowns for t
   advance(m,1);assert.equal(t.drop,cd);assert.equal(t.sealed,0);
   advance(m,step);assert.ok(t.drop<cd);
 });
-test('Hug at 24s ramps every half second and releases on the 500th damage point',()=>{
+test('Hug at 24s deals 100 each second and releases on the 500th damage point',()=>{
   const {m,h,t}=setup();
   h.meal=h.trauma=100;
   advance(m,24);assert.ok(t.grabbed);
   assert.equal(h.x,9);assert.equal(h.y,5);
-  advance(m,.5-step);assert.equal(t.hp,t.maxHp);
-  advance(m,step);assert.equal(t.maxHp-t.hp,1);
-  advance(m,1);assert.equal(t.maxHp-t.hp,6);
+  for(let hit=1;hit<=3;hit++){
+    advance(m,1-step);assert.equal(t.maxHp-t.hp,(hit-1)*100);
+    advance(m,step);assert.equal(t.maxHp-t.hp,hit*100);
+  }
   assert.equal(h.x,9);assert.equal(h.y,5);
   for(const damage of [250,249,1]){
     m.projectiles.push({type:'bullet',side:1,x:h.x,y:h.y,origin:{x:t.x,y:t.y},angle:Math.PI,vx:-1,vy:0,life:1,damage});
@@ -46,7 +47,7 @@ test('Hug at 24s ramps every half second and releases on the 500th damage point'
     assert.equal(t.grabbed,damage!==1);
   }
   assert.equal(h.grip,null);
-  advance(m,.5);assert.equal(t.maxHp-t.hp,6);
+  advance(m,1);assert.equal(t.maxHp-t.hp,300);
 });
 test('Grabbed fighters can counterattack',()=>{
   const {m,h,t}=setup('commando',4);

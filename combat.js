@@ -1272,7 +1272,7 @@ const Combat = (() => {
     }
     if (!f.hug && !f.grip) {
       f.hug=24;
-      f.grip={ticks:0,power:1,taken:0};
+      f.grip={ticks:0,taken:0};
       t.grabbed=true;
       if (!t.grip) holdInFront(f,t);
       notifySkill(m,f,'안아주기');
@@ -1294,8 +1294,8 @@ const Combat = (() => {
   }
   function squeeze(m,f) {
     const t=m.fighters[1-f.side], g=f.grip;
-    if (++g.ticks%Math.round(.5/step)===0 && foe(f,t)) {
-      if (damage(m,t,g.power,{side:f.side,x:f.x,y:f.y},'hug')) g.power++;
+    if (++g.ticks%Math.round(1/step)===0 && foe(f,t)) {
+      damage(m,t,100,{side:f.side,x:f.x,y:f.y},'hug');
     }
   }
   function skills(m, f) {
