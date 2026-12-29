@@ -250,6 +250,22 @@ const Art = (() => {
     chevrons(ctx,.33,-.91,.155);
     path(ctx,'M-.96 -.56L-.49 -.69L-.46 -.46L-.96 -.33Z','#34443b',ink,.04);
     path(ctx,'M-.84 -.54L-.81 -.42M-.69 -.58L-.66 -.46',null,'#9cac89',.055);
+    // Curved cloth wraps the lower half behind the goggles and headset.
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(0,0,1,0,Math.PI);
+    ctx.bezierCurveTo(-.64,.3,-.12,.39,.23,.18);
+    ctx.quadraticCurveTo(.72,.33,1,0);
+    ctx.closePath();
+    ctx.fillStyle='#65784b';ctx.fill();
+    ctx.clip();
+    path(ctx,'M-1 .08L-.69 .24L-.58 .46L-.32 .5L-.43 .74L-.79 .68L-.93 .87Z M.06 .24L.3 .14L.47 .34L.32 .52L.08 .46L-.06 .36Z M.52 .68L.7 .49L1 .52L.92 .91L.48 .98L.35 .84Z','#314937');
+    path(ctx,'M-.53 .23L-.2 .27L-.13 .43L-.37 .5Z M-.24 .7L-.02 .54L.17 .62L.12 .76L-.06 .78L-.12 .94L-.34 .88Z M.65 .2L1 .06L.87 .39L.56 .45Z','#a2a972');
+    path(ctx,'M-.79 .74L-.51 .66L-.35 .83L-.06 .98L-.53 1.09Z M.11 .98L.21 .79L.42 .74L.51 .96Z','#273e31');
+    path(ctx,'M-1 .28Q-.22 1.27 .93 .43L1 1.03H-1Z','#142b2959');
+    path(ctx,'M-.95 .09Q-.32 .55 .23 .22Q.68 .36 .96 .11',null,'#c5ce9766',.04);
+    ctx.restore();
+    path(ctx,'M-1 0C-.64 .3 -.12 .39 .23 .18Q.72 .33 1 0',null,ink,.044);
     // The strap passes under the ear cup and the lens sits below the beret.
     path(ctx,'M-.99 -.15L-.45 -.12V.13L-.98 .15Z','#313d38',ink,.045);
     path(ctx,'M-.64 -.16Q.15 -.27 .97 -.26L1.01 -.03L.89 .25L.48 .31L.23 .14L.015 .31L-.49 .26Z','#1b2732',ink,.057);
@@ -262,8 +278,6 @@ const Art = (() => {
     oval(ctx,-.9,.015,.28,.34,'#374639',ink,.065);
     oval(ctx,-.9,.015,.17,.23,'#768b61',ink,.042);
     oval(ctx,-.86,.09,.054,.054,'#85ffc7');
-    path(ctx,'M-.27 .72L.23 .58L.67 .72L.44 .95L.05 1.01Z','#3c4a50',ink,.048);
-    path(ctx,'M.04 .76L.07 .9M.19 .72L.21 .91M.34 .73L.35 .87',null,ink,.06);
     path(ctx,'M-.92 .24Q-.8 .64 -.34 .56',null,ink,.081);
     oval(ctx,-.28,.55,.15,.09,'#505f62',ink,.046);
   }
