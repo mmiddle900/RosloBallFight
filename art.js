@@ -160,119 +160,24 @@ const Art = (() => {
     path(ctx,'M-.38 -.14H-.26V.14H-.38Z','#354452');
     trefoil(ctx,-.025,0,.12,ink);
   }
-  function knight(ctx,side,time) {
-    const t=palette.knight;
-    // Blackened steel. Only the raised edges catch the light against the arena.
-    const rim='#828d9d', bevel='#485262', shadow='#111520', seam='#05070d';
-    const steel=ctx.createLinearGradient(-.92,-.16,.84,-.68);
-    steel.addColorStop(0,'#171c25');
-    steel.addColorStop(.33,'#485260');
-    steel.addColorStop(.49,'#252d3a');
-    steel.addColorStop(.69,'#101521');
-    steel.addColorStop(1,'#363f4f');
-    const brass='#947956',highlight='#d6bf93';
-    // Split scarf and swept plume move independently about their fastenings.
-    ctx.save();
-    ctx.translate(-.63,.52);
-    ctx.rotate(.058*Math.sin(time*3+1));
-    path(ctx,'M.51 .33Q-.49 .54 -1.02 .29L-1.54 .19L-1.15 .04L-1.57 -.28Q-1.05 -.09 -.73 -.22Q-.43 -.36 .2 -.34Z',t.low,t.mid,.032);
-    path(ctx,'M.1 .01Q-.41 -.27 -.84 -.09Q-1.05 -.01 -1.4 -.18L-.99 .13L-1.25 .17Q-.57 .43 .1 .01',t.main);
-    path(ctx,'M-.1 .04Q-.45 -.16 -.97 -.01Q-.46 -.04 -.1 .15Z',t.light);
-    path(ctx,'M-1.21 .17Q-.62 .29 -.12 .02Q-.62 .46 -1.21 .17',t.mid);
-    ctx.restore();
-    ctx.save();
-    ctx.translate(-.15,-.91);
-    ctx.rotate(.032*Math.sin(time*2.5));
-    path(ctx,'M.2 -.06C.08 -.7 -.67 -.83 -1.15 -.43Q-1.45 -.14 -1.95 -.05L-1.47 .04L-1.74 .22Q-1.24 .19 -1.05 .1L-1.22 .34Q-.41 -.23 -.14 .15Z',t.low,t.mid,.032);
-    path(ctx,'M.13 -.09Q-.22 -.76 -.91 -.24Q-1.25 .02 -1.69 -.05C-1.02 -.13 -.96 -.86 -.2 -.51Q.05 -.4 .13 -.09',t.main);
-    path(ctx,'M.12 -.06Q-.19 -.69 -.97 -.15L-1.44 .12Q-1.16 .11 -.77 -.05Q-.38 -.24 -.11 .05Z',t.mid);
-    path(ctx,'M-.02 -.32Q-.42 -.81 -1.18 -.28Q-.45 -.94 .02 -.3',t.light);
-    ctx.restore();
-    path(ctx,'M-.39 -.94L-.37 -1.12L-.08 -1.24L.13 -.93Z',brass,seam,.05);
-    path(ctx,'M-.33 -1.09L-.1 -1.17L-.24 -.99Z',highlight);
-    oval(ctx,0,0,1,1,shadow,bevel,.042);
-    oval(ctx,0,-.012,.966,.965,steel);
-    path(ctx,'M-.93 -.27Q-.63 -1.035 .1 -.953Q-.53 -.92 -.93 -.27',rim);
-    path(ctx,'M-.96 .1Q-.66 .87 .37 .8L.17 .98Q-.74 1.03 -.96 .1Z',shadow,seam,.04);
-    path(ctx,'M-.88 .34Q-.59 .85 .08 .95Q-.68 .89 -.88 .34',bevel);
-    // A fluted crown and a raised, tapered ridge lead into the visor.
-    path(ctx,'M-.71 -.35Q-.53 -.83 -.2 -.92L-.46 -.38Z M.48 -.31L.38 -.87Q.69 -.67 .78 -.42Z',shadow);
-    path(ctx,'M-.66 -.42Q-.48 -.81 -.21 -.92Q-.45 -.76 -.58 -.4Z M.53 -.35L.4 -.85L.62 -.38Z',bevel);
-    path(ctx,'M-.34 -.93L-.14 -1.055Q.25 -1 .48 -.27L.13 -.23Q.03 -.77 -.34 -.93Z','#252b37',seam,.044);
-    path(ctx,'M-.32 -.93L-.14 -1.03Q.13 -.86 .3 -.28L.16 -.26Q.03 -.77 -.32 -.93Z',bevel);
-    path(ctx,'M-.28 -.95L-.14 -1.03Q.13 -.86 .3 -.28Q.025 -.91 -.15 -.961Z','#a4afbb');
-    // The opening stays completely empty, even at portrait scale.
-    path(ctx,'M-.85 -.28L.28 -.16L1.035 -.33L1.044 .135L.28 .47L-.76 .18Z','#020307');
-    path(ctx,'M-.96 -.55L.055 -.33L.31 -.54L.56 -.33L1 -.565L1.09 -.28L.32 -.005L-.81 -.21Z',shadow,seam,.045);
-    path(ctx,'M-.93 -.514L.09 -.291L.31 -.49L.55 -.293L.98 -.526L1.024 -.4L.32 -.13L-.815 -.32Z',bevel);
-    path(ctx,'M-.93 -.514L.09 -.291L.31 -.49L.55 -.293L.98 -.526L.55 -.23L.31 -.41L.1 -.234Z',rim);
-    path(ctx,'M-.78 -.304L.32 -.102L1.023 -.383L1.04 -.32L.32 -.047L-.78 -.25Z','#353b46');
-    path(ctx,'M.31 -.538L.5 -.262L.32 .015L.12 -.26Z',shadow,seam,.032);
-    path(ctx,'M.31 -.499L.32 -.05L.155 -.26Z',rim);
-    path(ctx,'M.31 -.499L.464 -.26L.32 -.05Z',bevel);
-    path(ctx,'M.31 -.385L.366 -.253L.316 -.167L.26 -.253Z',brass);
-    // Folded cheek plates and deeply cut vents on both sides of the bevor.
-    path(ctx,'M-.77 -.075L.32 .26L1.055 -.055L.96 .422L.42 .925L.22 .955L-.535 .62Z','#262d39',seam,.055);
-    path(ctx,'M-.71 -.014L.29 .298L.32 .82L-.54 .494Z','#36404e');
-    path(ctx,'M.37 .286L1.012 .004L.91 .393L.42 .863Z','#1a202b');
-    path(ctx,'M-.72 -.036L.322 .263L1.027 -.012L.977 .091L.325 .373L-.679 .055Z',bevel);
-    path(ctx,'M-.72 -.036L.322 .263L1.027 -.012L.984 .036L.321 .313L-.685 .01Z','#98a5b6');
-    path(ctx,'M-.57 .44L.32 .79L.94 .35L.411 .878L.25 .905L-.514 .59Z',shadow);
-    path(ctx,'M-.522 .577L.318 .9L.92 .388L.42 .92L.247 .938Z',bevel);
-    path(ctx,'M-.42 .19L-.312 .22L-.19 .56L-.31 .506Z M-.18 .26L-.07 .29L.039 .672L-.078 .62Z M.048 .334L.156 .36L.24 .765L.126 .711Z M.51 .362L.615 .308L.557 .645L.469 .727Z M.729 .267L.83 .22L.768 .46L.668 .55Z',seam);
-    path(ctx,'M.23 .227L.32 .157L.445 .214L.409 .848L.327 .967Z',bevel,seam,.032);
-    path(ctx,'M.32 .184L.421 .23L.386 .857L.327 .941Z',shadow);
-    path(ctx,'M.265 .242L.32 .184L.327 .941Z',rim);
-    // Swept temple fins lock into a single aged brass fastener.
-    path(ctx,'M-.72 .19Q-1.05 .095 -1.32 -.495L-1.03 -.34L-1.139 -.648L-.62 -.342Z','#252d39',seam,.048);
-    path(ctx,'M-1.13 -.62L-.677 -.333L-.747 -.286Z M-1.31 -.47L-.85 -.24L-.92 -.162Z',rim);
-    path(ctx,'M-1.075 -.501L-.817 -.298L-.986 -.34Z M-1.19 -.351L-.88 -.159L-.916 -.074Z',bevel);
-    path(ctx,'M-.971 -.225L-.771 -.376L-.541 -.257L-.514 -.035L-.714 .156L-.957 .031Z',bevel,seam,.044);
-    path(ctx,'M-.95 -.22L-.768 -.354L-.551 -.247L-.766 -.292Z',rim);
-    oval(ctx,-.748,-.114,.143,.143,shadow,seam,.033);
-    path(ctx,'M-.748 -.235L-.643 -.115L-.748 -.008L-.855 -.115Z',brass);
-    path(ctx,'M-.748 -.235L-.748 -.115L-.855 -.115Z',highlight);
+  function knight(ctx) {
+    // A single dark steel helm with a recessed T-shaped visor.
+    oval(ctx,0,0,1,1,'#303a4c',ink,.065);
+    path(ctx,'M-.97 -.16Q-.83 -1.06 .12 -.99Q-.57 -.79 -.65 -.21Z','#617086');
+    path(ctx,'M-.95 -.19L.19 -.07L.98 -.21L.91 .26L.36 .36L.24 .94L.02 .96L-.07 .36L-.91 .21Z','#090d16');
+    path(ctx,'M-.93 .19L-.06 .34L.03 .96Q-.78 .9 -.93 .19Z','#445064');
+    path(ctx,'M-.98 -.2L.18 -.06L.98 -.22',null,'#8997aa',.075);
+    path(ctx,'M.17 -.99L.29 -.13L.17 -.05L.045 -.12Z','#657489');
   }
   function greatsword(ctx,x,y,angle,length) {
-    ctx.save();
-    ctx.translate(x,y);
-    ctx.rotate(angle);
-    ctx.lineJoin='round';
-    const gold='#ffc35c',light='#fff2b5';
-    path(ctx,'M-.52 -.08H.12V.08H-.52Z','#6a263c',ink,.048);
-    for (let i=0;i<3;i++) {
-      const grip=-.42+i*.115;
-      path(ctx,`M${grip} -.063l.07 .126`,null,'#cf7056',.034);
-    }
-    path(ctx,'M-.7 0L-.53 -.151L-.4 0L-.53 .151Z',gold,ink,.039);
-    path(ctx,'M-.65 0L-.53 -.093L-.48 0Z',light);
-    // Keep the blade socket at the guard even on a full-length attack.
-    const h=length-.1;
-    ctx.save();
-    ctx.translate(.1,0);
-    ctx.scale(h,1);
-    path(ctx,'M0 -.185L.19 -.206L.79 -.137L1 0L.79 .137L.19 .206L0 .185Z','#e7f5ff',ink,.019);
-    path(ctx,'M0 0H1L.78 .135L.19 .196L0 .18Z','#7285ab');
-    path(ctx,'M.03 -.137L.18 -.157L.81 -.10L.96 0L.75 -.026L.18 -.068Z','#a8c2de');
-    path(ctx,'M0 -.076L.22 -.082L.838 0L.22 .082L0 .076Z','#731734');
-    path(ctx,'M0 -.043L.23 -.046L.818 0L.23 .023L0 .028Z','#ff3548');
-    path(ctx,'M.09 0L.165 -.064L.245 0L.165 .064Z M.295 0L.336 -.038L.383 0L.336 .038Z',light);
-    ctx.restore();
-    for (const sign of [-1,1]) {
-      ctx.save();
-      ctx.scale(1,sign);
-      path(ctx,'M-.069 .08L-.015 .349L.34 .552L.251 .317L.355 .325L.129 .094Z',gold,ink,.044);
-      path(ctx,'M.012 .305L.315 .513L.192 .344L.245 .339L.088 .188Z','#b85b2c');
-      path(ctx,'M.035 .29L.166 .37L.086 .183Z',light);
-      ctx.restore();
-    }
-    path(ctx,'M-.122 0L.067 -.226L.412 0L.067 .226Z',gold,ink,.048);
-    path(ctx,'M-.056 0L.079 -.141L.291 0L.079 .141Z','#941536',ink,.026);
-    path(ctx,'M-.041 0L.078 -.122L.251 0L.088 .048Z','#ff3545');
-    path(ctx,'M-.025 0L.078 -.122L.084 -.016Z','#fff4d0');
+    ctx.save();ctx.translate(x,y);ctx.rotate(angle);ctx.lineJoin='round';
+    path(ctx,'M-.59 -.095H0V.095H-.59Z','#594336',ink,.055);
+    const shoulder=length*.8;
+    path(ctx,`M0 -.21L${shoulder} -.15L${length} 0L${shoulder} .15L0 .21Z`,'#d6e3ed',ink,.05);
+    path(ctx,`M0 0H${length}L${shoulder} .13L0 .185Z`,'#74859d');
+    path(ctx,'M-.11 -.49H.09L.16 0L.09 .49H-.11Z','#b29563',ink,.053);
     ctx.restore();
   }
-  // Commando's lens, unit insignia and gloves are shared across poses.
   function chevrons(ctx,x,y,scale) {
     ctx.save();
     ctx.translate(x,y);
@@ -280,97 +185,23 @@ const Art = (() => {
     path(ctx,'M-1 -.1L0 -.74L1 -.1V.34L0 -.28L-1 .34Z M-1 .7L0 .08L1 .7V1.14L0 .52L-1 1.14Z','#f0f4ca');
     ctx.restore();
   }
-  function commando(ctx,time) {
-    const edge='#080e18',rubber='#18222a';
-    const lens=ctx.createLinearGradient(0,-.32,0,.29);
-    lens.addColorStop(0,'#9b371b');
-    lens.addColorStop(.29,'#ff9b1d');
-    lens.addColorStop(.55,'#ffe77b');
-    lens.addColorStop(.57,'#ff8620');
-    lens.addColorStop(1,'#b53817');
-    // Helmet aerial, face wrap and angular filter.
-    path(ctx,'M-.9 -.32L-1.17 -1.13',null,edge,.096);
-    path(ctx,'M-.93 -.35L-1.19 -1.17',null,'#8d9ea4',.033);
-    path(ctx,'M-1.15 -1.05L-1.19 -1.18',null,'#58685f',.074);
-    oval(ctx,0,0,1,1,rubber,edge,.074);
-    path(ctx,'M-.9 -.01Q-.62 .91 .11 .93L.56 .78L.91 .37L.95 -.14Z','#34444a');
-    path(ctx,'M-.8 .37L-.05 .6L.12 .95Q-.44 .89 -.8 .37Z M-.51 .23L.07 .44L.01 .54Z',edge);
-    path(ctx,'M-.27 .39L.32 .045L.85 .32L.76 .615L.36 .935L-.05 .83Z','#263039',edge,.047);
-    path(ctx,'M-.22 .399L.315 .113L.313 .246L-.163 .507Z','#5b6c72');
-    path(ctx,'M.316 .111L.804 .337L.752 .414L.316 .246Z','#425059');
-    path(ctx,'M-.14 .536L.315 .305L.72 .45L.665 .59L.347 .845L-.015 .746Z',edge);
-    path(ctx,'M-.025 .535L.048 .5L.13 .743L.059 .714Z M.117 .462L.201 .416L.269 .775L.19 .755Z M.305 .368L.38 .404L.393 .751L.32 .81Z M.471 .424L.55 .46L.499 .68L.438 .722Z','#617076');
-
-    // Continuous amber lens with a clipped glint that moves across the glass.
-    path(ctx,'M-.83 -.33L-.48 -.49L.946 -.391L1.061 -.19L.974 .218L.618 .334L.353 .158L.117 .368L-.472 .288Z',rubber,edge,.07);
-    const glass='M-.541 -.267L.169 -.347L.94 -.296L.916 .133L.635 .214L.349 .04L.104 .247L-.364 .185Z';
-    path(ctx,glass,lens,edge,.041);
-    ctx.save();
-    ctx.clip(new Path2D(glass));
-    ctx.translate(.18+.6*Math.sin(time*1.45),0);
-    path(ctx,'M-.34 .32L0 -.41H.172L-.167 .32Z M-.116 .32L.215 -.41H.26L-.069 .32Z','#fffadb91');
-    ctx.restore();
-    path(ctx,'M-.496 -.226L.158 -.302L.902 -.258L.164 -.232Z','#fff2a1');
-    path(ctx,'M.322 -.332L.413 -.332L.439 .114L.348 .041L.264 .124Z','#9a411a88');
-    path(ctx,'M-.348 .176L.095 .224L.287 .104L.112 .264Z M.652 .228L.916 .1L.896 .164Z','#ffba43');
-    // Hard shell with discrete camouflage panels, raised side rail and brow.
-    path(ctx,'M-1.077 -.143Q-1.02 -1.237 -.078 -1.231Q.723 -1.25 .981 -.559L1.1 -.388L1.07 -.252L.268 -.34L-.489 -.26L-.916 -.037Z','#536745',edge,.073);
-    path(ctx,'M-.954 -.49Q-.716 -1.207 .026 -1.17L.332 -1.082L.187 -.833L-.569 -.51Z','#90a66b');
-    path(ctx,'M-.937 -.53L-.706 -.669L-.579 -.636L-.52 -.792L-.305 -.818L-.27 -1.09L.04 -1.174L.147 -1.042L-.009 -.924L.053 -.655L-.494 -.484L-.846 -.322Z','#697f51');
-    path(ctx,'M-.799 -.813L-.495 -1.036L-.386 -.975L-.424 -.854L-.605 -.825L-.683 -.699Z M.374 -1.057L.649 -.921L.64 -.768L.831 -.684L.92 -.511L.487 -.562L.341 -.801Z M-.36 -.724L-.149 -.737L-.06 -.481L-.328 -.43Z','#394c3b');
-    path(ctx,'M-.996 -.468Q-.819 -1.203 .043 -1.174Q-.679 -1.113 -.996 -.468','#d6e5a3');
-    path(ctx,'M-.96 -.583L-.354 -.741L-.289 -.493L-.989 -.3Z','#344138',edge,.046);
-    for(let i=0;i<4;i++) {
-      ctx.fillStyle='#a2b288';ctx.fillRect(-.891+i*.135,-.536-i*.038,.074,.097);
-    }
-    path(ctx,'M-.581 -.458Q.154 -.683 .975 -.562L1.114 -.364L1.061 -.259Q.202 -.408 -.57 -.25Z','#1b2826',edge,.044);
-    path(ctx,'M-.455 -.417Q.165 -.559 .955 -.489L1.036 -.379Q.225 -.489 -.455 -.357Z','#85916a');
-    path(ctx,'M-.099 -1.071L.4 -1.091L.526 -.568L.415 -.438L-.047 -.438L-.151 -.584Z','#28332f',edge,.046);
-    path(ctx,'M-.086 -1.043L.389 -1.061L.41 -.985L-.093 -.964Z','#9da891');
-    path(ctx,'M-.039 -.905L.346 -.924L.412 -.573L.334 -.521H.035L-.047 -.598Z','#111c23');
-    chevrons(ctx,.179,-.77,.155);
-    // Cushioned ear cup, comms light and flexible boom microphone.
-    path(ctx,'M-.931 -.34L-.665 -.48L-.561 -.129',null,edge,.142);
-    path(ctx,'M-.931 -.34L-.665 -.48L-.561 -.129',null,'#74817c',.063);
-    path(ctx,'M-1.129 -.149L-.962 -.336L-.662 -.355L-.487 -.095L-.489 .257L-.693 .411L-1.012 .361L-1.135 .205Z','#293733',edge,.061);
-    path(ctx,'M-1.069 -.113L-.932 -.272L-.714 -.272L-.606 -.082L-.62 .212L-.74 .307L-.987 .248L-1.069 .149Z','#718259');
-    path(ctx,'M-1.02 -.064L-.9 -.217L-.746 -.191L-.679 .057L-.803 .203L-.991 .126Z','#42513f');
-    path(ctx,'M-.981 -.043L-.903 -.156L-.753 -.127L-.921 -.023Z','#bfcc8a');
-    oval(ctx,-.765,.121,.077,.077,edge);
-    oval(ctx,-.768,.12,.043,.043,'#81ffc3');
-    path(ctx,'M-.808 .287Q-.672 .778 -.101 .621',null,edge,.098);
-    path(ctx,'M-.808 .282Q-.652 .713 -.14 .597',null,'#77898c',.034);
-    path(ctx,'M-.28 .538L-.055 .452L.027 .566L-.004 .676L-.24 .726Z','#35434a',edge,.044);
-    path(ctx,'M-.217 .55L-.067 .501L-.04 .549L-.199 .593Z','#869699');
+  function commando(ctx) {
+    oval(ctx,0,0,1,1,'#222d32',ink,.065);
+    path(ctx,'M-.98 .02Q-.88 .94 0 1Q.86 .93 .98 .02L.14 .3Z','#394638');
+    path(ctx,'M-.82 -.31H.99L.9 .12L.36 .22L.16 .09L-.03 .22L-.69 .13Z','#ffae37',ink,.103);
+    path(ctx,'M-1.04 -.22Q-.91 -1.11 -.04 -1.09Q.84 -1.11 .99 -.33L1.11 -.2Z','#657950',ink,.074);
+    path(ctx,'M-.88 -.45Q-.66 -1.01 .02 -.99Q-.47 -.86 -.57 -.45Z','#98aa72');
+    path(ctx,'M-.99 -.33H1.04',null,'#344130',.095);
   }
   function glove(ctx,x,y) {
-    ctx.save();ctx.translate(x,y);
-    path(ctx,'M-.277 -.08L-.143 -.227L.12 -.186L.238 -.08L.194 .14L.009 .232L-.228 .116Z','#46543e','#0b121a',.053);
-    path(ctx,'M-.202 -.054L-.106 -.175L.096 -.14L.162 -.064L-.034 .021Z','#93a474');
-    path(ctx,'M.084 -.095L.031 .064M-.011 -.127L-.074 .035M-.109 -.133L-.158 -.01',null,'#273331',.031);
-    ctx.restore();
+    oval(ctx,x,y,.23,.2,'#516044',ink,.055);
   }
   function sidearm(ctx,recoil=0,flash=0) {
-    ctx.save();
-    ctx.lineJoin='round';
-    ctx.translate(-.145*recoil,0);
-    ctx.rotate(-.195*recoil);
-    const edge='#080f18';
-    path(ctx,'M-.228 -.082H.78V.098H.32L.203 .243L.041 .262L-.018 .522L-.338 .482L-.199 .09Z','#344049',edge,.053);
-    path(ctx,'M.048 .085H.257L.174 .204H.05Z',edge);
-    path(ctx,'M.355 .09H.713L.662 .203H.369Z','#5b695b',edge,.031);
-    ctx.save();ctx.translate(-.105*recoil,0);
-    path(ctx,'M-.227 -.237L-.118 -.296H.754L.819 -.194V.016H-.221Z','#9e946d',edge,.046);
-    path(ctx,'M-.212 -.229L-.118 -.273H.741L.782 -.224Z','#e4dfb8');
-    path(ctx,'M-.22 -.091H.781V.009H-.22Z','#625e49');
-    path(ctx,'M-.123 -.292L-.088 -.428H.118L.203 -.292Z',edge);
-    path(ctx,'M-.055 -.337V-.394H.084L.133 -.337Z','#86ffd2');
-    path(ctx,'M.639 -.281V-.365H.74V-.281Z',edge);
-    path(ctx,'M-.075 -.213L-.112 -.069M.009 -.213L-.028 -.069M.098 -.213L.061 -.069M.341 -.154H.635',null,'#393e35',.039);
-    ctx.restore();
-    path(ctx,'M.787 -.221H.907L.957 -.278H1.52L1.58 -.219V-.014L1.521 .033H.96L.9 -.017H.783Z','#273039',edge,.045);
-    path(ctx,'M.94 -.209H1.516V-.148H.94Z','#85949a');
-    path(ctx,'M.988 -.237V-.021M1.065 -.237V-.021M1.442 -.237V-.021',null,'#10171f',.042);
+    ctx.save();ctx.lineJoin='round';
+    ctx.translate(-.145*recoil,0);ctx.rotate(-.195*recoil);
+    path(ctx,'M-.21 -.12H.78V.1H.07L-.03 .5L-.33 .45Z','#39434a',ink,.055);
+    path(ctx,'M.73 -.226H1.58V-.012H.73Z','#38424a',ink,.05);
+    path(ctx,'M-.23 -.29H.81V0H-.23Z','#a3acaa',ink,.052);
     glove(ctx,-.118,.212);
     if(flash>0) {
       ctx.translate(1.58,-.117);
@@ -383,16 +214,11 @@ const Art = (() => {
     ctx.restore();
   }
   function fieldKnife(ctx) {
-    ctx.save();ctx.lineJoin='round';
-    path(ctx,'M-.74 -.115H.034V.115H-.74L-.82 0Z','#434f39',ink,.044);
-    path(ctx,'M-.691 -.104V.106M-.606 -.104V.106',null,'#92a074',.032);
-    path(ctx,'M0 -.174H.882L1.073 -.098L1.54 0L1 .203H0Z','#7391a4',ink,.055);
-    path(ctx,'M.037 -.114L.816 -.112L1.019 -.047L1.346 .002L.152 .016Z','#2b465a');
-    path(ctx,'M.083 .081L.961 .082L1.54 0L1.006 .193H.083Z','#defaff');
-    path(ctx,'M.184 -.168L.239 -.086L.298 -.168L.35 -.086L.408 -.168L.459 -.086L.522 -.168',null,ink,.031);
-    path(ctx,'M-.071 -.32H.042L.095 .226L.017 .305H-.069Z','#819062',ink,.04);
+    path(ctx,'M-.77 -.1H0V.1H-.77Z','#526047',ink,.045);
+    path(ctx,'M0 -.16H.96L1.54 0L.96 .18H0Z','#d1e2eb',ink,.05);
+    path(ctx,'M0 0H1.42L.95 .15H0Z','#7b909e');
+    path(ctx,'M0 -.29V.29',null,'#394537',.14);
     glove(ctx,-.326,.044);
-    ctx.restore();
   }
   function gentleman(ctx,side) {
     const t={mid:'#812440',main:'#cf4865'};
@@ -463,9 +289,9 @@ const Art = (() => {
     } else if (kind === 'doorMan') {
       gentleman(ctx,side);
     } else if (kind==='commando') {
-      commando(ctx,time);
+      commando(ctx);
     } else if (kind === 'lastKnight') {
-      knight(ctx,side,time);
+      knight(ctx);
     } else if (kind === 'majorJoe') {
       soldier(ctx, side);
     } else if (kind === 'robot333') {
