@@ -51,6 +51,7 @@
     updatePick(side);
   });
   const skillsByKind = {
+    horrorMan: [['trauma','관통상'],['meal','식사'],['hug','안아주기']],
     commando: [['training','코만도 훈련'],['drop','데드 드롭'],['operation','작전 개시']],
     doorMan: [['cane','지팡이'], ['door','문'], ['sabotage','문의 공작']],
     samurai: [['mist','안개 동화'], ['thrust','찌르기']],
@@ -119,6 +120,11 @@
       else if (f.push?.ticks) skill='날아가는 중 '+(Math.ceil(f.push.ticks*Combat.step*10)/10).toFixed(1)+'초';
       else if (f.pin || f.rooted) skill = '고정';
       else if (f.stun) skill = '기절';
+      else if (f.kind==='horrorMan') {
+        if (f.bite || f.jaw) skill='식사';
+        else if (f.grip) skill='안아주기 · '+Math.floor(f.grip.taken)+'/500';
+        else if (match.fighters[1-f.side].pierced) skill='관통상';
+      }
       else if (f.kind==='commando') {
         if (f.inbound) skill=match.time<3 ? '작전 · 포격 '+(3-match.time).toFixed(1)+'초' : '헬기 강하 '+(5-match.time).toFixed(1)+'초';
         else if (f.radio) skill='무전 중 '+f.radio.toFixed(1)+'초';
@@ -159,7 +165,7 @@
       else if (f.kind === 'majorJoe' && match.time - f.thrownAt < .76) skill = '수류탄';
       else if (f.attack) skill = f.attack.type==='thrust' ? '찌르기' : '베기';
       const slow = f.slowTicks ? '감속 '+f.slowPct+'% '+(Math.ceil(f.slowTicks*Combat.step*10)/10).toFixed(1)+'초' : '';
-      const line = [skill, f.bleed ? '출혈 '+f.bleed : '', slow].filter(Boolean).join(' · ');
+      const line = [skill, f.pierced?'고정':'',f.grabbed?'붙잡힘':'',f.sealed?'쿨타임 정지 '+f.sealed.toFixed(1)+'초':'', f.bleed ? '출혈 '+f.bleed : '', slow].filter(Boolean).join(' · ');
       const action = panel.querySelector('.action');
       if (action.textContent !== line) action.textContent = line;
     }

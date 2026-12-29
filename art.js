@@ -435,12 +435,47 @@ const Art = (() => {
     path(ctx,'M-.054 -.12V0M.024 -.12V0',null,'#b4a89b',.024);
     ctx.restore();
   }
-  function body(ctx, kind, side, time, flip, flash=0) {
+  function horror(ctx,time,opening) {
+    const pulse=.5+.5*Math.sin(time*3);
+    const shell=ctx.createRadialGradient(-.37,-.55,.05,0,0,1);
+    shell.addColorStop(0,'#553552');shell.addColorStop(.46,'#25152f');shell.addColorStop(1,'#080611');
+    glow(ctx,0,0,1.32,'#f51e6259');
+    oval(ctx,0,0,1,1,'#150716','#814266',.045);
+    if(opening) {
+      oval(ctx,0,0,.65,.94,'#07020b');
+      glow(ctx,0,0,.78,'#c10a3ca6');
+    }
+    for(const sign of [-1,1]) {
+      ctx.save();ctx.scale(sign,1);
+      ctx.beginPath();ctx.rect(0,-1.1,1.55,2.2);ctx.clip();
+      ctx.translate(opening*.48,0);
+      if(opening) for(let j=-4;j<=4;j++){
+        const y=j*.193;
+        path(ctx,`M0 ${y-.103}L${-.15-.12*Math.cos(j*2)} ${y+.058}L.035 ${y+.103}Z`,'#ffe6c6','#7b2550',.017);
+      }
+      oval(ctx,0,0,.989,.989,shell,'#bd517a',.04);
+      path(ctx,'M.054 -.936L.183 -.79L.138 -.624L.39 -.46 M.947 .04L.806 .119L.741 .051L.487 .307 M.407 .88L.44 .702L.336 .55',null,'#a52c59',.033);
+      oval(ctx,0,0,.741,.741,null,'#ff2562',.045);
+      oval(ctx,0,0,.822,.822,null,'#813450',.022);
+      const star='M0 -.717L.422 .581L-.682 -.222H.682L-.422 .581Z';
+      path(ctx,star,null,'#ee124a',.13);
+      path(ctx,star,null,'#ffbac2',.055);
+      for(let i=0;i<5;i++){
+        ctx.rotate(2*Math.PI/5);
+        glow(ctx,0,-.725,.17+pulse*.076,'#ff2c579f');
+        oval(ctx,0,-.73,.051,.051,'#fff2da');
+      }
+      ctx.restore();
+    }
+  }
+  function body(ctx, kind, side, time, flip, flash=0, opening=0) {
     ctx.save();
     ctx.lineJoin = 'round';
     if (flip) ctx.scale(-1, 1);
     if (kind === 'samurai') {
       wanderer(ctx, side);
+    } else if (kind==='horrorMan') {
+      horror(ctx,time,opening);
     } else if (kind === 'doorMan') {
       gentleman(ctx,side);
     } else if (kind==='commando') {

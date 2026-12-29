@@ -205,11 +205,11 @@ h2::after { transform: scaleX(-1); }
 .cooldowns .ready { color:#75efb0; }
 .blue .cooldowns { flex-direction:row-reverse; }
 @container (max-width: 820px) {
-  .player:is([data-kind="majorJoe"],[data-kind="nuclearPlanner"],[data-kind="lastKnight"],[data-kind="doorMan"],[data-kind="commando"]) .cooldowns { gap:3px; }
-  .player:is([data-kind="majorJoe"],[data-kind="nuclearPlanner"],[data-kind="lastKnight"],[data-kind="doorMan"],[data-kind="commando"]) .cooldowns div { flex-direction:column; padding:3px 0; font-size:clamp(10px,2.5cqw,12px); }
+  .player:is([data-kind="majorJoe"],[data-kind="nuclearPlanner"],[data-kind="lastKnight"],[data-kind="doorMan"],[data-kind="commando"],[data-kind="horrorMan"]) .cooldowns { gap:3px; }
+  .player:is([data-kind="majorJoe"],[data-kind="nuclearPlanner"],[data-kind="lastKnight"],[data-kind="doorMan"],[data-kind="commando"],[data-kind="horrorMan"]) .cooldowns div { flex-direction:column; padding:3px 0; font-size:clamp(10px,2.5cqw,12px); }
 }
 @container (max-width: 410px) {
-  .player:is([data-kind="majorJoe"],[data-kind="nuclearPlanner"],[data-kind="lastKnight"],[data-kind="doorMan"],[data-kind="commando"]) .cooldowns div { white-space:normal; text-align:center; word-break:keep-all; }
+  .player:is([data-kind="majorJoe"],[data-kind="nuclearPlanner"],[data-kind="lastKnight"],[data-kind="doorMan"],[data-kind="commando"],[data-kind="horrorMan"]) .cooldowns div { white-space:normal; text-align:center; word-break:keep-all; }
 }
 @container (max-width: 620px) {
   .cooldowns { gap:3px; }
@@ -354,3 +354,6 @@ h2::after { transform: scaleX(-1); }
   .player[data-kind="commando"] .skill-name small { font-size:clamp(8px,2.25cqw,10px); letter-spacing:-.02em; }
   .player[data-kind="commando"] .action { font-size:clamp(10px,3.05cqw,14px); }
 }
+.player[data-kind="horrorMan"] .action { color:#ff9cb8; }
+.player[data-kind="horrorMan"] .cooldowns div:first-child { flex-grow:1.5; }
+.player[data-kind="horrorMan"] .skill-name small { overflow-wrap:anywhere; }

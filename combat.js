@@ -36,6 +36,7 @@ const Combat = (() => {
   const rangeLife = 0.34;
   const bleedDamagePerStack = 1;
   const skillEnglish = {
+    '관통상':'Perforating trauma', '식사':'Meal', '안아주기':'Hug',
     '작전':'Operation', '코만도 훈련':'Commando training', '데드 드롭':'Dead drop', '작전 개시':'Start operation',
     '지팡이':'Cane', '문':'Door', '문의 공작':"Door's Sabotage",
     '마지막 검':'Last Sword', '피의 단검':'Blood Dagger', '폭풍의 눈':"Storm's Eye",
@@ -53,6 +54,7 @@ const Combat = (() => {
     robot333: { name: 'Robot - 333', hp: 2250 },
     lastKnight: { name:'Last Knight', hp:1750 },
     doorMan: { name:'Door Man', hp:2000 },
+    horrorMan: { name:'Horror Man', hp:2000 },
     commando: { name:'Commando', hp:2000 }
   };
   const direction = (a, b) => Math.atan2(b.y - a.y, b.x - a.x);
@@ -65,7 +67,8 @@ const Combat = (() => {
       hp: roster[kind].hp, maxHp: roster[kind].hp, bleed: 0, bleedTimer: 0, wounds: [],
       slowPct: 0, slowTicks: 0,
       slash: 3, mist: 10, thrust: 8, smoke: 0, used: false,
-      rooted:0,
+      rooted:0, pierced:0, retract:0, sealed:0, grabbed:false,
+      ...(kind==='horrorMan' && {trauma:5,meal:10,hug:24,grip:null,bite:null,jaw:0}),
       ...(kind==='commando' && {x:5,y:5,inbound:true,training:6,drop:11.3,operation:60,radio:0,burst:0}),
       ...(kind==='doorMan' && {cane:5, door:doorDelay, sabotage:15, doors:[], inside:null, exitAt:-1}),
       rifle: 0, grenade: 8, bundle: bundleCooldown, bundleAt: -1, thrownAt: -1, bayonet: 12, charge: null, dashEnded: -1, stun: 0, pin: 0, aim: null,
@@ -172,7 +175,13 @@ const Combat = (() => {
         notifySkill(m,target,'방호복');
       }
     }
+    const lost=Math.min(target.hp,amount);
     target.hp = Math.max(0, target.hp - amount);
+    // In a duel all incoming damage, including bleed, belongs to the opponent.
+    if (target.grip && (target.grip.taken+=lost)>=500-1e-9) {
+      target.grip=null;
+      m.fighters[1-target.side].grabbed=false;
+    }
     // Keep each hit independent, but combine overlapping numbers from the same volley.
     if (group) {
       const recent = m.fx.find(e => e.group === group && e.side === target.side && e.amount === amount && e.age < (group==='storm' ? .85 : .05));
@@ -187,7 +196,7 @@ const Combat = (() => {
         return true;
       }
     }
-    target.flash = Math.max(target.flash, light ? .038 : .12);
+    target.flash = Math.max(target.flash, light || group==='hug' ? .038 : .12);
     if (source) {
       const positionAngle = Math.random() * Math.PI * 2;
       const positionRadius = Math.sqrt(Math.random()) * .48;
@@ -201,7 +210,7 @@ const Combat = (() => {
       if (target.wounds.length > 6) target.wounds.shift();
     }
     const heavy = amount >= 300;
-    if (!light) effect(m, 'impact', target, 0.31, { heavy });
+    if (!light && group!=='hug') effect(m, 'impact', target, 0.31, { heavy });
     // Accumulate only the floating label. Every shot still resolves independently.
     const rapid = source?.rapid || source?.attack?.rapid;
     const tally = rapid && m.fx.find(e=>e.type==='damage' && e.rapid && e.side===target.side);
@@ -212,14 +221,14 @@ const Combat = (() => {
       tally.x=target.x;
       tally.y=target.y;
     } else {
-      const numberLife = light ? .38 : .87;
+      const numberLife = group==='hug' ? .1 : light ? .38 : .87;
       const data={ amount, light, group, count:1 };
       if (rapid) { data.rapid=true; data.total=amount; }
       effect(m, 'damage', target, numberLife, data);
     }
     // Normal basic attacks do not pause the simulation; only heavy hits use hitstop.
     m.stop = Math.max(m.stop, heavy ? 0.12 : 0);
-    m.shake = Math.max(m.shake, heavy ? 0.26 : light ? .022 : 0.16);
+    m.shake = Math.max(m.shake, heavy ? 0.26 : light || group==='hug' ? .022 : 0.16);
     return !counter;
   }
   const bounceSpread = Math.PI / 6;
@@ -271,9 +280,19 @@ const Combat = (() => {
     if (!--f.push.ticks) f.push=null;
   }
   function move(m, f) {
-    if (f.inside || f.inbound || f.rooted || f.radio) return;
+    if (f.inside || f.inbound || f.rooted || f.pierced || f.radio) return;
     if (f.push?.ticks) return moveBlownFighter(f);
     if (f.stun > 0 || (f.charge?.phase === 'prepare')) return;
+    if (f.bite) {
+      const d=Math.min(15*step,f.bite.left);
+      f.x+=Math.cos(f.bite.angle)*d;
+      f.y+=Math.sin(f.bite.angle)*d;
+      f.bite.left-=d;
+      if(walls(f)) f.bite.left=0;
+      return;
+    }
+    // Keep attack movement available while gripped.
+    if (f.grabbed && !f.knight && !f.charge) return;
     if (f.knight && !f.push) return moveKnight(m,f);
     if (f.charge?.phase === 'dash') {
       const travel = (f.kind === 'robot333' ? 20 : 100) * step;
@@ -457,7 +476,7 @@ const Combat = (() => {
     }
   }
   function plannerClock(m,f) {
-    for (const key of ['ground','littleBoy','smr']) f[key]=f[key]<=step+1e-9 ? 0 : f[key]-step;
+    if (!f.sealed) for (const key of ['ground','littleBoy','smr']) f[key]=f[key]<=step+1e-9 ? 0 : f[key]-step;
     if (!f.smr && !f.reactor) {
       f.reactor=true;
       notifySkill(m,f,'소형 핵분열기');
@@ -495,7 +514,7 @@ const Combat = (() => {
     }
     if (!owner.hp) return;
     // Count each landed blade even if the heal is capped or damage labels merge.
-    if (dagger && owner.kind==='lastKnight') {
+    if (dagger && !owner.sealed && owner.kind==='lastKnight') {
       owner.storm=Math.max(0,owner.storm-stormReductionPerDagger);
     }
     heal(m,owner,(hp-victim.hp)*ratio);
@@ -546,7 +565,7 @@ const Combat = (() => {
   }
   function doorClock(f) {
     for (const key of ['cane','door','sabotage']) {
-      if (f.inside?.visited && key!=='cane') continue;
+      if ((f.sealed || f.inside?.visited) && key!=='cane') continue;
       f[key]=f[key]<=step+1e-9 ? 0 : f[key]-step;
     }
   }
@@ -985,8 +1004,8 @@ const Combat = (() => {
     if (!attackers.length && (a.knight?.mode==='storm' || b.knight?.mode==='storm')) return;
     const angle = direction(a, b);
     const nx = Math.cos(angle), ny = Math.sin(angle);
-    const heldA = a.rooted || a.radio || a.stun > 0 || a.knight?.mode==='windup' || a.charge?.phase === 'prepare';
-    const heldB = b.rooted || b.radio || b.stun > 0 || b.knight?.mode==='windup' || b.charge?.phase === 'prepare';
+    const heldA = a.pierced || a.grabbed || a.rooted || a.radio || a.stun > 0 || a.knight?.mode==='windup' || a.charge?.phase === 'prepare';
+    const heldB = b.pierced || b.grabbed || b.rooted || b.radio || b.stun > 0 || b.knight?.mode==='windup' || b.charge?.phase === 'prepare';
     const overlap = Math.max(0, radius * 2 - d);
     const shiftA = heldA ? 0 : heldB ? overlap : overlap / 2;
     const shiftB = heldB ? 0 : heldA ? overlap : overlap / 2;
@@ -1137,6 +1156,7 @@ const Combat = (() => {
   }
   function commandoClock(m,f) {
     for (const key of ['drop','operation','training','radio']) {
+      if (f.sealed && (key==='drop'||key==='operation')) continue;
       f[key]=f[key]<=step+1e-9 ? 0 : f[key]-step;
     }
     if (f.inbound && !f.bombarded && m.time>=3-1e-9) {
@@ -1187,7 +1207,7 @@ const Combat = (() => {
         for(const t of m.fighters) if(foe(owner,t) && distance(t,item)<=2) damage(m,t,200,item);
       } else {
         const taker=m.fighters.find(t=>t.kind==='commando' && t.hp && !t.inbound && distance(t,item)<=radius+.32);
-        if(!taker) continue;
+        if(!taker || taker.sealed) continue;
         taker.operation*=.75;
         effect(m,'kitPickup',taker,.65);
         sound(m,'block',taker);
@@ -1225,7 +1245,51 @@ const Combat = (() => {
       sound(m,'rifle',f);
     }
   }
+  function horrorSkills(m,f) {
+    if (!f.hp || f.stun || f.push) return;
+    const t=nearest(m,f);
+    if (!t) return;
+    if (!f.trauma) {
+      f.trauma=5;
+      t.pierced=1;
+      notifySkill(m,f,'관통상');
+      sound(m,'thrust',f);
+    }
+    if (!f.meal && !f.bite) {
+      f.meal=10;
+      f.bite={angle:direction(f,t),left:3};
+      notifySkill(m,f,'식사',100);
+      sound(m,'bayonetDash',f);
+    }
+    if (!f.hug && !f.grip) {
+      f.hug=24;
+      f.grip={ticks:0,power:1,taken:0};
+      t.grabbed=true;
+      notifySkill(m,f,'안아주기');
+      sound(m,'slash',f);
+    }
+  }
+  function finishBite(m,f) {
+    const t=m.fighters[1-f.side];
+    if (foe(f,t) && distance(f,t)<=2*radius+1e-9) {
+      if (damage(m,t,100,f)) {
+        t.stun=Math.max(t.stun,2);
+        t.bleed+=5;
+        t.sealed=3;
+      }
+      sound(m,'thrust',f);
+    } else if (f.bite.left>1e-9) return;
+    f.bite=null;
+    f.jaw=.24;
+  }
+  function squeeze(m,f) {
+    const t=m.fighters[1-f.side], g=f.grip;
+    if (++g.ticks%Math.round(.1/step)===0 && foe(f,t)) {
+      if (damage(m,t,g.power,{side:f.side,x:f.x,y:f.y},'hug')) g.power++;
+    }
+  }
   function skills(m, f) {
+    if (f.kind==='horrorMan') return horrorSkills(m,f);
     if (f.kind==='commando') return commandoSkills(m,f);
     if (f.kind==='doorMan') return doorSkills(m,f);
     if (f.kind==='lastKnight') return knightSkills(m,f,f.castHp);
@@ -1269,21 +1333,30 @@ const Combat = (() => {
   function tick(m) {
     m.time += step;
     for (const f of m.fighters) {
+      if (f.kind==='horrorMan') {
+        f.jaw=Math.max(0,f.jaw-step);
+        for(const key of ['trauma','meal','hug']) {
+          if(!f.sealed || key==='trauma') f[key]=f[key]<=step+1e-9?0:f[key]-step;
+        }
+      }
       if (f.kind==='commando') commandoClock(m,f);
       if (f.kind==='doorMan') doorClock(f);
       if (f.kind==='lastKnight') {
-        for (const key of ['lastSword','dagger','storm']) f[key]=f[key]<=step+1e-9 ? 0 : f[key]-step;
+        for (const key of ['lastSword','dagger','storm']) if(!f.sealed || key==='lastSword') f[key]=f[key]<=step+1e-9 ? 0 : f[key]-step;
       }
       if (f.kind==='nuclearPlanner') plannerClock(m,f);
       if (f.kind === 'robot333') {
         for (const key of ['metal','pods','shieldIn']) {
+          if (f.sealed && key!=='metal') continue;
           f[key] = f[key] <= step + 1e-9 ? 0 : f[key] - step;
         }
         if (f.windup) f.windup.left = f.windup.left <= step+1e-9 ? 0 : f.windup.left-step;
         // Activate before contact, projectile or combo damage, even while stunned.
         if (!f.shieldIn && !f.shield) activateShield(m,f);
       }
-      for (const key of ['slash', 'mist', 'thrust', 'smoke', 'flash', 'rifle', 'grenade', 'bundle', 'bayonet', 'stun', 'pin', 'rooted']) {
+      f.retract = f.pierced > 0 && f.pierced <= step+1e-9 ? .12 : Math.max(0,f.retract-step);
+      for (const key of ['slash', 'mist', 'thrust', 'smoke', 'flash', 'rifle', 'grenade', 'bundle', 'bayonet', 'stun', 'pin', 'rooted', 'pierced', 'sealed']) {
+        if (f.sealed && ['mist','thrust','grenade','bundle','bayonet'].includes(key)) continue;
         f[key] = f[key] <= step + 1e-9 ? 0 : f[key] - step;
       }
       for (const wound of f.wounds) wound.age += step;
@@ -1328,6 +1401,7 @@ const Combat = (() => {
         if (guarding(f) && !hidden(opponent)) f.windup.angle = direction(f,opponent);
       }
       if (before) resolveDash(m, before);
+      for (const f of m.fighters) if(f.bite && !f.stun && !f.pierced && !f.rooted) finishBite(m,f);
       resolveContact(m);
       // Resolve entries for both sides before any projectile or active skill can target them.
       if (!m.combo) for (const f of m.fighters) if (f.kind==='doorMan') doorContact(m,f);
@@ -1340,6 +1414,7 @@ const Combat = (() => {
       f.inbound=false;
       effect(m,'impact',f,.28);
     }
+    for(const f of m.fighters) if(f.grip) squeeze(m,f);
     if (m.supplies.length) supplies(m);
     updateFallout(m);
     // Establish both players' guards before any projectile can hit on the cast tick.
