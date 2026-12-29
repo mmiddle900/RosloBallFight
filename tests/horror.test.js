@@ -99,27 +99,27 @@ test('Ready attacks, a flying shot and medkit wait for release',()=>{
   assert.equal(m.projectiles.length,1);assert.equal(m.projectiles[0].x,5);
   advance(m,step*2);assert.ok(t.training>0);assert.ok(t.operation<12);
 });
-test('At exactly 17.5 percent the grab executes immediately, bypassing mitigation',()=>{
+test('At exactly 12.5 percent the grab executes immediately, bypassing mitigation',()=>{
   for(const kind of ['commando','nuclearPlanner','lastKnight']){
     const {m,t}=grab(kind);
-    t.hp=t.maxHp*.175;
+    t.hp=t.maxHp*.125;
     advance(m,step);
     assert.equal(t.hp,0);assert.ok(m.over);assert.equal(t.claw,null);
     const fx=m.fx.find(e=>e.type==='crushSpray');
-    assert.equal(fx.amount,t.maxHp*.175);
+    assert.equal(fx.amount,t.maxHp*.125);
     advance(m,1);assert.ok(!m.fx.some(e=>e.type==='crushSpray'));
   }
 });
-test('Above 17.5 percent a normal crush sprays only the HP actually lost',()=>{
-  const {m,t}=grab('nuclearPlanner',351);
+test('Above 12.5 percent a normal crush sprays only the HP actually lost',()=>{
+  const {m,t}=grab('nuclearPlanner',251);
   advance(m,step);assert.ok(t.claw);
   advance(m,1);
   const fx=m.fx.find(e=>e.type==='crushSpray');
-  assert.ok(t.hp>0);assert.equal(fx.amount,351-t.hp);
+  assert.ok(t.hp>0);assert.equal(fx.amount,251-t.hp);
   assert.ok(!fx.execute);
 });
-test('Falling to 17.5 percent during the hold executes immediately',()=>{
-  const {m,h,t}=grab('commando',400);
+test('Falling to 12.5 percent during the hold executes immediately',()=>{
+  const {m,h,t}=grab('commando',300);
   h.blackoutHitAt=.5;
   advance(m,.5);
   assert.equal(t.hp,0);assert.ok(m.over);

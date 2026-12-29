@@ -5,7 +5,7 @@ const Combat = (() => {
   const mistRadius = 1;
   const speed = 8;
   const step = 1 / 120;
-  const clawExecutionRatio = .175;
+  const clawExecutionRatio = .125;
   const bundleCooldown = 35;
   const knifeRootDuration = .35;
   const lastSwordReach = 5;
