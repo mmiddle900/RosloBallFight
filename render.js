@@ -444,12 +444,8 @@ const Arena = (() => {
       ctx.save();ctx.translate(f.x,f.y);ctx.rotate(angle);
       const w=.38+.045*Math.sin(time*19);
       ctx.scale(length*(t.pierced ? 1 : t.retract/.12),w);
-      path(ctx,'M0 -1Q.32 -.71 .78 -.39L1 0L.79 .41Q.41 .66 0 1Z','#791033');
-      path(ctx,'M0 -.71L.82 -.28L1 0L.78 .19L0 .49Z','#200921');
-      path(ctx,'M0 -.78L.79 -.34L1 0L.76 -.17Z','#ff486a');
-      path(ctx,'M0 .08L.81 0L0 .27Z','#ffb6c0');
+      path(ctx,'M0 -1Q.32 -.71 .78 -.39L1 0L.79 .41Q.41 .66 0 1Z','#000');
       ctx.restore();
-      if(t.pierced) glow(ctx,f.x+dx*length,f.y+dy*length,.54,'#ff345cde');
     }
     if(f.grip) {
       const p=Math.min(1,f.grip.ticks/18);
@@ -458,17 +454,16 @@ const Arena = (() => {
         ctx.save();
         ctx.beginPath();ctx.moveTo(f.x,f.y);
         ctx.quadraticCurveTo((f.x+x)/2+sign*.94,(f.y+y)/2+.65,x+sign*.78,y+.22);
-        ctx.strokeStyle='#a95ba9';ctx.lineWidth=.252;ctx.stroke();
-        ctx.strokeStyle='#08050f';ctx.lineWidth=.2;ctx.stroke();
+        ctx.strokeStyle='#000';ctx.lineWidth=.22;ctx.stroke();
         ctx.translate(x,y);ctx.scale(sign,1);
-        ctx.translate(.42*(1-p),.06*Math.sin(time*12));
-        path(ctx,'M.68 .58Q1.19 .38 .92 -.39L.82 -.63L.58 -.29L.49 .42Z','#030309','#a572c4',.033);
+        const squeeze=Math.pow(1-(f.grip.ticks*Combat.step%.5)/.5,5);
+        ctx.translate(.42*(1-p)-.085*squeeze,.035*Math.sin(time*12));
+        path(ctx,'M.68 .58Q1.19 .38 .92 -.39L.82 -.63L.58 -.29L.49 .42Z','#000');
         for(let i=0;i<4;i++){
           ctx.save();ctx.translate(.76,-.38+i*.224);
           ctx.rotate(.56-i*.33);
           const len=.43+.17*Math.sin(i);
-          path(ctx,`M.12 .124Q-.24 .092 ${-len} -.004L${-len-.115} -.162Q-.25 -.107 .127 -.09`,'#030308','#be82d2',.026);
-          path(ctx,`M${-len} -.004l-.115 -.158l.211 .082Z`,'#edb7ec');
+          path(ctx,`M.12 .103Q-.24 .078 ${-len} -.004L${-len-.115} -.162Q-.25 -.078 .127 -.082Z`,'#000');
           ctx.restore();
         }
         ctx.restore();
@@ -1079,7 +1074,7 @@ const Arena = (() => {
         ctx.moveTo(d,-.035);
         ctx.lineTo(d+length,0);
         ctx.lineTo(d,.035);
-        ctx.fillStyle=i%2?'#ffba4a':'#fff';
+        ctx.fillStyle=e.blackHit?'#000':i%2?'#ffba4a':'#fff';
         ctx.fill();
       }
     }
@@ -1087,14 +1082,15 @@ const Arena = (() => {
   }
   function draw(m, shake) {
     ctx.setTransform(unit,0,0,unit,0,0);
-    ctx.fillStyle='#000';
+    const horrorMatch=m.fighters.some(f=>f.kind==='horrorMan');
+    ctx.fillStyle=horrorMatch?'#37394f':'#000';
     ctx.fillRect(0,0,10,10);
     ctx.save();
     if(shake && m.shake>0) {
       const s=m.shake*.62;
       ctx.translate(s*Math.sin(m.shake*183),s*Math.cos(m.shake*251));
     }
-    ctx.fillStyle='#13131b';
+    ctx.fillStyle=horrorMatch?'#42455e':'#13131b';
     for (let i=1;i<10;i++) {
       ctx.fillRect(i,0,1/unit,10);
       ctx.fillRect(0,i,10,1/unit);

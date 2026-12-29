@@ -197,7 +197,8 @@ const Combat = (() => {
       }
     }
     target.flash = Math.max(target.flash, light || group==='hug' ? .038 : .12);
-    if (source) {
+    const blackHit=source?.kind==="horrorMan" || group==="hug";
+    if (source && !blackHit) {
       const positionAngle = Math.random() * Math.PI * 2;
       const positionRadius = Math.sqrt(Math.random()) * .48;
       target.wounds.push({
@@ -210,7 +211,7 @@ const Combat = (() => {
       if (target.wounds.length > 6) target.wounds.shift();
     }
     const heavy = amount >= 300;
-    if (!light && group!=='hug') effect(m, 'impact', target, 0.31, { heavy });
+    if (!light && group!=='hug') effect(m, 'impact', target, 0.31, { heavy, blackHit });
     // Accumulate only the floating label. Every shot still resolves independently.
     const rapid = source?.rapid || source?.attack?.rapid;
     const tally = rapid && m.fx.find(e=>e.type==='damage' && e.rapid && e.side===target.side);
@@ -221,7 +222,7 @@ const Combat = (() => {
       tally.x=target.x;
       tally.y=target.y;
     } else {
-      const numberLife = group==='hug' ? .1 : light ? .38 : .87;
+      const numberLife = group==='hug' ? .45 : light ? .38 : .87;
       const data={ amount, light, group, count:1 };
       if (rapid) { data.rapid=true; data.total=amount; }
       effect(m, 'damage', target, numberLife, data);
@@ -283,6 +284,7 @@ const Combat = (() => {
     if (f.inside || f.inbound || f.rooted || f.pierced || f.radio) return;
     if (f.push?.ticks) return moveBlownFighter(f);
     if (f.stun > 0 || (f.charge?.phase === 'prepare')) return;
+    if (f.grip) return;
     if (f.bite) {
       const d=Math.min(15*step,f.bite.left);
       f.x+=Math.cos(f.bite.angle)*d;
@@ -1004,8 +1006,8 @@ const Combat = (() => {
     if (!attackers.length && (a.knight?.mode==='storm' || b.knight?.mode==='storm')) return;
     const angle = direction(a, b);
     const nx = Math.cos(angle), ny = Math.sin(angle);
-    const heldA = a.pierced || a.grabbed || a.rooted || a.radio || a.stun > 0 || a.knight?.mode==='windup' || a.charge?.phase === 'prepare';
-    const heldB = b.pierced || b.grabbed || b.rooted || b.radio || b.stun > 0 || b.knight?.mode==='windup' || b.charge?.phase === 'prepare';
+    const heldA = a.grip || a.pierced || a.grabbed || a.rooted || a.radio || a.stun > 0 || a.knight?.mode==='windup' || a.charge?.phase === 'prepare';
+    const heldB = b.grip || b.pierced || b.grabbed || b.rooted || b.radio || b.stun > 0 || b.knight?.mode==='windup' || b.charge?.phase === 'prepare';
     const overlap = Math.max(0, radius * 2 - d);
     const shiftA = heldA ? 0 : heldB ? overlap : overlap / 2;
     const shiftB = heldB ? 0 : heldA ? overlap : overlap / 2;
@@ -1245,14 +1247,21 @@ const Combat = (() => {
       sound(m,'rifle',f);
     }
   }
+  function holdInFront(f,t) {
+    // Use the target's heading. Reflect blocked axes to preserve the one-cell gap.
+    const {dx,dy}=unit(facing(t));
+    const offset=(v,d)=>v+d<radius || v+d>size-radius ? -d : d;
+    f.x=t.x+offset(t.x,dx);
+    f.y=t.y+offset(t.y,dy);
+  }
   function horrorSkills(m,f) {
     if (!f.hp || f.stun || f.push) return;
     const t=nearest(m,f);
     if (!t) return;
     if (!f.trauma) {
       f.trauma=5;
-      t.pierced=1;
-      notifySkill(m,f,'관통상');
+      if (damage(m,t,100,f)) t.pierced=1;
+      notifySkill(m,f,'관통상',100);
       sound(m,'thrust',f);
     }
     if (!f.meal && !f.bite) {
@@ -1265,6 +1274,7 @@ const Combat = (() => {
       f.hug=24;
       f.grip={ticks:0,power:1,taken:0};
       t.grabbed=true;
+      if (!t.grip) holdInFront(f,t);
       notifySkill(m,f,'안아주기');
       sound(m,'slash',f);
     }
@@ -1284,7 +1294,7 @@ const Combat = (() => {
   }
   function squeeze(m,f) {
     const t=m.fighters[1-f.side], g=f.grip;
-    if (++g.ticks%Math.round(.1/step)===0 && foe(f,t)) {
+    if (++g.ticks%Math.round(.5/step)===0 && foe(f,t)) {
       if (damage(m,t,g.power,{side:f.side,x:f.x,y:f.y},'hug')) g.power++;
     }
   }
@@ -1401,6 +1411,10 @@ const Combat = (() => {
         if (guarding(f) && !hidden(opponent)) f.windup.angle = direction(f,opponent);
       }
       if (before) resolveDash(m, before);
+      for (const f of m.fighters) {
+        const t=m.fighters[1-f.side];
+        if (f.grip && !t.grip) holdInFront(f,t);
+      }
       for (const f of m.fighters) if(f.bite && !f.stun && !f.pierced && !f.rooted) finishBite(m,f);
       resolveContact(m);
       // Resolve entries for both sides before any projectile or active skill can target them.

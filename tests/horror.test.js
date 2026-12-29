@@ -7,19 +7,19 @@ function setup(kind='target',x=8){
   Object.assign(t,{x,y:5,dx:1,dy:0,slowPct:100,slowTicks:9000});
   return {m,h,t};
 }
-test('Trauma pins at five seconds for one second without extra damage',()=>{
+test('Trauma pins at five seconds for one second and deals 100 once',()=>{
   const {m,h,t}=setup();
   assert.equal(h.hp,2000);
   advance(m,5-step);assert.equal(t.pierced,0);
   advance(m,step);assert.equal(t.pierced,1);
   t.slowPct=0;
   advance(m,1-step);assert.equal(t.x,8);
-  advance(m,step);assert.ok(t.x>8);assert.equal(t.hp,t.maxHp);
+  advance(m,step);assert.ok(t.x>8);assert.equal(t.hp,t.maxHp-100);
 });
 test('Meal dash travels three cells on a miss',()=>{
   const {m,h,t}=setup();
   advance(m,10.2);
-  assert.equal(h.x,5);assert.equal(t.hp,t.maxHp);
+  assert.equal(h.x,5);assert.equal(t.hp,t.maxHp-200);
 });
 test('Meal strikes once, stuns for two seconds and freezes skill cooldowns for three',()=>{
   const {m,h,t}=setup('commando',4);
@@ -31,11 +31,15 @@ test('Meal strikes once, stuns for two seconds and freezes skill cooldowns for t
   advance(m,1);assert.equal(t.drop,cd);assert.equal(t.sealed,0);
   advance(m,step);assert.ok(t.drop<cd);
 });
-test('Hug at 24s ramps every tenth and releases on the 500th damage point',()=>{
+test('Hug at 24s ramps every half second and releases on the 500th damage point',()=>{
   const {m,h,t}=setup();
-  h.meal=100;
+  h.meal=h.trauma=100;
   advance(m,24);assert.ok(t.grabbed);
-  advance(m,.3);assert.equal(t.maxHp-t.hp,6);
+  assert.equal(h.x,9);assert.equal(h.y,5);
+  advance(m,.5-step);assert.equal(t.hp,t.maxHp);
+  advance(m,step);assert.equal(t.maxHp-t.hp,1);
+  advance(m,1);assert.equal(t.maxHp-t.hp,6);
+  assert.equal(h.x,9);assert.equal(h.y,5);
   for(const damage of [250,249,1]){
     m.projectiles.push({type:'bullet',side:1,x:h.x,y:h.y,origin:{x:t.x,y:t.y},angle:Math.PI,vx:-1,vy:0,life:1,damage});
     advance(m,step);
@@ -49,4 +53,14 @@ test('Grabbed fighters can counterattack',()=>{
   h.hug=0;t.inbound=false;t.training=.2;
   advance(m,.2);
   assert.ok(t.grabbed);assert.equal(h.hp,1925);assert.equal(h.grip.taken,75);
+});
+
+test('Hug follows heading and keeps one cell of space against walls',()=>{
+  const {m,h,t}=setup();
+  h.hug=0;t.dx=.6;t.dy=.8;
+  advance(m,step);
+  assert.equal(h.x,8.6);assert.equal(h.y,5.8);
+  t.x=t.y=9.5;
+  advance(m,step);
+  assert.equal(h.x,8.9);assert.equal(h.y,8.7);
 });
