@@ -436,38 +436,110 @@ const Arena = (() => {
     Art.cane(ctx,grip/.66,0,0,(tip-grip)/.66);
     ctx.restore();
   }
+  // Silhouettes only. The arm and finger poses use the combat clock.
+  function horrorBurst(x,y,age,angle) {
+    if(age<0 || age>=.29) return;
+    const p=age/.29;
+    ctx.save();ctx.translate(x,y);ctx.rotate(angle);
+    ctx.fillStyle='#000';
+    for(let i=0;i<13;i++) {
+      ctx.rotate(2*pi/13);
+      const d=.42+(.45+.28*Math.sin(i*7))*(1-(1-p)**3);
+      const w=.084*(1-p);
+      ctx.beginPath();ctx.moveTo(d,-w);ctx.lineTo(d+w*(i%3+4),0);
+      ctx.lineTo(d,w);ctx.fill();
+    }
+    ctx.restore();
+  }
+  function horrorTrail(f,t,time) {
+    if(!f.bite || f.stun || f.rooted || f.pierced || Combat.hidden(t)) return;
+    ctx.save();ctx.translate(f.x,f.y);ctx.rotate(f.bite.angle);ctx.translate(-.55,0);
+    ctx.scale(Math.min(1,(time-f.bite.start)*10),1);
+    for(let i=-3;i<=3;i++){
+      ctx.save();ctx.translate(0,i*.156);
+      const wave=.15*Math.sin(30*time+i*2);
+      ctx.scale(1.7+.45*Math.cos(2*i+18*time),1);
+      path(ctx,`M0 -.1Q-.52 ${wave} -1 ${wave*2}Q-.38 ${wave+.16} 0 .1Z`,'#000');
+      ctx.restore();
+    }
+    ctx.restore();
+  }
   function horrorReach(f,t,time) {
     const angle=Combat.direction(f,t);
     if(t.pierced || t.retract) {
       const dx=Math.cos(angle),dy=Math.sin(angle);
-      const length=Math.min(dx>0?(10-f.x)/dx:-f.x/dx,dy>0?(10-f.y)/dy:-f.y/dy);
+      const wall=(pos,v)=>v===0 ? Infinity : ((v>0 ? Combat.size : 0)-pos)/v;
+      const length=Math.min(wall(f.x,dx),wall(f.y,dy));
+      const age=1-t.pierced;
+      const reach=t.pierced ? 1-.62*Math.max(0,1-age/.085)**3 : (t.retract/.12)**2;
+      const r=length*reach;
       ctx.save();ctx.translate(f.x,f.y);ctx.rotate(angle);
-      const w=.38+.045*Math.sin(time*19);
-      ctx.scale(length*(t.pierced ? 1 : t.retract/.12),w);
-      path(ctx,'M0 -1Q.32 -.71 .78 -.39L1 0L.79 .41Q.41 .66 0 1Z','#000');
+      // The whip bends only behind the target, leaving the piercing point centered.
+      const span=Math.min(r,Math.hypot(t.x-f.x,t.y-f.y));
+      const bend=Math.sin(time*20)*Math.min(.47,span*.13);
+      const w=.19+.17*Math.exp(-age*9)+.035*Math.sin(time*24);
+      ctx.fillStyle='#000';ctx.beginPath();
+      ctx.moveTo(0,-w);
+      ctx.bezierCurveTo(span*.28,bend-w,span*.68,-bend-w,span,-w*.67);
+      ctx.lineTo(r,0);ctx.lineTo(span,w*.67);
+      ctx.bezierCurveTo(span*.68,w-bend,span*.28,w+bend,0,w);ctx.fill();
+      if(r>span+.12) {
+        ctx.translate(r,0);ctx.scale(Math.min(1,(r-span)*1.5),1);
+        path(ctx,'M0 0L-.66 -.21L-.5 -.053L-.87 0L-.5 .053L-.66 .21Z','#000');
+      }
       ctx.restore();
+      horrorBurst(f.x+dx*length,f.y+dy*length,age-.065,angle);
     }
-    if(f.grip) {
-      const p=Math.min(1,f.grip.ticks/18);
-      const x=f.x+(t.x-f.x)*p,y=f.y+(t.y-f.y)*p;
-      for(const sign of [-1,1]) {
-        ctx.save();
-        ctx.beginPath();ctx.moveTo(f.x,f.y);
-        ctx.quadraticCurveTo((f.x+x)/2+sign*.94,(f.y+y)/2+.65,x+sign*.78,y+.22);
-        ctx.strokeStyle='#000';ctx.lineWidth=.22;ctx.stroke();
-        ctx.translate(x,y);ctx.scale(sign,1);
-        const squeeze=Math.pow(1-(f.grip.ticks*Combat.step%1),5);
-        ctx.translate(.42*(1-p)-.085*squeeze,.035*Math.sin(time*12));
-        path(ctx,'M.68 .58Q1.19 .38 .92 -.39L.82 -.63L.58 -.29L.49 .42Z','#000');
-        for(let i=0;i<4;i++){
-          ctx.save();ctx.translate(.76,-.38+i*.224);
-          ctx.rotate(.56-i*.33);
-          const len=.43+.17*Math.sin(i);
-          path(ctx,`M.12 .103Q-.24 .078 ${-len} -.004L${-len-.115} -.162Q-.25 -.078 .127 -.082Z`,'#000');
+    if(f.jaw) {
+      const age=.24-f.jaw, p=age/.24;
+      const x=f.x+Math.cos(f.snapAngle),y=f.y+Math.sin(f.snapAngle);
+      ctx.save();ctx.translate(x,y);ctx.rotate(f.snapAngle);
+      const gap=.56*(1-limit(p*2.6,0,1))**2;
+      ctx.scale(1-p**3,1-p**3);
+      for(const sign of [-1,1]){
+        ctx.save();ctx.scale(1,sign);ctx.translate(0,gap);
+        path(ctx,'M-.84 -.08Q-.3 1.14 .76 .03Q.01 .7 -.84 -.08Z','#000');
+        for(let i=-2;i<=2;i++){
+          ctx.save();ctx.translate(i*.207,.36-i*i*.047);
+          ctx.rotate(-i*.23);
+          path(ctx,'M-.11 .045L.033 -.34L.102 .045Z','#000');
           ctx.restore();
         }
         ctx.restore();
       }
+      ctx.restore();
+      horrorBurst(x,y,age-.055,f.snapAngle);
+    }
+    if(f.grip) {
+      const age=f.grip.ticks*Combat.step,phase=age%1;
+      const p=1-Math.max(0,1-age/.24)**3;
+      const squeeze=age<1 ? 0 : Math.max(0,1-phase/.32)**3;
+      const spread=1-p+.35*limit((phase-.8)/.2,0,1);
+      const x=f.x+(t.x-f.x)*p,y=f.y+(t.y-f.y)*p;
+      if(age>=1) horrorBurst(x,y,phase,angle);
+      ctx.save();ctx.translate(x,y);ctx.rotate(angle+pi/2);
+      for(const sign of [-1,1]) {
+        ctx.save();ctx.scale(sign,1);
+        const palm=.79+.46*spread-.21*squeeze;
+        ctx.beginPath();ctx.moveTo(0,p);
+        ctx.bezierCurveTo(.72,1.7,palm+.64,.8,palm,.26);
+        ctx.strokeStyle='#000';ctx.lineWidth=.24;ctx.stroke();
+        ctx.translate(palm,.05*Math.sin(time*9));
+        path(ctx,'M-.2 .49Q.48 .54 .24 -.47L-.08 -.57L-.26 .14Z','#000');
+        for(let i=0;i<4;i++){
+          ctx.save();ctx.translate(.09,-.42+i*.232);
+          ctx.rotate(.18-i*.06+spread*.86-.19*squeeze);
+          const len=.39+.13*Math.sin(i);
+          ctx.scale(len,.79);
+          path(ctx,'M.12 .12Q-.55 .025 -1 .055L-1 -.12Q-.39 -.18 .18 -.082Z','#000');
+          ctx.translate(-.94,-.035);ctx.rotate(-.46+.75*spread-.35*squeeze);
+          path(ctx,'M.16 .102Q-.26 .05 -.73 .18Q-.49 -.117 .11 -.094Z','#000');
+          ctx.restore();
+        }
+        path(ctx,'M.04 .44Q-.21 .72 -.57 .38L-.61 .23Q-.35 .4 -.16 .17Z','#000');
+        ctx.restore();
+      }
+      ctx.restore();
     }
   }
   function character(f, m) {
@@ -495,7 +567,18 @@ const Arena = (() => {
     const flip = f.shield ? Math.cos(f.shield.angle)<0 :
       (f.kind==='commando' || f.kind==='robot333' || f.kind==='lastKnight') && !Combat.hidden(opponent) ? opponent.x<f.x : joe ? Math.cos(aim)<0 : f.dx<0;
     if (f.kind==='robot333') robotGear(f,m);
-    const opening=f.kind==='horrorMan' ? f.bite ? 1 : Math.max(f.jaw/.24,opponent.pierced ? .38 : 0,f.grip ? .46 : 0) : 0;
+    let opening=0;
+    if(f.kind==='horrorMan') {
+      const snap=f.jaw/.24;
+      const rush=f.bite ? limit((m.time-f.bite.start)*13,0,1) : 0;
+      const pierce=opponent.pierced ? .44+.43*opponent.pierced**10 : 0;
+      const clutch=f.grip ? .32+.26*(1-f.grip.ticks*Combat.step%1)**5 : 0;
+      opening=Math.max(rush*(1+.09*Math.sin(m.time*29)),snap**4,pierce,clutch);
+      const recoil=.25*Math.sin(snap*2*pi)*snap;
+      const breath=.027*Math.sin(m.time*4);
+      ctx.scale(1+recoil-breath,1-recoil+breath+opening*.17);
+      ctx.rotate(.07*opening*Math.sin(m.time*24));
+    }
     body(ctx,f.kind,f.side,m.time,flip,f.flash/.12,opening);
     wounds(ctx, f.wounds, m.time);
     if(f.kind==='commando') commando.gear(f,opponent,flip);
@@ -1113,6 +1196,7 @@ const Arena = (() => {
       path(ctx,'M-.3 -.24L-1.68 -.19L-.32 -.13Z M-.34 .09L-2.21 .18L-.29 .22Z','#fff3dcbd');
       ctx.restore();
     }
+    for(const f of m.fighters) if(f.bite && f.hp) horrorTrail(f,m.fighters[1-f.side],m.time);
     for(const f of m.fighters) character(f,m);
     for(const f of m.fighters) if(f.kind==='horrorMan' && f.hp) horrorReach(f,m.fighters[1-f.side],m.time);
     for(const e of m.fx) if (e.type==='caneSwing') effect(e);
@@ -1121,6 +1205,7 @@ const Arena = (() => {
       if(!f.hp || f.inbound || f.smoke>0) continue;
       const left=limit(f.x-.55,.03,8.87);
       let y=(f.kind==='samurai' || f.kind==='lastKnight') ? f.y-1.12 : f.kind==='majorJoe' ? f.y-.87 : f.y>.77 ? f.y-.71 : f.y+.62;
+      if (f.kind==='horrorMan' || f.grabbed) y=f.y>1.21 ? f.y-1.18 : f.y+1.08;
       if (f.kind==='doorMan') y=f.y-1.04;
       if (f.kind==='commando') y=f.y>1.07 ? f.y-.88 : f.y+.68;
       if (f.kind==='robot333' && (f.shield || f.salvo || (Combat.podsScheduled(f) && f.pods<.22))) {

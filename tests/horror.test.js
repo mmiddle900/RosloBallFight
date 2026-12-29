@@ -16,10 +16,23 @@ test('Trauma pins at five seconds for one second and deals 100 once',()=>{
   advance(m,1-step);assert.equal(t.x,8);
   advance(m,step);assert.ok(t.x>8);assert.equal(t.hp,t.maxHp-100);
 });
-test('Meal dash travels three cells on a miss',()=>{
+test('Meal tracks turns beyond three cells until contact',()=>{
   const {m,h,t}=setup();
-  advance(m,10.2);
-  assert.equal(h.x,5);assert.equal(t.hp,t.maxHp-200);
+  h.meal=0;
+  advance(m,.25);assert.ok(h.x>5 && h.bite);
+  t.y=9.5;
+  advance(m,.1);assert.ok(h.y>6);
+  advance(m,.3);assert.equal(h.bite,null);assert.equal(t.hp,t.maxHp-100);
+  assert.equal(t.bleed,5);
+});
+test('Meal waits through concealment and resumes after a relocation',()=>{
+  const {m,h,t}=setup();
+  h.meal=0;
+  advance(m,.1);
+  const x=h.x;
+  t.smoke=.5;t.x=.5;
+  advance(m,.4);assert.equal(h.x,x);assert.ok(h.bite);
+  advance(m,.4);assert.equal(h.bite,null);assert.equal(t.bleed,5);
 });
 test('Meal strikes once, stuns for two seconds and freezes skill cooldowns for three',()=>{
   const {m,h,t}=setup('commando',4);

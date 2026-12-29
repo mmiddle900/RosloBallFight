@@ -430,11 +430,12 @@ const Art = (() => {
     for(const sign of [-1,1]) {
       ctx.save();
       ctx.scale(sign,1);
-      ctx.beginPath();ctx.rect(0,-1.1,1.6,2.2);ctx.clip();
-      ctx.translate(opening*.46,0);
+      ctx.beginPath();ctx.rect(0,-1.2,2.2,2.4);ctx.clip();
+      ctx.translate(opening*.88,0);
+      ctx.rotate(opening*.095);
       if(opening) for(let j=-4;j<=4;j++) {
-        const y=j*.19;
-        path(ctx,`M.03 ${y-.106}L${-.22-.11*Math.cos(j*2)} ${y+.04}L.03 ${y+.106}Z`,'#000');
+        const y=j*.192;
+        path(ctx,`M.03 ${y-.12}Q-.23 ${y-.04} ${-.44-.18*Math.cos(j*2)} ${y+.13}Q-.17 ${y+.09} .03 ${y+.107}Z`,'#000');
       }
       ctx.beginPath();ctx.rect(0,-1.1,1.1,2.2);ctx.clip();
       oval(ctx,0,0,1,1,'#c8cdab',ink,.062);

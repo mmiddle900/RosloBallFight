@@ -286,11 +286,12 @@ const Combat = (() => {
     if (f.stun > 0 || (f.charge?.phase === 'prepare')) return;
     if (f.grip) return;
     if (f.bite) {
-      const d=Math.min(15*step,f.bite.left);
+      const target=m.fighters[1-f.side];
+      if (!foe(f,target)) return;
+      f.bite.angle=direction(f,target);
+      const d=Math.min(15*step,Math.max(0,distance(f,target)-2*radius));
       f.x+=Math.cos(f.bite.angle)*d;
       f.y+=Math.sin(f.bite.angle)*d;
-      f.bite.left-=d;
-      if(walls(f)) f.bite.left=0;
       return;
     }
     // Keep attack movement available while gripped.
@@ -1266,7 +1267,7 @@ const Combat = (() => {
     }
     if (!f.meal && !f.bite) {
       f.meal=10;
-      f.bite={angle:direction(f,t),left:3};
+      f.bite={angle:direction(f,t),start:m.time};
       notifySkill(m,f,'식사',100);
       sound(m,'bayonetDash',f);
     }
@@ -1288,7 +1289,8 @@ const Combat = (() => {
         t.sealed=3;
       }
       sound(m,'thrust',f);
-    } else if (f.bite.left>1e-9) return;
+    } else return;
+    f.snapAngle=direction(f,t);
     f.bite=null;
     f.jaw=.24;
   }
@@ -1415,7 +1417,7 @@ const Combat = (() => {
         const t=m.fighters[1-f.side];
         if (f.grip && !t.grip) holdInFront(f,t);
       }
-      for (const f of m.fighters) if(f.bite && !f.stun && !f.pierced && !f.rooted) finishBite(m,f);
+      for (const f of m.fighters) if(f.bite && !f.stun && !f.pierced && !f.rooted && !f.push) finishBite(m,f);
       resolveContact(m);
       // Resolve entries for both sides before any projectile or active skill can target them.
       if (!m.combo) for (const f of m.fighters) if (f.kind==='doorMan') doorContact(m,f);
