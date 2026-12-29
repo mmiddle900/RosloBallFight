@@ -31,16 +31,17 @@ test('Commando training fires at 80 tiles/s, hits for 35 once per second',()=>{
   advance(m,.1);
   assert.equal(t.maxHp-t.hp,70);
 });
-test('Knife at exactly three tiles deals 75 and pins movement for one second',()=>{
-  const {m,f,t}=setup(8);
+test('Knife at exactly three tiles deals 75 and pins movement for 0.35 seconds',()=>{
+  const {m,t}=setup(8);
   advance(m,6);
   assert.equal(t.maxHp-t.hp,75);
-  assert.equal(t.rooted,1);
+  assert.equal(t.rooted,.35);
   Object.assign(t,{stun:0,dx:1,dy:0});
-  f.training=2;
-  advance(m,1-step);
+  advance(m,.35-step);
+  assert.ok(t.rooted>0);
   assert.equal(t.x,8);
   advance(m,step);
+  assert.equal(t.rooted,0);
   assert.ok(t.x>8);
 });
 test('Dead drop waits one second, places pairs, replaces oldest mine',()=>{

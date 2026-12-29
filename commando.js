@@ -91,7 +91,8 @@ function CommandoFX(ctx) {
     path(ctx,'M-1.29 0L-.044 -.033L.138 0L-.044 .033Z','#fff8ce');
     glow(ctx,0,0,.19,'#fff6b8b5');
   }
-  function immobilized(left) {
+  function immobilized(seconds) {
+    const left=clamp(seconds/Combat.knifeRootDuration);
     ctx.save();
     ctx.globalAlpha=clamp(left*6);
     brackets(.544+.154*(1-clamp((1-left)*10)),'#8fe6ff',.089);

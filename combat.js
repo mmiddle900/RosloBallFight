@@ -6,6 +6,7 @@ const Combat = (() => {
   const speed = 8;
   const step = 1 / 120;
   const bundleCooldown = 35;
+  const knifeRootDuration = .35;
   const lastSwordReach = 5;
   const openingRun = 2;
   const cleaveStep = .5;
@@ -1215,7 +1216,7 @@ const Combat = (() => {
     f.training=f.burst ? .1 : 1;
     notifySkill(m,f,'코만도 훈련',knife?75:35);
     if (knife) {
-      if(damage(m,target,75,f)) target.rooted=1;
+      if(damage(m,target,75,f)) target.rooted=knifeRootDuration;
       sound(m,'thrust',f);
     } else {
       effectAt(m,'brass',f.x+.57*Math.cos(angle),f.y+.57*Math.sin(angle),f.side,.26,{angle});
@@ -1396,7 +1397,7 @@ const Combat = (() => {
       if (!m.over) tick(m);
     }
   }
-  return { create, advance, hidden, doorLimit, doorWidth, doorHeight, doorDelay, caneLength, caneWidth, sabotageRadius, visitTicks,
+  return { create, advance, hidden, knifeRootDuration, doorLimit, doorWidth, doorHeight, doorDelay, caneLength, caneWidth, sabotageRadius, visitTicks,
     daggerLocked, lastSwordReach, cleaveDepth, cleaveTravel, knightPrepTicks, stormRadius, noticeColor, skillEnglish, roster, size, radius, mistRadius, step, halfArc, swordWait, parryRadius, guarding, shieldHalfArc, shieldReductionPct, inArc, inLine, facing, direction, podsScheduled };
 })();
 if (typeof module !== 'undefined') module.exports = Combat;
