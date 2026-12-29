@@ -44,7 +44,7 @@ test('Knife at exactly three tiles deals 75 and pins movement for 0.35 seconds',
   assert.equal(t.rooted,0);
   assert.ok(t.x>8);
 });
-test('Dead drop waits one second, places pairs, replaces oldest mine',()=>{
+test('Dead drop waits one second, places one mine and two kits, replaces oldest mine',()=>{
   const {m,f}=setup();
   advance(m,11.3);
   assert.equal(f.radio,1);
@@ -53,12 +53,16 @@ test('Dead drop waits one second, places pairs, replaces oldest mine',()=>{
   advance(m,1-step);
   assert.equal(m.supplies.length,0);
   advance(m,step);
-  assert.deepEqual(m.supplies.map(s=>s.mine),[true,true,false,false]);
+  assert.deepEqual(m.supplies.map(s=>s.mine),[true,false,false]);
   const first=m.supplies[0];
-  advance(m,10.3);
-  place(2);
-  advance(m,1);
-  assert.equal(m.supplies.length,7);
+  for(let n=2;n<=4;n++){
+    advance(m,10.3);
+    assert.deepEqual(f.pending.map(s=>s.mine),[true,false,false]);
+    place(n);
+    advance(m,1);
+    assert.equal(m.supplies.filter(s=>!s.mine).length,2*n);
+  }
+  assert.equal(m.supplies.length,11);
   assert.equal(m.supplies.filter(s=>s.mine).length,3);
   assert.ok(!m.supplies.includes(first));
 });

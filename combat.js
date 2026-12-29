@@ -1165,10 +1165,10 @@ const Combat = (() => {
     f.radio=1;
     f.drop=11.3;
     f.pending=[];
-    for(let i=0;i<4;i++){
+    for(const mine of [true,false,false]){
       let item;
       for (let tries=0;tries<32;tries++) {
-        item={x:.55+Math.random()*8.9,y:.55+Math.random()*8.9,mine:i<2,side:f.side};
+        item={x:.55+Math.random()*8.9,y:.55+Math.random()*8.9,mine,side:f.side};
         if (![...m.supplies,...f.pending].some(s=>distance(s,item)<.85)) break;
       }
       f.pending.push(item);
