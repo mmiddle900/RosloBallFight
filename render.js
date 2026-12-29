@@ -362,7 +362,7 @@ const Arena = (() => {
       Art.greatsword(ctx,.87,-.42,-.17-raise*1.17,2.3);
     } else {
       ctx.scale(flip?-1:1,1);
-      Art.greatsword(ctx,.94,.56,-.91,2.44);
+      Art.greatsword(ctx,1.08,.39,-.91,2.31);
     }
     ctx.restore();
   }

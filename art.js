@@ -165,28 +165,29 @@ const Art = (() => {
   function knight(ctx,time) {
     // Short crest, with the scarf tucked against the ball.
     ctx.save();
-    ctx.translate(.02,-1.21);
+    ctx.translate(.02,-1.06);
     ctx.rotate(.04*Math.sin(time*2.5));
     path(ctx,'M.08 .02Q-.04 -.69 -.84 -.4L-1.26 -.22L-.99 -.19L-1.17 .02Q-.61 -.26 -.13 .12Z','#374667',ink,.055);
     path(ctx,'M0 -.09Q-.31 -.66 -1.05 -.26Q-.3 -.5 0 -.09','#8593b3');
     ctx.restore();
-    path(ctx,'M-.13 -1.19L-.1 -1.38H.13L.19 -1.17Z','#bb965f',ink,.04);
     plainBall(ctx);
-    path(ctx,'M-.97 -.26Q0 .15 .98 -.24L.89 -.51H-.88Z','#b8b7a3');
-    path(ctx,'M-.94 -.45L-.76 -.97L.08 -1.31L.81 -.94L.96 -.44Z','#343d50',ink,.065);
-    path(ctx,'M-.85 -.5L-.71 -.92L.06 -1.23L-.22 -.54Z','#53627a');
-    path(ctx,'M.08 -1.29L.21 -.46H.03Z','#96a3b8');
-    path(ctx,'M-.91 -.57Q0 -.43 .91 -.57L1.18 -.22Q0 -.05 -1.18 -.22Z','#414e63',ink,.065);
-    path(ctx,'M-1.04 -.27Q0 -.15 1.04 -.27',null,'#9cabc0',.048);
-    path(ctx,'M-.94 -.52L-.67 -.96L-.48 -1.02L-.63 -.53Z M.48 -1.03L.7 -.92L.86 -.54L.61 -.51Z','#222b3e');
-    path(ctx,'M-1.01 -.32L.12 -.21L1.04 -.36L.85 -.13L.14 -.04L-.89 -.13Z','#151b28',ink,.035);
-    path(ctx,'M.11 -.64L.32 -.4L.13 -.14L-.09 -.4Z','#9eaabe',ink,.045);
-    path(ctx,'M.12 -.53L.22 -.4L.13 -.27L.02 -.4Z','#b58c50');
-    path(ctx,'M-.88 -.22L-.59 -.16L-.7 .38L-.94 .2Z M.81 -.21L.97 -.24L.91 .17L.78 .31Z','#44516a',ink,.045);
-    path(ctx,'M-.86 -.01L-.83 .17M-.76 .01L-.74 .2M.88 -.04L.86 .13',null,ink,.047);
-    path(ctx,'M-.85 -.04L-1.35 -.54L-1.05 -.49L-1.23 -.8L-.69 -.49Z','#7787a0',ink,.052);
-    oval(ctx,-.83,-.29,.17,.17,'#343d50',ink,.04);
-    path(ctx,'M-.83 -.41L-.73 -.29L-.83 -.17L-.93 -.29Z','#d0ad6d');
+    // One continuous shell wraps the temples. Leave the lower face open.
+    path(ctx,'M-.16 -1.02L-.12 -1.22H.13L.18 -1.02Z','#bb965f',ink,.045);
+    path(ctx,'M-1.035 -.08Q-1.04 -1.08 .04 -1.12Q.99 -1.04 1.035 -.12L.95 .33L.76 .53L.72 .06Q.12 .22 -.58 .06L-.7 .61L-.96 .35Z','#303949',ink,.064);
+    path(ctx,'M-.94 -.25Q-.86 -.95 -.07 -1.04L-.34 -.31Z','#53627a');
+    path(ctx,'M-.82 -.35L-.53 -.87L-.36 -.94L-.54 -.29Z M.52 -.9L.78 -.65L.9 -.29L.66 -.34Z','#222b3e');
+    path(ctx,'M-.1 -1.1Q.13 -.82 .08 -.23L.32 -.21Q.23 -.92 .09 -1.1Z','#78869b',ink,.04);
+    path(ctx,'M-.06 -1.06Q.14 -.75 .14 -.31',null,'#b4c2cd',.035);
+    path(ctx,'M-.89 -.17L.16 -.03L1.02 -.19L.98 .02L.16 .21L-.81 .05Z','#111622',ink,.04);
+    path(ctx,'M-.99 -.36L.16 -.21L1 -.39L1.04 -.15L.16 .045L-.99 -.13Z','#4b586d',ink,.055);
+    path(ctx,'M-.94 -.31L.16 -.16L.98 -.34',null,'#9daec1',.045);
+    path(ctx,'M.15 -.43L.34 -.17L.16 .12L-.05 -.15Z','#929eb0',ink,.043);
+    path(ctx,'M.15 -.31L.24 -.16L.16 .002L.05 -.15Z','#c49451');
+    path(ctx,'M-.98 -.09L-.54 .025L-.61 .65L-.92 .42Z M.76 .03L1.01 -.09L.94 .37L.73 .57Z','#495770',ink,.048);
+    path(ctx,'M-.85 .13L-.8 .36M-.72 .16L-.69 .42M.88 .11L.85 .32',null,ink,.055);
+    path(ctx,'M-.85 .03L-1.32 -.45L-1.06 -.4L-1.19 -.7L-.69 -.4Z','#7787a0',ink,.052);
+    oval(ctx,-.83,-.18,.17,.17,'#343d50',ink,.04);
+    path(ctx,'M-.83 -.3L-.73 -.18L-.83 -.06L-.93 -.18Z','#d0ad6d');
     path(ctx,'M-.76 .59Q-.04 .96 .73 .6L.55 .91Q-.11 1.2 -.69 .87Z','#313d60',ink,.046);
     path(ctx,'M-.62 .73Q-.12 .94 .41 .79Q-.04 1.03 -.62 .73','#7585a5');
   }
@@ -249,9 +250,12 @@ const Art = (() => {
     chevrons(ctx,.33,-.91,.155);
     path(ctx,'M-.96 -.56L-.49 -.69L-.46 -.46L-.96 -.33Z','#34443b',ink,.04);
     path(ctx,'M-.84 -.54L-.81 -.42M-.69 -.58L-.66 -.46',null,'#9cac89',.055);
-    path(ctx,'M-.56 -.51L.94 -.57L1.01 -.34L.88 -.1L.43 -.08L.28 -.21L.09 -.06L-.38 -.1Z','#19232c',ink,.045);
-    path(ctx,'M-.44 -.42L.89 -.48L.8 -.19L.47 -.17L.28 -.31L.05 -.15L-.32 -.19Z','#f69a2d');
-    path(ctx,'M-.24 -.4L-.05 -.41L-.2 -.21H-.34Z M.56 -.44L.7 -.45L.54 -.23L.45 -.24Z','#ffe59b');
+    // The strap passes under the ear cup and the lens sits below the beret.
+    path(ctx,'M-.99 -.15L-.45 -.12V.13L-.98 .15Z','#313d38',ink,.045);
+    path(ctx,'M-.64 -.16Q.15 -.27 .97 -.26L1.01 -.03L.89 .25L.48 .31L.23 .14L.015 .31L-.49 .26Z','#1b2732',ink,.057);
+    path(ctx,'M-.53 -.085Q.13 -.18 .9 -.17L.82 .17L.5 .21L.23 .02L-.012 .21L-.41 .17Z','#f69a2d');
+    path(ctx,'M-.49 -.055L.85 -.14L.84 -.055L-.46 .03Z','#ffbf43');
+    path(ctx,'M-.28 -.08L-.11 -.095L-.27 .14H-.4Z M.57 -.13L.72 -.14L.54 .14L.42 .06Z','#ffecac');
     path(ctx,'M-.94 -.23L-1.19 -1.2',null,ink,.082);
     path(ctx,'M-.94 -.23L-1.19 -1.2',null,'#98a5a3',.032);
     path(ctx,'M-.91 -.13L-.75 -.48',null,'#39453d',.14);
@@ -531,12 +535,12 @@ const Art = (() => {
     if (kind==='commando') {
       ctx.scale(side ? -1 : 1,1);
       ctx.save();
-      ctx.translate(-1.133,.27);
-      ctx.rotate(-2.27+.035*Math.sin(time*2.6));
+      ctx.translate(-1.26,.39);
+      ctx.rotate(-2.13+.035*Math.sin(time*2.6));
       ctx.scale(.82,.82);
       fieldKnife(ctx);
       ctx.restore();
-      ctx.translate(1.03,.455);
+      ctx.translate(1.1,.43);
       ctx.rotate(-.66+.038*Math.sin(time*2.6));
       sidearm(ctx);
     }
@@ -546,7 +550,7 @@ const Art = (() => {
     }
     if (kind === 'lastKnight') {
       ctx.scale(side ? -1 : 1, 1);
-      greatsword(ctx,.94,.56,-.91+.025*Math.sin(time*2),2.44);
+      greatsword(ctx,1.08,.39,-.91+.025*Math.sin(time*2),2.31);
     }
     if (kind === 'samurai') {
       ctx.scale(side ? -1 : 1, 1);
