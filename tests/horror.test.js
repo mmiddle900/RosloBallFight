@@ -58,12 +58,12 @@ test('Wall holds for one second, reads current HP at release and requires a new 
 });
 test('Wall damage also benefits from Fear and a corner triggers only once',()=>{
   const {m,h,t}=setup(3);advance(m,1.1);assert.equal(t.eyes.length,2);
-  h.hp=1000;t.x=.5;t.y=.5;t.hp=1000;
+  h.hp=1000;t.x=.5;t.y=.5;t.maxHp=2000;t.hp=1000;
   advance(m,1+step);assert.equal(t.hp,880);
 });
 test('Change catches an enemy already at the wall before it moves away',()=>{
   const {m,h,t}=setup(.5);
-  h.hp=999;t.hp=1000;t.slowPct=0;
+  h.hp=999;t.maxHp=2000;t.hp=1000;t.slowPct=0;
   advance(m,step);assert.equal(t.x,.5);assert.ok(t.claw);
   advance(m,1);assert.equal(t.claw,null);
   advance(m,step);assert.ok(t.x>.5);
@@ -99,27 +99,27 @@ test('Ready attacks, a flying shot and medkit wait for release',()=>{
   assert.equal(m.projectiles.length,1);assert.equal(m.projectiles[0].x,5);
   advance(m,step*2);assert.ok(t.training>0);assert.ok(t.operation<12);
 });
-test('At exactly ten percent the grab executes immediately, bypassing mitigation',()=>{
+test('At exactly 17.5 percent the grab executes immediately, bypassing mitigation',()=>{
   for(const kind of ['commando','nuclearPlanner','lastKnight']){
     const {m,t}=grab(kind);
-    t.hp=t.maxHp*.1;
+    t.hp=t.maxHp*.175;
     advance(m,step);
     assert.equal(t.hp,0);assert.ok(m.over);assert.equal(t.claw,null);
     const fx=m.fx.find(e=>e.type==='crushSpray');
-    assert.equal(fx.amount,t.maxHp*.1);
+    assert.equal(fx.amount,t.maxHp*.175);
     advance(m,1);assert.ok(!m.fx.some(e=>e.type==='crushSpray'));
   }
 });
-test('Above ten percent a normal crush sprays only the HP actually lost',()=>{
-  const {m,t}=grab('nuclearPlanner',201);
+test('Above 17.5 percent a normal crush sprays only the HP actually lost',()=>{
+  const {m,t}=grab('nuclearPlanner',351);
   advance(m,step);assert.ok(t.claw);
   advance(m,1);
   const fx=m.fx.find(e=>e.type==='crushSpray');
-  assert.ok(t.hp>0);assert.equal(fx.amount,201-t.hp);
+  assert.ok(t.hp>0);assert.equal(fx.amount,351-t.hp);
   assert.ok(!fx.execute);
 });
-test('Falling to ten percent during the hold executes immediately',()=>{
-  const {m,h,t}=grab('commando',240);
+test('Falling to 17.5 percent during the hold executes immediately',()=>{
+  const {m,h,t}=grab('commando',400);
   h.blackoutHitAt=.5;
   advance(m,.5);
   assert.equal(t.hp,0);assert.ok(m.over);

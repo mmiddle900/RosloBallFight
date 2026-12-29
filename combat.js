@@ -5,6 +5,7 @@ const Combat = (() => {
   const mistRadius = 1;
   const speed = 8;
   const step = 1 / 120;
+  const clawExecutionRatio = .175;
   const bundleCooldown = 35;
   const knifeRootDuration = .35;
   const lastSwordReach = 5;
@@ -226,7 +227,7 @@ const Combat = (() => {
     // Normal basic attacks do not pause the simulation; only heavy hits use hitstop.
     m.stop = Math.max(m.stop, heavy ? 0.12 : 0);
     m.shake = Math.max(m.shake, heavy ? 0.26 : light ? .022 : 0.16);
-    if(target.claw && target.hp<=target.maxHp*.1) crush(m,target,true);
+    if(target.claw && target.hp<=target.maxHp*clawExecutionRatio) crush(m,target,true);
     return !counter;
   }
   const bounceSpread = Math.PI / 6;
@@ -1301,7 +1302,7 @@ const Combat = (() => {
       const angle=gap===t.x ? 0 : gap===t.y ? Math.PI/2 : gap===size-t.x ? Math.PI : -Math.PI/2;
       t.claw={at:m.time,angle};
       sound(m,'block',t);
-      if(t.hp<=t.maxHp*.1) crush(m,t,true);
+      if(t.hp<=t.maxHp*clawExecutionRatio) crush(m,t,true);
     }
   }
   function skills(m, f) {
