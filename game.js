@@ -167,7 +167,7 @@
       else if (f.kind === 'majorJoe' && match.time - f.thrownAt < .76) skill = '수류탄';
       else if (f.attack) skill = f.attack.type==='thrust' ? '찌르기' : '베기';
       const slow = f.slowTicks ? '감속 '+f.slowPct+'% '+(Math.ceil(f.slowTicks*Combat.step*10)/10).toFixed(1)+'초' : '';
-      const line = [skill, f.claw?'벽 고정':'',f.eyes.length?'공포 '+f.eyes.length+'/10':'', f.bleed ? '출혈 '+f.bleed : '', slow].filter(Boolean).join(' · ');
+      const line = [f.claw?'':skill, f.claw?'손아귀 · 공격 및 쿨타임 정지':'',f.eyes.length?'공포 '+f.eyes.length+'/10':'', f.bleed ? '출혈 '+f.bleed : '', slow].filter(Boolean).join(' · ');
       const action = panel.querySelector('.action');
       if (action.textContent !== line) action.textContent = line;
     }

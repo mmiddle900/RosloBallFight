@@ -129,7 +129,7 @@ const Combat = (() => {
     const offset = angle - target.shield.angle;
     return Math.cos(offset) >= Math.cos(shieldHalfArc) - 1e-9 ? offset : null;
   }
-  const guarding = f => f.windup?.left > 0;
+  const guarding = f => !f.claw && f.windup?.left > 0;
   function consumeSword(f) {
     f.windup = null;
     f.metal = swordCooldown * (f.shield ? shieldTimeScale : 1);
@@ -167,7 +167,7 @@ const Combat = (() => {
         shield.impact = offset;
       }
     }
-    if (target.kind==='nuclearPlanner' && group!=='manhattan') {
+    if (target.kind==='nuclearPlanner' && group!=='manhattan' && group!=='execution') {
       // Apply to each hit, including small DoT ticks, without rounding to whole HP.
       amount=amount*80/100;
       if (!target.hazmatShown) {
@@ -175,7 +175,7 @@ const Combat = (() => {
         notifySkill(m,target,'방호복');
       }
     }
-    amount*=1+target.eyes.length*.1;
+    if(group!=='execution') amount*=1+target.eyes.length*.1;
     target.hp = Math.max(0, target.hp - amount);
     change(m,target);
     // Keep each hit independent, but combine overlapping numbers from the same volley.
@@ -193,7 +193,7 @@ const Combat = (() => {
       }
     }
     target.flash = Math.max(target.flash, light ? .038 : .12);
-    const blackHit=group==='blackout' || group==='crush';
+    const blackHit=group==='blackout' || group==='crush' || group==='execution';
     if (source && !blackHit) {
       const positionAngle = Math.random() * Math.PI * 2;
       const positionRadius = Math.sqrt(Math.random()) * .48;
@@ -226,6 +226,7 @@ const Combat = (() => {
     // Normal basic attacks do not pause the simulation; only heavy hits use hitstop.
     m.stop = Math.max(m.stop, heavy ? 0.12 : 0);
     m.shake = Math.max(m.shake, heavy ? 0.26 : light ? .022 : 0.16);
+    if(target.claw && target.hp<=target.maxHp*.1) crush(m,target,true);
     return !counter;
   }
   const bounceSpread = Math.PI / 6;
@@ -453,6 +454,7 @@ const Combat = (() => {
   }
   function updateFallout(m) {
     for (const z of m.zones) {
+      if (z.owner.claw) continue;
       if (++z.ticks % z.interval !== 0) continue;
       for (const t of m.fighters) {
         if (!t.hp || t.team===z.owner.team || distance(t,z)>z.radius) continue;
@@ -826,6 +828,7 @@ const Combat = (() => {
   function updateProjectiles(m) {
     for (let i = m.projectiles.length - 1; i >= 0; i--) {
       const p = m.projectiles[i];
+      if (m.fighters[p.side]?.claw) continue;
       if (p.type==='dagger' || p.type==='crescent') {
         if (bloodFlight(m,p)) m.projectiles.splice(i,1);
         continue;
@@ -911,7 +914,7 @@ const Combat = (() => {
       }
     }
     for (const f of m.fighters) {
-      if (f.charge?.phase !== 'dash') continue;
+      if (f.claw || f.charge?.phase !== 'dash') continue;
       if (f.kind === 'robot333') {
         const target = m.fighters[1-f.side];
         metalStrike(m, f, target);
@@ -1185,6 +1188,7 @@ const Combat = (() => {
   function supplies(m) {
     for(let i=m.supplies.length-1;i>=0;i--){
       const item=m.supplies[i], owner=m.fighters[item.side];
+      if(owner.claw) continue;
       if(item.mine){
         if(!m.fighters.some(t=>foe(owner,t) && distance(t,item)<=radius+.3)) continue;
         effect(m,'explosion',item,.62,{radius:2,mine:true});
@@ -1193,7 +1197,7 @@ const Combat = (() => {
         for(const t of m.fighters) if(foe(owner,t) && distance(t,item)<=2) damage(m,t,200,item);
       } else {
         const taker=m.fighters.find(t=>t.kind==='commando' && t.hp && !t.inbound && distance(t,item)<=radius+.32);
-        if(!taker) continue;
+        if(!taker || taker.claw) continue;
         taker.operation*=.75;
         effect(m,'kitPickup',taker,.65);
         sound(m,'block',taker);
@@ -1242,7 +1246,7 @@ const Combat = (() => {
   }
   function fearContact(m,f) {
     const t=m.fighters[1-f.side];
-    if (f.fearCd || t.eyes.length>=10 || !foe(f,t) || distance(f,t)>2*radius+1e-9) return;
+    if (f.claw || f.fearCd || t.eyes.length>=10 || !foe(f,t) || distance(f,t)>2*radius+1e-9) return;
     // Keep the placement for the lifetime of the stack, even when the body turns.
     let eye, best=-1;
     for(let i=0;i<32;i++){
@@ -1270,21 +1274,23 @@ const Combat = (() => {
   }
   function horrorHits(m,f) {
     const t=m.fighters[1-f.side];
-    if (m.time+1e-9>=f.blackoutHitAt) {
+    if (!f.claw && m.time+1e-9>=f.blackoutHitAt) {
       f.blackoutHitAt=Infinity;
       damage(m,t,50+t.hp*.05,null,'blackout');
       sound(m,'thrust',f);
     }
     if(!f.changed) return;
-    if(t.claw) {
-      if(m.time-t.claw.at>=1-1e-9) {
-        t.claw=null;
-        damage(m,t,t.hp*.1,null,'crush');
-        sound(m,'bayonetHit',f);
-      }
-      return;
-    }
-    wallCatch(m,t);
+    if (!f.claw) wallCatch(m,t);
+  }
+  function crush(m,t,execute=false) {
+    const {angle}=t.claw;
+    t.claw=null;
+    const before=t.hp;
+    if(before) damage(m,t,execute ? before : before*.1,null,execute?'execution':'crush');
+    const amount=before-t.hp;
+    if(amount>0) effect(m,'crushSpray',t,.61,{angle,amount,execute});
+    if(execute) t.executed=true;
+    sound(m,'bayonetHit',t);
   }
   function wallCatch(m,t) {
     if(t.claw) return;
@@ -1295,6 +1301,7 @@ const Combat = (() => {
       const angle=gap===t.x ? 0 : gap===t.y ? Math.PI/2 : gap===size-t.x ? Math.PI : -Math.PI/2;
       t.claw={at:m.time,angle};
       sound(m,'block',t);
+      if(t.hp<=t.maxHp*.1) crush(m,t,true);
     }
   }
   function skills(m, f) {
@@ -1341,23 +1348,38 @@ const Combat = (() => {
   }
   function tick(m) {
     m.time += step;
+    // Resolve existing wall contact before charging any ability.
+    for (const f of m.fighters) if(f.kind==='horrorMan') change(m,f);
+    for (const f of m.fighters) if(f.changed && !f.claw) wallCatch(m,m.fighters[1-f.side]);
+    if(m.fighters.some(f=>f.executed)){ m.over=true; return; }
     for (const f of m.fighters) {
-      if (f.kind==='horrorMan') horrorClock(m,f);
-      if (f.kind==='commando') commandoClock(m,f);
-      if (f.kind==='doorMan') doorClock(f);
-      if (f.kind==='lastKnight') {
-        for (const key of ['lastSword','dagger','storm']) f[key]=f[key]<=step+1e-9 ? 0 : f[key]-step;
-      }
-      if (f.kind==='nuclearPlanner') plannerClock(m,f);
-      if (f.kind === 'robot333') {
-        for (const key of ['metal','pods','shieldIn']) {
-          f[key] = f[key] <= step + 1e-9 ? 0 : f[key] - step;
+      if(f.claw) {
+        // Keep absolute deadlines in sync with the paused countdowns.
+        if(f.blackoutHitAt<Infinity){ f.darkAt+=step; f.blackoutHitAt+=step; }
+        for(const d of f.doors || []) {
+          if(d.reopenAt>m.time-step) d.reopenAt+=step;
+          if(m.time-step-d.placed<doorDelay) d.placed+=step;
         }
-        if (f.windup) f.windup.left = f.windup.left <= step+1e-9 ? 0 : f.windup.left-step;
-        // Activate before contact, projectile or combo damage, even while stunned.
-        if (!f.shieldIn && !f.shield) activateShield(m,f);
+      } else {
+        for(const key of ['slash','mist','thrust','rifle','grenade','bundle','bayonet'])
+          f[key]=f[key]<=step+1e-9 ? 0 : f[key]-step;
+        if (f.kind==='horrorMan') horrorClock(m,f);
+        if (f.kind==='commando') commandoClock(m,f);
+        if (f.kind==='doorMan') doorClock(f);
+        if (f.kind==='lastKnight') {
+          for (const key of ['lastSword','dagger','storm']) f[key]=f[key]<=step+1e-9 ? 0 : f[key]-step;
+        }
+        if (f.kind==='nuclearPlanner') plannerClock(m,f);
+        if (f.kind === 'robot333') {
+          for (const key of ['metal','pods','shieldIn']) {
+            f[key] = f[key] <= step + 1e-9 ? 0 : f[key] - step;
+          }
+          if (f.windup) f.windup.left = f.windup.left <= step+1e-9 ? 0 : f.windup.left-step;
+          // Activate before contact, projectile or combo damage, even while stunned.
+          if (!f.shieldIn && !f.shield) activateShield(m,f);
+        }
       }
-      for (const key of ['slash', 'mist', 'thrust', 'smoke', 'flash', 'rifle', 'grenade', 'bundle', 'bayonet', 'stun', 'pin', 'rooted']) {
+      for (const key of ['smoke', 'flash', 'stun', 'pin', 'rooted']) {
         f[key] = f[key] <= step + 1e-9 ? 0 : f[key] - step;
       }
       for (const wound of f.wounds) wound.age += step;
@@ -1368,6 +1390,7 @@ const Combat = (() => {
           damage(m, f, f.bleed * bleedDamagePerStack, null);
         }
       }
+      if (f.claw || f.executed) continue;
       if (f.attack && (f.attack.age += step) >= f.attack.duration) f.attack = null;
       if (f.stun === 0 && f.dx === 0 && f.dy === 0) Object.assign(f, unit(Math.random() * 2 * Math.PI));
       if (f.kind === 'majorJoe' && f.charge?.phase === 'prepare') {
@@ -1390,14 +1413,14 @@ const Combat = (() => {
       }
     }
     for (const f of m.fighters) {
-      if (f.kind==='robot333') swordTiming(m,f,m.fighters[1-f.side]);
+      if (!f.claw && f.kind==='robot333') swordTiming(m,f,m.fighters[1-f.side]);
     }
     if (!m.combo) {
       const before = m.fighters.some(f => f.charge?.phase === 'dash')
         ? m.fighters.map(f => ({ x:f.x, y:f.y })) : null;
       for(const f of m.fighters) if(f.kind==='horrorMan') {
         fearContact(m,f);
-        if(f.changed) wallCatch(m,m.fighters[1-f.side]);
+
       }
       for (const f of m.fighters) move(m, f);
       for (const f of m.fighters) {
@@ -1405,6 +1428,8 @@ const Combat = (() => {
         if (f.shield) faceShield(f,opponent);
         if (guarding(f) && !hidden(opponent)) f.windup.angle = direction(f,opponent);
       }
+      for(const f of m.fighters) if(f.changed && !f.claw) wallCatch(m,m.fighters[1-f.side]);
+      if(m.fighters.some(f=>f.executed)){ m.over=true; return; }
       if (before) resolveDash(m, before);
       for(const f of m.fighters) if(f.kind==='horrorMan') fearContact(m,f);
       resolveContact(m);
@@ -1420,10 +1445,11 @@ const Combat = (() => {
       effect(m,'impact',f,.28);
     }
     for(const f of m.fighters) if(f.kind==='horrorMan') horrorHits(m,f);
+    if(m.fighters.some(f=>f.executed)){ m.over=true; return; }
     if (m.supplies.length) supplies(m);
     updateFallout(m);
     // Establish both players' guards before any projectile can hit on the cast tick.
-    if (!m.combo) for (const f of m.fighters) if (f.kind==='lastKnight') beginStorm(m,f);
+    if (!m.combo) for (const f of m.fighters) if (!f.claw && f.kind==='lastKnight') beginStorm(m,f);
     updateProjectiles(m);
     if (m.combo) flurry(m);
     // Resolve both attacks in the same tick before checking for a draw.
@@ -1434,6 +1460,7 @@ const Combat = (() => {
       // Both knights pay for simultaneous swings based on pre-swing health.
       for (const f of order) if (f.kind==='lastKnight') f.castHp=f.hp;
       for (const f of order) {
+        if(f.claw || f.executed) continue;
         skills(m, f);
         if (f.kind === 'majorJoe' && !f.push?.ticks && !f.stun && !f.charge && f.dashEnded !== m.time && f.rifle <= 0) {
           shoot(m, f);
@@ -1457,10 +1484,11 @@ const Combat = (() => {
         f.charge=null;
         if (f.knight) f.knight=null;
       }
-      if (f.fission>=100 && !f.detonated) manhattan(m,f);
+      if (!f.claw && !f.executed && f.fission>=100 && !f.detonated) manhattan(m,f);
       // All hits on this tick share the parry, spending one attack.
       if (f.parry?.time === m.time) consumeSword(f);
     }
+    for(const f of m.fighters) if(f.claw && m.time-f.claw.at>=1-1e-9) crush(m,f);
     m.over = m.fighters.some(f => f.hp <= 0);
   }
   function advance(m, dt) {

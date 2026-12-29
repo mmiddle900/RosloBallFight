@@ -491,6 +491,40 @@ const Arena = (() => {
       ctx.restore();
     }
   }
+  function crushSpray(e) {
+    const p=e.age/e.life;
+    const strength=Math.min(1,e.amount/400);
+    const count=Math.round(6+strength*35);
+    ctx.save();
+    ctx.translate(e.x,e.y);
+    ctx.rotate(e.angle);
+    ctx.translate(-.38,0);
+    if(e.execute && p<.32){
+      ctx.save();
+      ctx.globalAlpha=1-p/.32;
+      ctx.scale(1-p*2.6,1);
+      path(ctx,'M-.14 -.8Q.55 -1 .84 -.4L.25 -.55L.7 -.26L.25 -.31L.76 .04L.2 -.03L.71 .32L.24 .2Q.64 .67 -.14 .73Z','#000');
+      ctx.restore();
+    }
+    // Stable trajectories, aimed away from the wall. No per-frame random jitter.
+    for(let i=0;i<count;i++){
+      const u=(i*.618034+.13)%1,v=(i*.38197+i*i*.037)%1;
+      const t=limit((p-.07*v)/(.66+.26*u),0,1);
+      if(t<=0 || t>=1) continue;
+      const a=(u-.5)*2.72;
+      const travel=(.54+1.96*strength)*(.43+.68*v)*t*(2-t);
+      ctx.save();
+      ctx.translate(Math.cos(a)*travel,Math.sin(a)*travel+.32*Math.sin(i*5));
+      ctx.rotate(-e.angle);
+      ctx.translate(0,.5*t*t);
+      ctx.rotate(a+e.angle);
+      ctx.globalAlpha=1-t*t;
+      const r=(.018+.046*v+.027*strength)*(1-.6*t);
+      oval(ctx,0,0,r*(3.3-2.25*t),r,i%3?'#f52641':'#980c28');
+      ctx.restore();
+    }
+    ctx.restore();
+  }
   function pressure(f,time) {
     const p=limit(time-f.claw.at,0,1);
     return (.22+.04*f.eyes.length)*Math.min(1,p*5)*(.55+.45*p*p);
@@ -1176,6 +1210,7 @@ const Arena = (() => {
     }
     for(const f of m.fighters) character(f,m);
     for(const f of m.fighters) if(f.claw && f.hp) wallHand(f,m.time);
+    for(const e of m.fx) if(e.type==='crushSpray') crushSpray(e);
     for(const e of m.fx) if (e.type==='caneSwing') effect(e);
     for(const e of m.fx) if(['impact','cut','brass','spark','stormBlock','waveAfterimage','bayonetHit','parry','manhattan'].includes(e.type)) effect(e);
     for(const f of m.fighters) {

@@ -50,7 +50,7 @@ test('Wall holds for one second, reads current HP at release and requires a new 
   h.hp=950;t.slowPct=0;
   advance(m,step);assert.ok(t.claw);assert.equal(t.x,9.5);
   advance(m,1-step);assert.equal(t.x,9.5);assert.equal(t.hp,t.maxHp);
-  t.hp=800;t.slowPct=100;
+  t.maxHp=2000;t.hp=800;t.slowPct=100;
   advance(m,step);assert.equal(t.hp,720);assert.equal(t.claw,null);
   advance(m,1.1);assert.equal(t.hp,720);
   t.x=7;advance(m,step);t.y=.5;advance(m,step);assert.ok(t.claw);
@@ -67,4 +67,60 @@ test('Change catches an enemy already at the wall before it moves away',()=>{
   advance(m,step);assert.equal(t.x,.5);assert.ok(t.claw);
   advance(m,1);assert.equal(t.claw,null);
   advance(m,step);assert.ok(t.x>.5);
+});
+function grab(kind,hp=1500){
+  const m=create('horrorMan',kind),[h,t]=m.fighters;
+  Object.assign(h,{hp:900,blackout:60});
+  Object.assign(t,{x:9.5,y:5,dx:-1,dy:0,hp,inbound:false});
+  return {m,h,t};
+}
+test('Claw suspends all fighters’ cooldowns for the hold',()=>{
+  for(const [kind,keys] of Object.entries({
+    commando:['training','drop','operation'],majorJoe:['rifle','grenade','bundle','bayonet'],
+    robot333:['metal','pods','shieldIn'],lastKnight:['lastSword','storm','dagger'],
+    doorMan:['cane','door','sabotage'],samurai:['slash','mist','thrust'],
+    nuclearPlanner:['ground','littleBoy','smr'],horrorMan:['blackout','fearCd']
+  })){
+    const {m,h,t}=grab(kind);
+    for(const key of keys)t[key]=2;
+    advance(m,1);
+    assert.ok(t.claw,kind);assert.equal(h.hp,900);
+    for(const key of keys)assert.equal(t[key],2,kind+' '+key);
+    advance(m,step);assert.equal(t.claw,null);
+    advance(m,step);assert.ok(t[keys[0]]<2,kind);
+  }
+});
+test('Ready attacks, a flying shot and medkit wait for release',()=>{
+  const {m,h,t}=grab('commando');
+  t.training=0;t.operation=16;
+  m.supplies.push({side:1,x:t.x,y:t.y,mine:false});
+  m.projectiles.push({side:1,type:'bullet',x:5,y:5,vx:-20,vy:0,life:1,angle:Math.PI,damage:35,origin:{x:5,y:5}});
+  advance(m,1);assert.equal(h.hp,900);assert.equal(t.operation,16);
+  assert.equal(m.projectiles.length,1);assert.equal(m.projectiles[0].x,5);
+  advance(m,step*2);assert.ok(t.training>0);assert.ok(t.operation<12);
+});
+test('At exactly ten percent the grab executes immediately, bypassing mitigation',()=>{
+  for(const kind of ['commando','nuclearPlanner','lastKnight']){
+    const {m,t}=grab(kind);
+    t.hp=t.maxHp*.1;
+    advance(m,step);
+    assert.equal(t.hp,0);assert.ok(m.over);assert.equal(t.claw,null);
+    const fx=m.fx.find(e=>e.type==='crushSpray');
+    assert.equal(fx.amount,t.maxHp*.1);
+    advance(m,1);assert.ok(!m.fx.some(e=>e.type==='crushSpray'));
+  }
+});
+test('Above ten percent a normal crush sprays only the HP actually lost',()=>{
+  const {m,t}=grab('nuclearPlanner',201);
+  advance(m,step);assert.ok(t.claw);
+  advance(m,1);
+  const fx=m.fx.find(e=>e.type==='crushSpray');
+  assert.ok(t.hp>0);assert.equal(fx.amount,201-t.hp);
+  assert.ok(!fx.execute);
+});
+test('Falling to ten percent during the hold executes immediately',()=>{
+  const {m,h,t}=grab('commando',240);
+  h.blackoutHitAt=.5;
+  advance(m,.5);
+  assert.equal(t.hp,0);assert.ok(m.over);
 });
