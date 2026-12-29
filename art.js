@@ -171,15 +171,6 @@ const Art = (() => {
     steel.addColorStop(.69,'#101521');
     steel.addColorStop(1,'#363f4f');
     const brass='#947956',highlight='#d6bf93';
-    // Split scarf and swept plume move independently about their fastenings.
-    ctx.save();
-    ctx.translate(-.63,.52);
-    ctx.rotate(.058*Math.sin(time*3+1));
-    path(ctx,'M.51 .33Q-.49 .54 -1.02 .29L-1.54 .19L-1.15 .04L-1.57 -.28Q-1.05 -.09 -.73 -.22Q-.43 -.36 .2 -.34Z',t.low,t.mid,.032);
-    path(ctx,'M.1 .01Q-.41 -.27 -.84 -.09Q-1.05 -.01 -1.4 -.18L-.99 .13L-1.25 .17Q-.57 .43 .1 .01',t.main);
-    path(ctx,'M-.1 .04Q-.45 -.16 -.97 -.01Q-.46 -.04 -.1 .15Z',t.light);
-    path(ctx,'M-1.21 .17Q-.62 .29 -.12 .02Q-.62 .46 -1.21 .17',t.mid);
-    ctx.restore();
     ctx.save();
     ctx.translate(-.15,-.91);
     ctx.rotate(.032*Math.sin(time*2.5));
