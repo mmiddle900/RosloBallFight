@@ -427,25 +427,27 @@ const Art = (() => {
     ctx.restore();
   }
   function windSpirit(ctx,time) {
+    // The hood, scarf and porcelain face all stay inside the ball silhouette.
+    const breath=Math.sin(time*3.2);
+    const shade=ctx.createLinearGradient(-.3,-1,.4,.94);
+    shade.addColorStop(0,'#505d7b');shade.addColorStop(.4,'#232a42');shade.addColorStop(1,'#0a0d1c');
+    oval(ctx,0,0,1,1,shade,'#96abc7',.045);
+    path(ctx,'M-.96 .02Q-.82 -.87 .11 -.96Q-.51 -.74 -.68 -.29L-.43 -.49Q-.83 .07 -.67 .53Z','#697996');
+    path(ctx,'M-.76 .24C-.64 -.53 -.06 -.93 .47 -.7Q.98 -.47 .94 .16Q.73 .92 -.03 .82Q-.55 .68 -.76 .24Z','#090d1d','#3d4965',.04);
     ctx.save();
-    ctx.translate(0,.045*Math.sin(time*4));
-    // A windswept ink hood with a porcelain crescent mask.
-    for(let i=0;i<3;i++) {
-      ctx.save();
-      ctx.translate(-.37,i*.39-.52);
-      ctx.rotate(.15*Math.sin(time*5+i*2)+.24-i*.3);
-      ctx.scale(1-.12*i,1);
-      path(ctx,'M0 -.21Q-.64 -.36 -1.02 -.17Q-1.4 .02 -1.92 -.29Q-1.3 .44 -.84 .24L0 .38Z','#161727','#8792ac',.036);
-      path(ctx,'M-.2 -.04Q-.6 -.2 -1.41 .03Q-.83 -.04 -.3 .13Z','#48526e');
-      ctx.restore();
-    }
-    oval(ctx,0,0,1,1,'#10121f','#b3bed8',.052);
-    path(ctx,'M-.94 .14Q-.76 -1.12 .46 -.82Q-.43 -.71 -.94 .14M-.85 .5Q-.29 1.04 .64 .6Q-.14 1.31 -.85 .5','#47506a');
-    path(ctx,'M-.54 -.03Q-.38 -.62 .28 -.58Q.92 -.61 .91 -.12Q.82 .42 .26 .73Q-.35 .42 -.54 -.03Z','#edf2ed','#080a16',.045);
-    path(ctx,'M-.45 -.21Q-.24 -.04 .14 .01Q-.03 .33 -.45 -.21M.84 -.28Q.72 .1 .41 .05Q.73 -.13 .84 -.28M.15 .09L.19 .48L.06 .17Z','#090a16');
-    path(ctx,'M-.91 -.17Q-.56 -1.01 .48 -.8Q.19 -.75 .02 -.53Q.26 -.58 .52 -.52Q-.1 -.35 -.35 .02L-.32 -.22L-.68 .27Z','#23283e');
-    path(ctx,'M-.82 .39Q-.23 .98 .94 .32Q.26 1.36 -.82 .39','#7787a7');
+    ctx.translate(.127,-.045+.026*breath);ctx.rotate(.035*breath);
+    const porcelain=ctx.createLinearGradient(-.6,-.42,.4,.58);
+    porcelain.addColorStop(0,'#96abc5');porcelain.addColorStop(.4,'#fbfff9');porcelain.addColorStop(.8,'#e5edf3');porcelain.addColorStop(1,'#a4b6cf');
+    path(ctx,'M-.723 -.28Q-.43 -.64 -.08 -.51L.04 -.42Q.35 -.69 .68 -.39Q.82 .11 .42 .52L.08 .78Q-.14 .75 -.49 .44Q-.74 .19 -.723 -.28Z',porcelain,'#050915',.054);
+    path(ctx,'M-.7 -.25Q-.45 .27 -.04 .56L.08 .70Q-.48 .49 -.63 .15Z','#9eafc6');
+    path(ctx,'M-.625 -.195Q-.27 -.073 -.039 .031Q-.33 .286 -.625 -.195M.655 -.23Q.46 .236 .195 .019Q.406 -.075 .655 -.23Z','#0a1021');
+    path(ctx,'M-.44 -.043L-.14 .034Q-.28 .12 -.44 -.043M.562 -.084L.277 .026Q.412 .103 .562 -.084Z','#50ded9');
+    path(ctx,'M-.478 .122L-.25 .246L-.32 .37ZM.523 .12L.366 .38L.325 .24ZM.062 .166L.147 .312L.081 .546L-.014 .318Z','#25304b');
+    path(ctx,'M.048 -.39L.14 -.244L.056 -.099L-.039 -.23Z','#11929e');
     ctx.restore();
+    path(ctx,'M-.95 .18Q-.32 .83 .73 .54Q.35 1.07 -.31 .91Q-.79 .74 -.95 .18Z','#293651','#0a0c1b',.04);
+    path(ctx,'M-.85 .358Q-.01 .91 .73 .54Q.18 1.004 -.641 .654Z','#516281');
+    path(ctx,'M-.69 .581Q-.08 .857 .55 .686Q.014 1.036 -.69 .581','#94dcd9');
   }
   function horror(ctx,opening) {
     if(opening) {

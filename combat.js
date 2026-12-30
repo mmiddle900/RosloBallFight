@@ -71,7 +71,7 @@ const Combat = (() => {
       slowPct: 0, slowTicks: 0,
       slash: 3, mist: 10, thrust: 8, smoke: 0, used: false,
       rooted:0, eyes:[], claw:null, wallHeld:false,
-      ...(kind==='gww' && {points:[],onWall:false,portraits:0}),
+      ...(kind==='gww' && {points:[],onWall:false,portraits:0,windTime:0}),
       ...(kind==='horrorMan' && {blackout:5,blackoutHitAt:Infinity,darkAt:-100,fearCd:0,changed:false,changeAt:-100}),
       ...(kind==='commando' && {x:5,y:5,inbound:true,training:6,drop:11.3,operation:60,radio:0,burst:0}),
       ...(kind==='doorMan' && {cane:5, door:doorDelay, sabotage:15, doors:[], inside:null, exitAt:-1}),
@@ -834,7 +834,9 @@ const Combat = (() => {
     const contact=Math.min(f.x,f.y,size-f.x,size-f.y)<=radius+1e-9;
     if(contact && !f.onWall && !f.claw) {
       if(f.points.length===4) f.points.length=0;
-      f.points.push({x:f.x,y:f.y,spent:false});
+      const gap=Math.min(f.x,f.y,size-f.x,size-f.y);
+      const normal=gap===f.x ? 0 : gap===f.y ? Math.PI/2 : gap===size-f.x ? Math.PI : -Math.PI/2;
+      f.points.push({x:f.x,y:f.y,spent:false,at:f.windTime,normal});
     }
     f.onWall=contact;
   }
@@ -849,6 +851,9 @@ const Combat = (() => {
       const u=Math.max(0,Math.min(1,((t.x-a.x)*dx+(t.y-a.y)*dy)/(dx*dx+dy*dy || 1)));
       if(Math.hypot(t.x-a.x-u*dx,t.y-a.y-u*dy)>radius+1e-9) continue;
       b.spent=true;
+      b.cutAt=f.windTime;
+      b.cut=u;
+      effect(m,'threadCut',t,.31,{angle:Math.atan2(dy,dx)});
       damage(m,t,25+f.hp*.12,f,'blackSmoke');
       effect(m,'cloud',t,.35);
       sound(m,'cut',f);
@@ -865,6 +870,8 @@ const Combat = (() => {
     const p={type:mist?'blackMist':'portrait',side:f.side,caster:f,model:t.kind,
       x,y,angle,r,age:0,speed,vx:speed*Math.cos(angle),vy:speed*Math.sin(angle),
       damage:mist ? f.hp*.15 : 150,bounces:0,nextHit:0};
+    // Keep animation state independent of f.attack, which would stop movement.
+    f[mist?'mistPose':'mirrorPose']={at:f.windTime,angle};
     m.projectiles.push(p);
     sound(m,mist?'mist':'thrust',f);
     notifySkill(m,f,mist?'검은 안개':'자화상');
@@ -902,11 +909,19 @@ const Combat = (() => {
     const t=m.fighters[1-p.side];
     if(t.hp && !hidden(t) && p.age+1e-9>=p.nextHit && distance(t,p)<=radius+p.r+1e-9) {
       damage(m,t,p.damage,p,p.type);
+      effect(m,mist?'mistContact':'mirrorBreak',t,.34,{angle:p.angle,model:p.model});
       if(!mist) return true;
       p.nextHit=p.age+1;
     }
     if(Math.min(tx,ty)>step+1e-9) return false;
+    if(mist) {
+      const normal=tx<=ty ? (p.vx>0?Math.PI:0) : (p.vy>0?-Math.PI/2:Math.PI/2);
+      effectAt(m,'mistBounce',p.x-p.r*Math.cos(normal),p.y-p.r*Math.sin(normal),p.side,.28,{angle:normal});
+      p.rebound={age:p.age,normal};
+    }
     if(!mist || ++p.bounces===3) {
+      if(mist) effect(m,'mistDissolve',p,.36);
+      else effect(m,'mirrorBreak',p,.25,{angle:p.angle,model:p.model});
       effect(m,'cloud',p,.37);
       return true;
     }
@@ -1469,6 +1484,7 @@ const Combat = (() => {
       } else {
         for(const key of ['slash','mist','thrust','rifle','grenade','bundle','bayonet'])
           f[key]=f[key]<=step+1e-9 ? 0 : f[key]-step;
+        if (f.kind==='gww') f.windTime+=step;
         if (f.kind==='horrorMan') horrorClock(m,f);
         if (f.kind==='commando') commandoClock(m,f);
         if (f.kind==='doorMan') doorClock(f);
