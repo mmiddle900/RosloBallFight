@@ -37,6 +37,7 @@ const Combat = (() => {
   const rangeLife = 0.34;
   const bleedDamagePerStack = 1;
   const skillEnglish = {
+    '검은 안개':'Black mist', '자화상':'Self portrait',
     '암전':'Blackout', '공포':'Fear', '변신':'Change',
     '작전':'Operation', '코만도 훈련':'Commando training', '데드 드롭':'Dead drop', '작전 개시':'Start operation',
     '지팡이':'Cane', '문':'Door', '문의 공작':"Door's Sabotage",
@@ -55,6 +56,7 @@ const Combat = (() => {
     robot333: { name: 'Robot - 333', hp: 2250 },
     lastKnight: { name:'Last Knight', hp:1750 },
     doorMan: { name:'Door Man', hp:2000 },
+    gww: { name:'G.W.W', fullName:'Go away with the wind', hp:2000 },
     horrorMan: { name:'Horror Man', hp:2000 },
     commando: { name:'Commando', hp:2000 }
   };
@@ -69,6 +71,7 @@ const Combat = (() => {
       slowPct: 0, slowTicks: 0,
       slash: 3, mist: 10, thrust: 8, smoke: 0, used: false,
       rooted:0, eyes:[], claw:null, wallHeld:false,
+      ...(kind==='gww' && {points:[],onWall:false,portraits:0}),
       ...(kind==='horrorMan' && {blackout:5,blackoutHitAt:Infinity,darkAt:-100,fearCd:0,changed:false,changeAt:-100}),
       ...(kind==='commando' && {x:5,y:5,inbound:true,training:6,drop:11.3,operation:60,radio:0,burst:0}),
       ...(kind==='doorMan' && {cane:5, door:doorDelay, sabotage:15, doors:[], inside:null, exitAt:-1}),
@@ -259,6 +262,7 @@ const Combat = (() => {
         }
       }
     }
+    if(f.points) windWall(f);
     return touched;
   }
   // Keep the unused part of a step after a wall bounce so the full trip is 100 cells.
@@ -826,10 +830,110 @@ const Combat = (() => {
       notifySkill(m,f,'마지막 검',100);
     }
   }
+  function windWall(f) {
+    const contact=Math.min(f.x,f.y,size-f.x,size-f.y)<=radius+1e-9;
+    if(contact && !f.onWall && !f.claw) {
+      if(f.points.length===4) f.points.length=0;
+      f.points.push({x:f.x,y:f.y,spent:false});
+    }
+    f.onWall=contact;
+  }
+
+  function smokeLines(m,f) {
+    const t=m.fighters[1-f.side];
+    if(f.claw || !f.hp || !foe(f,t)) return;
+    for(let i=1;i<f.points.length;i+=2) {
+      const a=f.points[i-1], b=f.points[i];
+      if(b.spent) continue;
+      const dx=b.x-a.x, dy=b.y-a.y;
+      const u=Math.max(0,Math.min(1,((t.x-a.x)*dx+(t.y-a.y)*dy)/(dx*dx+dy*dy || 1)));
+      if(Math.hypot(t.x-a.x-u*dx,t.y-a.y-u*dy)>radius+1e-9) continue;
+      b.spent=true;
+      damage(m,t,25+f.hp*.12,f,'blackSmoke');
+      effect(m,'cloud',t,.35);
+      sound(m,'cut',f);
+      if(!t.hp || !f.hp) break;
+    }
+  }
+
+  function windShot(m,f,t,mist) {
+    const r=mist ? 2 : radius;
+    const fit=v=>Math.max(r,Math.min(size-r,v));
+    const x=fit(f.x),y=fit(f.y);
+    const angle=direction(distance({x,y},t)<1e-8 ? f : {x,y},t);
+    const speed=mist ? 10 : 3;
+    const p={type:mist?'blackMist':'portrait',side:f.side,caster:f,model:t.kind,
+      x,y,angle,r,age:0,speed,vx:speed*Math.cos(angle),vy:speed*Math.sin(angle),
+      damage:mist ? f.hp*.15 : 150,bounces:0,nextHit:0};
+    m.projectiles.push(p);
+    sound(m,mist?'mist':'thrust',f);
+    notifySkill(m,f,mist?'검은 안개':'자화상');
+  }
+  function windSkills(m,f) {
+    if(!f.hp || f.stun || f.push) return;
+    const t=nearest(m,f);
+    if(!t) return;
+    if(!f.mist) {
+      f.mist=10;
+      windShot(m,f,t,true);
+    }
+    while(f.portraits<3 && f.hp*100<=f.maxHp*(67-33*f.portraits)+1e-7) {
+      f.portraits++;
+      windShot(m,f,t,false);
+    }
+  }
+
+  function windFlight(m,p) {
+    const mist=p.type==='blackMist';
+    const x=p.x,y=p.y;
+    p.age+=step;
+    if(!mist && !p.reflected) {
+      p.speed=Math.min(35,3+32*p.age);
+      p.vx=p.speed*Math.cos(p.angle);
+      p.vy=p.speed*Math.sin(p.angle);
+    }
+    if(mist) p.damage=p.caster.hp*.15;
+    const untilWall=(v,d)=>d ? ((d>0 ? size-p.r : p.r)-v)/d : Infinity;
+    const tx=untilWall(x,p.vx),ty=untilWall(y,p.vy);
+    const dt=Math.max(0,Math.min(step,tx,ty));
+    p.x+=p.vx*dt; p.y+=p.vy*dt;
+    if(stormBlocks(m,p,x,y)) return true;
+    if(deflect(m,p,x,y)) { p.nextHit=0; return false; }
+    const t=m.fighters[1-p.side];
+    if(t.hp && !hidden(t) && p.age+1e-9>=p.nextHit && distance(t,p)<=radius+p.r+1e-9) {
+      damage(m,t,p.damage,p,p.type);
+      if(!mist) return true;
+      p.nextHit=p.age+1;
+    }
+    if(Math.min(tx,ty)>step+1e-9) return false;
+    if(!mist || ++p.bounces===3) {
+      effect(m,'cloud',p,.37);
+      return true;
+    }
+    if(tx<=dt+1e-9) p.vx*=-1;
+    if(ty<=dt+1e-9) p.vy*=-1;
+    p.angle=Math.atan2(p.vy,p.vx);
+    // Keep the remaining travel, including near-simultaneous corner impacts.
+    for(const axis of ['x','y']) {
+      const v='v'+axis;
+      p[axis]+=p[v]*(step-dt);
+      if(p[axis]<p.r || p[axis]>size-p.r) {
+        p[axis]=2*(p[axis]<p.r?p.r:size-p.r)-p[axis];
+        p[v]*=-1;
+        if(++p.bounces===3) return true;
+      }
+    }
+    return false;
+  }
+
   function updateProjectiles(m) {
     for (let i = m.projectiles.length - 1; i >= 0; i--) {
       const p = m.projectiles[i];
       if (m.fighters[p.side]?.claw) continue;
+      if(p.type==='blackMist' || p.type==='portrait') {
+        if(windFlight(m,p)) m.projectiles.splice(i,1);
+        continue;
+      }
       if (p.type==='dagger' || p.type==='crescent') {
         if (bloodFlight(m,p)) m.projectiles.splice(i,1);
         continue;
@@ -1306,6 +1410,7 @@ const Combat = (() => {
     }
   }
   function skills(m, f) {
+    if (f.kind==='gww') return windSkills(m,f);
     if (f.kind==='horrorMan') return;
     if (f.kind==='commando') return commandoSkills(m,f);
     if (f.kind==='doorMan') return doorSkills(m,f);
@@ -1423,7 +1528,10 @@ const Combat = (() => {
         fearContact(m,f);
 
       }
-      for (const f of m.fighters) move(m, f);
+      for (const f of m.fighters) {
+        if(f.points) windWall(f);
+        move(m,f);
+      }
       for (const f of m.fighters) {
         const opponent = m.fighters[1-f.side];
         if (f.shield) faceShield(f,opponent);
@@ -1449,6 +1557,7 @@ const Combat = (() => {
     if(m.fighters.some(f=>f.executed)){ m.over=true; return; }
     if (m.supplies.length) supplies(m);
     updateFallout(m);
+    for(const f of m.fighters) if(f.points) smokeLines(m,f);
     // Establish both players' guards before any projectile can hit on the cast tick.
     if (!m.combo) for (const f of m.fighters) if (!f.claw && f.kind==='lastKnight') beginStorm(m,f);
     updateProjectiles(m);

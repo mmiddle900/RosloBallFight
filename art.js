@@ -426,6 +426,27 @@ const Art = (() => {
     path(ctx,'M-.054 -.12V0M.024 -.12V0',null,'#b4a89b',.024);
     ctx.restore();
   }
+  function windSpirit(ctx,time) {
+    ctx.save();
+    ctx.translate(0,.045*Math.sin(time*4));
+    // A windswept ink hood with a porcelain crescent mask.
+    for(let i=0;i<3;i++) {
+      ctx.save();
+      ctx.translate(-.37,i*.39-.52);
+      ctx.rotate(.15*Math.sin(time*5+i*2)+.24-i*.3);
+      ctx.scale(1-.12*i,1);
+      path(ctx,'M0 -.21Q-.64 -.36 -1.02 -.17Q-1.4 .02 -1.92 -.29Q-1.3 .44 -.84 .24L0 .38Z','#161727','#8792ac',.036);
+      path(ctx,'M-.2 -.04Q-.6 -.2 -1.41 .03Q-.83 -.04 -.3 .13Z','#48526e');
+      ctx.restore();
+    }
+    oval(ctx,0,0,1,1,'#10121f','#b3bed8',.052);
+    path(ctx,'M-.94 .14Q-.76 -1.12 .46 -.82Q-.43 -.71 -.94 .14M-.85 .5Q-.29 1.04 .64 .6Q-.14 1.31 -.85 .5','#47506a');
+    path(ctx,'M-.54 -.03Q-.38 -.62 .28 -.58Q.92 -.61 .91 -.12Q.82 .42 .26 .73Q-.35 .42 -.54 -.03Z','#edf2ed','#080a16',.045);
+    path(ctx,'M-.45 -.21Q-.24 -.04 .14 .01Q-.03 .33 -.45 -.21M.84 -.28Q.72 .1 .41 .05Q.73 -.13 .84 -.28M.15 .09L.19 .48L.06 .17Z','#090a16');
+    path(ctx,'M-.91 -.17Q-.56 -1.01 .48 -.8Q.19 -.75 .02 -.53Q.26 -.58 .52 -.52Q-.1 -.35 -.35 .02L-.32 -.22L-.68 .27Z','#23283e');
+    path(ctx,'M-.82 .39Q-.23 .98 .94 .32Q.26 1.36 -.82 .39','#7787a7');
+    ctx.restore();
+  }
   function horror(ctx,opening) {
     if(opening) {
       ctx.save();ctx.scale(opening,1);
@@ -455,6 +476,8 @@ const Art = (() => {
     if (flip) ctx.scale(-1, 1);
     if (kind === 'samurai') {
       wanderer(ctx, side);
+    } else if (kind==='gww') {
+      windSpirit(ctx,time);
     } else if (kind==='horrorMan') {
       horror(ctx,opening);
     } else if (kind === 'doorMan') {

@@ -1,0 +1,81 @@
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const {create,step,advance,roster}=require('../combat');
+function setup(){
+  const m=create('gww','target'),[f,t]=m.fighters;
+  for(const a of m.fighters) Object.assign(a,{dx:1,dy:0,slowPct:100,slowTicks:30000});
+  return {m,f,t};
+}
+test('GWW corner counts once, fifth contact replaces both pairs',()=>{
+  const {m,f}=setup();
+  for(let i=0;i<5;i++) {
+    Object.assign(f,{x:4,y:4}); advance(m,step);
+    Object.assign(f,{x:.5,y:.5+i,dx:-1,dy:0});advance(m,.1);
+    assert.equal(f.points.length,i%4+1);
+  }
+  assert.equal(f.points[0].y,4.5);
+});
+test('Each segment hits only once, samples live HP, and ignores invisible targets',()=>{
+  const {m,f,t}=setup();
+  f.points=[{x:5,y:.5},{x:5,y:9.5},{x:7,y:.5},{x:7,y:9.5}];
+  t.x=5.5;t.smoke=.05;advance(m,step);assert.equal(t.hp,t.maxHp);
+  t.smoke=0;advance(m,.1);assert.equal(t.hp,t.maxHp-265);
+  f.hp=1500;t.x=7;advance(m,.1);assert.equal(t.hp,t.maxHp-265-205);
+  t.x=5;advance(m,.2);assert.equal(t.hp,t.maxHp-470);
+});
+test('Black mist launches at ten seconds, moves ten cells per second and expires on bounce three',()=>{
+  const {m,f,t}=setup();t.y=5;t.x=8;t.hp=9999;
+  advance(m,10-step);assert.equal(m.projectiles.length,0);
+  advance(m,step);const p=m.projectiles[0];assert.equal(p.r,2);assert.equal(p.vx,10);
+  f.hp=1600;advance(m,.6);assert.equal(p.bounces,1);assert.equal(t.hp,9999-240);
+  advance(m,.6);assert.equal(p.bounces,2);assert.equal(t.hp,9999-240);
+  f.hp=1400;advance(m,.6);assert.equal(m.projectiles.length,0);
+  assert.equal(t.hp,9999-240-210);
+});
+test('Mist hits at most once per second even across a bounce',()=>{
+  const {m,f,t}=setup();f.mist=0;t.x=5;
+  advance(m,step);f.hp=1500;
+  advance(m,.05);assert.equal(t.hp,t.maxHp-225);
+  advance(m,1-step);assert.equal(t.hp,t.maxHp-225);
+  advance(m,step);assert.equal(t.hp,t.maxHp-450);
+});
+test('Portrait accelerates and deals 150 only once',()=>{
+  const {m,f,t}=setup();
+  f.hp=1341;advance(m,step);assert.equal(m.projectiles.length,0);
+  f.hp=1340;advance(m,step);
+  const p=m.projectiles[0];assert.equal(p.model,t.kind);assert.equal(p.speed,3);
+  advance(m,.25);assert.ok(Math.abs(p.speed-11)<1e-6);
+  advance(m,.6);assert.equal(t.hp,t.maxHp-150);assert.equal(m.projectiles.length,0);
+});
+test('Portrait counts every crossed 33% threshold once',()=>{
+  const {m,f}=setup();
+  f.hp=680;advance(m,step);assert.equal(m.projectiles.length,2);
+  f.hp=21;advance(m,step);assert.equal(m.projectiles.length,2);
+  f.hp=20;advance(m,step);assert.equal(m.projectiles.length,3);
+  f.hp=2000;advance(m,step);f.hp=10;advance(m,step);assert.equal(m.projectiles.length,3);
+});
+test('GWW runs on either side against the whole roster',()=>{
+  for(const k of Object.keys(roster)) for(const pair of [['gww',k],[k,'gww']]){
+    const m=create(...pair);
+    advance(m,30);
+    for(const f of m.fighters) assert.ok(Number.isFinite(f.hp+f.x+f.y));
+  }
+});
+test('Mist at a diagonal corner reflects both axes for one bounce',()=>{
+  const {m,f,t}=setup();
+  Object.assign(f,{x:5,y:5,mist:0});
+  Object.assign(t,{x:9,y:9});
+  advance(m,step);t.x=1;t.y=9;
+  advance(m,.43);const p=m.projectiles[0];
+  assert.equal(p.bounces,1);assert.ok(p.vx<0 && p.vy<0);
+  assert.ok(Math.abs(Math.hypot(p.vx,p.vy)-10)<1e-6);
+});
+test('Grasp suspends active smoke and queued portrait',()=>{
+  const {m,f,t}=setup();
+  f.points=[{x:8,y:.5},{x:8,y:9.5}];
+  f.hp=1100;f.claw={at:0,angle:0};
+  advance(m,.5);assert.equal(t.hp,t.maxHp);
+  assert.equal(f.mist,10);assert.equal(f.portraits,0);
+  f.claw=null;advance(m,step);
+  assert.equal(t.hp,t.maxHp-157);assert.equal(f.portraits,1);
+});

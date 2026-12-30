@@ -698,7 +698,80 @@ const Arena = (() => {
     ctx.stroke();
     ctx.restore();
   }
+  function windField(f,time) {
+    ctx.save();
+    ctx.lineCap='round';
+    f.points.forEach((b,i)=>{
+      if(i%2===0) return;
+      const a=f.points[i-1], len=Math.hypot(b.y-a.y,b.x-a.x);
+      ctx.save();
+      ctx.translate(a.x,a.y);ctx.rotate(Math.atan2(b.y-a.y,b.x-a.x));
+      ctx.globalAlpha=b.spent ? .28 : 1;
+      if(b.spent) ctx.setLineDash([.15,.14]);
+      ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(len,0);
+      ctx.strokeStyle='#a6b0cd';ctx.lineWidth=b.spent?.043:.174;ctx.stroke();
+      if(!b.spent){
+        ctx.strokeStyle='#040410';ctx.lineWidth=.14;ctx.stroke();
+        for(let j=0;j<len*9;j++){
+          const x=(j/9+time*.49)%len;
+          const y=.062*Math.sin(x*6+time*5+j);
+          const r=.1+.045*Math.cos(j*4+time*6);
+          oval(ctx,x,y,r*1.7,r,'#03030ae6','#9aa4cf44',.013);
+        }
+      }
+      ctx.restore();
+    });
+    f.points.forEach((a,i)=>{
+      const spent=f.points[i|1]?.spent;
+      oval(ctx,a.x,a.y,.203,.203,'#080916',spent?'#4c5268':'#bdc8e3',.026);
+      ctx.fillStyle=spent?'#8990a5':'white';ctx.font='bold .255px Arial';
+      ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(String(i+1),a.x,a.y+.012);
+    });
+    ctx.restore();
+  }
+  // Cache only the outer contour. The arena stays visible through the copy.
+  const outlines=new Map();
+  function windOutline(kind) {
+    if(outlines.has(kind)) return outlines.get(kind);
+    const mask=document.createElement('canvas'),image=document.createElement('canvas');
+    mask.width=mask.height=image.width=image.height=256;
+    const c=mask.getContext('2d'),o=image.getContext('2d');
+    c.translate(128,128);c.scale(64,64);body(c,kind,0,0,false);
+    for(let i=0;i<16;i++) o.drawImage(mask,5*Math.cos(i*pi/8),5*Math.sin(i*pi/8));
+    o.globalCompositeOperation='source-in';o.fillStyle='#e1edff';o.fillRect(0,0,256,256);
+    o.globalCompositeOperation='destination-out';o.drawImage(mask,0,0);
+    outlines.set(kind,image);
+    return image;
+  }
+  function windOrb(p) {
+    ctx.save();
+    ctx.translate(p.x,p.y);
+    if(p.type==='portrait'){
+      const image=windOutline(p.model);
+      if(p.vx<0) ctx.scale(-1,1);
+      for(let j=3;j>=0;j--){
+        ctx.globalAlpha=j ? .32/j : 1;
+        ctx.drawImage(image,-1-j*Math.abs(p.vx)*.009,-1-j*p.vy*.009,2,2);
+      }
+    } else {
+      const g=ctx.createRadialGradient(0,0,.1,0,0,2);
+      g.addColorStop(0,'#010107db');g.addColorStop(.78,'#03030ae6');g.addColorStop(1,'#49537388');
+      oval(ctx,0,0,2,2,g,'#939cbb',.026);
+      for(let i=0;i<36;i++){
+        const a=i*pi/18+p.age*.85, r=.26+.105*Math.sin(i*17+p.age*6);
+        oval(ctx,(2-r)*Math.cos(a),(2-r)*Math.sin(a),r,r,'#02020ae0','#7e88aa40',.016);
+      }
+      for(let j=0;j<6;j++){
+        ctx.rotate(pi/3);
+        ctx.beginPath();ctx.arc(0,0,1.22+.14*Math.cos(j),p.age*2,p.age*2+.66);
+        ctx.strokeStyle='#535c786e';ctx.lineWidth=.055;ctx.stroke();
+      }
+      for(let j=0;j<3-p.bounces;j++) oval(ctx,(j-(2-p.bounces)/2)*.22,0,.06,.06,'#d3defd');
+    }
+    ctx.restore();
+  }
   function projectile(p) {
+    if(p.type==='portrait' || p.type==='blackMist') return windOrb(p);
     ctx.save();
     ctx.translate(p.x, p.y);
     if (p.reflected) {
@@ -1184,6 +1257,7 @@ const Arena = (() => {
       ctx.fillRect(0,i,10,1/unit);
     }
     commando.ground(m);
+    for(const f of m.fighters) if(f.points && f.hp) windField(f,m.time);
     for(const z of m.zones) radiationZone(z);
     for(const f of m.fighters) if (f.doors && f.hp) doorField(f,m.time);
     for(const e of m.fx) if (e.type==='doorJump') effect(e);

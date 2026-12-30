@@ -29,7 +29,13 @@
 
   function updatePick(side) {
     const box = picks[side], info = Combat.roster[choices[side]];
-    box.querySelector('.name').textContent = info.name;
+    const name=box.querySelector('.name');
+    name.textContent=info.name;
+    if(info.fullName){
+      const full=document.createElement('small');
+      full.textContent=info.fullName;
+      name.append(full);
+    }
     box.querySelector('.hp b').textContent = info.hp.toLocaleString('en-US') + ' HP';
     Art.portrait(portraits[side],choices[side],side,animationTime);
     start.disabled = choices.every(kind => kind === 'target');
@@ -51,6 +57,7 @@
     updatePick(side);
   });
   const skillsByKind = {
+    gww: [['points','검은 안개','Black smoke'],['mist','검은 안개'],['portraits','자화상']],
     horrorMan: [['blackout','암전'],['fearCd','공포'],['changed','변신']],
     commando: [['training','코만도 훈련'],['drop','데드 드롭'],['operation','작전 개시']],
     doorMan: [['cane','지팡이'], ['door','문'], ['sabotage','문의 공작']],
@@ -66,14 +73,14 @@
     const row = panel.querySelector('.cooldowns');
     panel.dataset.kind = choices[side];
     row.replaceChildren();
-    timers[side] = skillsByKind[choices[side]].map(([key, name]) => {
+    timers[side] = skillsByKind[choices[side]].map(([key, name, translation]) => {
       const item = document.createElement('div');
       const value = document.createElement('strong');
       const title = document.createElement('em');
       title.className = 'skill-name';
       const english = document.createElement('small');
       english.lang = 'en';
-      english.textContent = Combat.skillEnglish[name];
+      english.textContent = translation || Combat.skillEnglish[name];
       title.append(name, english);
       item.append(title, value);
       row.append(item);
@@ -93,11 +100,13 @@
       }
       let skill = '';
       for (const {key,value,item} of timers[f.side]) {
-        const tenths = key==='changed' ? (f.changed ? 0 : 1) : Math.ceil(f[key]*10 - 1e-8);
+        const tenths = key==='points' ? 0 : key==='changed' ? (f.changed ? 0 : 1) : Math.ceil(f[key]*10 - 1e-8);
         let label = tenths > 0 ? (tenths/10).toFixed(1)+'초' : '준비';
         const podsOff = key==='pods' && !f.salvo && !Combat.podsScheduled(f);
         const daggerWaiting = key==='dagger' && !tenths && Combat.daggerLocked(match,f);
         const suspended=f.inside?.visited && (key==='door' || key==='cane');
+        if (key==='points') label=f.points.length+'/4';
+        if (key==='portraits') label=f.portraits===3?'종료':'HP '+(67-33*f.portraits)+'%';
         if (key==='changed') label=f.changed?'활성':'HP 50%';
         if (key==='fearCd' && match.fighters[1-f.side].eyes.length===10) label='최대';
         if (key==='training' && f.inbound) label='진입 전';
