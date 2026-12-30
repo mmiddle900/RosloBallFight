@@ -71,7 +71,7 @@ const Combat = (() => {
       slowPct: 0, slowTicks: 0,
       slash: 3, mist: 10, thrust: 8, smoke: 0, used: false,
       rooted:0, eyes:[], claw:null, wallHeld:false,
-      ...(kind==='gww' && {points:[],onWall:false,portraits:0,windTime:0}),
+      ...(kind==='gww' && {points:[],onWall:false,portraits:0,windTime:0,fogDensity:1}),
       ...(kind==='horrorMan' && {blackout:5,blackoutHitAt:Infinity,darkAt:-100,fearCd:0,changed:false,changeAt:-100}),
       ...(kind==='commando' && {x:5,y:5,inbound:true,training:6,drop:11.3,operation:60,radio:0,burst:0}),
       ...(kind==='doorMan' && {cane:5, door:doorDelay, sabotage:15, doors:[], inside:null, exitAt:-1}),
@@ -855,7 +855,7 @@ const Combat = (() => {
       b.cut=u;
       effect(m,'threadCut',t,.31,{angle:Math.atan2(dy,dx)});
       damage(m,t,25+f.hp*.12,f,'blackSmoke');
-      effect(m,'cloud',t,.35);
+      effect(m,'mistContact',t,.35);
       sound(m,'cut',f);
       if(!t.hp || !f.hp) break;
     }
@@ -870,6 +870,7 @@ const Combat = (() => {
     const p={type:mist?'blackMist':'portrait',side:f.side,caster:f,model:t.kind,
       x,y,angle,r,age:0,speed,vx:speed*Math.cos(angle),vy:speed*Math.sin(angle),
       damage:mist ? f.hp*.15 : 150,bounces:0,nextHit:0};
+    if(!mist) { p.aimX=t.x; p.aimY=t.y; }
     // Keep animation state independent of f.attack, which would stop movement.
     f[mist?'mistPose':'mirrorPose']={at:f.windTime,angle};
     m.projectiles.push(p);
@@ -890,16 +891,41 @@ const Combat = (() => {
     }
   }
 
-  function windFlight(m,p) {
-    const mist=p.type==='blackMist';
+  function portraitFlight(m,p) {
+    const t=m.fighters[1-p.side];
     const x=p.x,y=p.y;
     p.age+=step;
-    if(!mist && !p.reflected) {
-      p.speed=Math.min(35,3+32*p.age);
-      p.vx=p.speed*Math.cos(p.angle);
-      p.vy=p.speed*Math.sin(p.angle);
+    p.speed=p.reflected ? returnSpeed : Math.min(35,3+32*p.age);
+    // Keep the last visible position while the target is in a door or in stealth.
+    const visible=!hidden(t);
+    if(visible) { p.aimX=t.x; p.aimY=t.y; }
+    const dx=p.aimX-x,dy=p.aimY-y,d=Math.hypot(dx,dy);
+    const travel=Math.min(d,p.speed*step);
+    if(d>1e-9){
+      p.angle=Math.atan2(dy,dx);
+      p.vx=dx*p.speed/d;
+      p.vy=dy*p.speed/d;
+      p.x=x+dx*travel/d;
+      p.y=y+dy*travel/d;
+    } else p.vx=p.vy=0;
+    // A guided shot can stop at an edge, then turn back into the arena.
+    if(stormBlocks(m,p,x,y)) return true;
+    if(deflect(m,p,x,y)) {
+      p.aimX=p.caster.x; p.aimY=p.caster.y;
+      return false;
     }
-    if(mist) p.damage=p.caster.hp*.15;
+    if(visible && t.hp && distance(t,p)<=radius+p.r+1e-9) {
+      damage(m,t,p.damage,p,p.type);
+      effect(m,'mirrorBreak',t,.34,{angle:p.angle,model:p.model});
+      return true;
+    }
+    return false;
+  }
+
+  function mistFlight(m,p) {
+    const x=p.x,y=p.y;
+    p.age+=step;
+    p.damage=p.caster.hp*.15;
     const untilWall=(v,d)=>d ? ((d>0 ? size-p.r : p.r)-v)/d : Infinity;
     const tx=untilWall(x,p.vx),ty=untilWall(y,p.vy);
     const dt=Math.max(0,Math.min(step,tx,ty));
@@ -909,20 +935,15 @@ const Combat = (() => {
     const t=m.fighters[1-p.side];
     if(t.hp && !hidden(t) && p.age+1e-9>=p.nextHit && distance(t,p)<=radius+p.r+1e-9) {
       damage(m,t,p.damage,p,p.type);
-      effect(m,mist?'mistContact':'mirrorBreak',t,.34,{angle:p.angle,model:p.model});
-      if(!mist) return true;
+      effect(m,'mistContact',t,.34,{angle:p.angle});
       p.nextHit=p.age+1;
     }
     if(Math.min(tx,ty)>step+1e-9) return false;
-    if(mist) {
-      const normal=tx<=ty ? (p.vx>0?Math.PI:0) : (p.vy>0?-Math.PI/2:Math.PI/2);
-      effectAt(m,'mistBounce',p.x-p.r*Math.cos(normal),p.y-p.r*Math.sin(normal),p.side,.28,{angle:normal});
-      p.rebound={age:p.age,normal};
-    }
-    if(!mist || ++p.bounces===3) {
-      if(mist) effect(m,'mistDissolve',p,.36);
-      else effect(m,'mirrorBreak',p,.25,{angle:p.angle,model:p.model});
-      effect(m,'cloud',p,.37);
+    const normal=tx<=ty ? (p.vx>0?Math.PI:0) : (p.vy>0?-Math.PI/2:Math.PI/2);
+    effectAt(m,'mistBounce',p.x-p.r*Math.cos(normal),p.y-p.r*Math.sin(normal),p.side,.28,{angle:normal});
+    p.rebound={age:p.age,normal};
+    if(++p.bounces===3) {
+      effect(m,'mistDissolve',p,.36);
       return true;
     }
     if(tx<=dt+1e-9) p.vx*=-1;
@@ -946,7 +967,8 @@ const Combat = (() => {
       const p = m.projectiles[i];
       if (m.fighters[p.side]?.claw) continue;
       if(p.type==='blackMist' || p.type==='portrait') {
-        if(windFlight(m,p)) m.projectiles.splice(i,1);
+        const done=p.type==='portrait' ? portraitFlight(m,p) : mistFlight(m,p);
+        if(done) m.projectiles.splice(i,1);
         continue;
       }
       if (p.type==='dagger' || p.type==='crescent') {
@@ -1505,6 +1527,8 @@ const Combat = (() => {
         f[key] = f[key] <= step + 1e-9 ? 0 : f[key] - step;
       }
       for (const wound of f.wounds) wound.age += step;
+      // Visual mass eases toward HP; physics always uses the same fighter radius.
+      if(f.kind==='gww') f.fogDensity+=(f.hp/f.maxHp-f.fogDensity)*step*8;
       if (f.bleed > 0 && f.hp > 0) {
         f.bleedTimer += step;
         while (f.bleedTimer >= 1) {

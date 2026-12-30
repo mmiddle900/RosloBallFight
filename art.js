@@ -426,28 +426,80 @@ const Art = (() => {
     path(ctx,'M-.054 -.12V0M.024 -.12V0',null,'#b4a89b',.024);
     ctx.restore();
   }
-  function windSpirit(ctx,time) {
-    // The hood, scarf and porcelain face all stay inside the ball silhouette.
-    const breath=Math.sin(time*3.2);
-    const shade=ctx.createLinearGradient(-.3,-1,.4,.94);
-    shade.addColorStop(0,'#505d7b');shade.addColorStop(.4,'#232a42');shade.addColorStop(1,'#0a0d1c');
-    oval(ctx,0,0,1,1,shade,'#96abc7',.045);
-    path(ctx,'M-.96 .02Q-.82 -.87 .11 -.96Q-.51 -.74 -.68 -.29L-.43 -.49Q-.83 .07 -.67 .53Z','#697996');
-    path(ctx,'M-.76 .24C-.64 -.53 -.06 -.93 .47 -.7Q.98 -.47 .94 .16Q.73 .92 -.03 .82Q-.55 .68 -.76 .24Z','#090d1d','#3d4965',.04);
+  // Generate a few soft, irregular billows once. Noise is local to the art,
+  // so rendering cannot consume a random number from the combat simulation.
+  const billows=[];
+  function makeBillow(seed) {
+    const tile=document.createElement('canvas'), n=112;
+    tile.width=tile.height=n;
+    const c=tile.getContext('2d'), pixels=c.createImageData(n,n);
+    const grid=new Float32Array(4096);
+    let state=973+seed*73;
+    for(let i=0;i<grid.length;i++){
+      state=(Math.imul(state,1664525)+1013904223)>>>0;
+      grid[i]=state/2147483648-1;
+    }
+    function noise(x,y) {
+      const a=Math.floor(x),b=Math.floor(y);
+      let u=x-a,v=y-b;
+      u=u*u*(3-2*u);v=v*v*(3-2*v);
+      const i=(a+64*b)&4095;
+      return (grid[i]*(1-u)+grid[(i+1)&4095]*u)*(1-v)+
+        (grid[(i+64)&4095]*(1-u)+grid[(i+65)&4095]*u)*v;
+    }
+    for(let y=0;y<n;y++) for(let x=0;x<n;x++){
+      const u=(2*x+1)/n-1,v=(2*y+1)/n-1;
+      const r=Math.sqrt(u*u+v*v);
+      if(r>=1) continue;
+      const a=3.5*u+noise(u*3,v*3)*.78,b=3.5*v+noise(u*3+9,v*3)*.78;
+      const grain=noise(a,b)+.54*noise(a*2.1,b*2.1)+.28*noise(a*4.3,b*4.3)+.14*noise(a*9,b*9);
+      const d=r+grain*.16;
+      const opacity=Math.max(0,Math.min(1,(.88-d)*3.8,(1-r)*6));
+      const edge=Math.exp(-47*(d-.68)**2);
+      const light=3+Math.max(0,grain*9)+edge*(53-32*v-15*u);
+      const i=4*(y*n+x);
+      pixels.data[i]=light*.85;
+      pixels.data[i+1]=light*.94;
+      pixels.data[i+2]=light*1.11+3;
+      pixels.data[i+3]=255*opacity*opacity*(3-2*opacity);
+    }
+    c.putImageData(pixels,0,0);
+    return tile;
+  }
+  function puff(ctx,i,x,y,r,alpha=1) {
+    const id=i%5;
+    const tile=billows[id] || (billows[id]=makeBillow(id));
+    const base=ctx.globalAlpha;
+    ctx.globalAlpha=base*Math.min(1,alpha);
+    ctx.drawImage(tile,x-r,y-r,r*2,r*2);
+    ctx.globalAlpha=base;
+  }
+  // The outer wisps evaporate individually; the dense center survives at low HP.
+  function blackCloud(ctx,time,density=1,orb=false,flash=0) {
+    const hp=Math.min(1,Math.max(0,density));
+    const scale=.4+.6*Math.sqrt(hp);
     ctx.save();
-    ctx.translate(.127,-.045+.026*breath);ctx.rotate(.035*breath);
-    const porcelain=ctx.createLinearGradient(-.6,-.42,.4,.58);
-    porcelain.addColorStop(0,'#96abc5');porcelain.addColorStop(.4,'#fbfff9');porcelain.addColorStop(.8,'#e5edf3');porcelain.addColorStop(1,'#a4b6cf');
-    path(ctx,'M-.723 -.28Q-.43 -.64 -.08 -.51L.04 -.42Q.35 -.69 .68 -.39Q.82 .11 .42 .52L.08 .78Q-.14 .75 -.49 .44Q-.74 .19 -.723 -.28Z',porcelain,'#050915',.054);
-    path(ctx,'M-.7 -.25Q-.45 .27 -.04 .56L.08 .70Q-.48 .49 -.63 .15Z','#9eafc6');
-    path(ctx,'M-.625 -.195Q-.27 -.073 -.039 .031Q-.33 .286 -.625 -.195M.655 -.23Q.46 .236 .195 .019Q.406 -.075 .655 -.23Z','#0a1021');
-    path(ctx,'M-.44 -.043L-.14 .034Q-.28 .12 -.44 -.043M.562 -.084L.277 .026Q.412 .103 .562 -.084Z','#50ded9');
-    path(ctx,'M-.478 .122L-.25 .246L-.32 .37ZM.523 .12L.366 .38L.325 .24ZM.062 .166L.147 .312L.081 .546L-.014 .318Z','#25304b');
-    path(ctx,'M.048 -.39L.14 -.244L.056 -.099L-.039 -.23Z','#11929e');
+    ctx.scale(scale,scale);
+    const t=time*(orb?1.7:1);
+    glow(ctx,0,0,1.36,orb?'#6b7d9fc4':'#adc6e3f0');
+    puff(ctx,2,0,0,1.25);
+    for(let layer=0;layer<3;layer++){
+      const count=(orb?[24,14,7]:[15,9,5])[layer];
+      const drift=layer===1 ? -.54 : .42;
+      for(let i=0;i<count;i++){
+        const seed=i*17.37+layer*3.57;
+        const mass=Math.min(1,Math.max(0,(hp-((i*7+layer*13)%23)/30+.20+layer*.16)*4));
+        if(!mass) continue;
+        const a=tau*i/count+t*drift+.17*Math.sin(t*2.65+seed);
+        const pulse=Math.sin(4.4*t+seed);
+        const d=.81-.27*layer+.082*Math.cos(t*3.2+seed)-.038*pulse;
+        const r=(.47+.07*layer+.11*pulse)*(orb ? .84 : 1)*(.62+.38*mass);
+        puff(ctx,i+layer,Math.cos(a)*d,Math.sin(a)*d,r,mass);
+      }
+    }
+    puff(ctx,4,.04*Math.sin(t*4),-.06*Math.cos(t*3),.57+.09*Math.sin(t*4.9),.88);
+    if(flash>0) glow(ctx,0,0,1.04,'#d2e8ff'+Math.round(Math.min(1,flash)*180).toString(16).padStart(2,'0'));
     ctx.restore();
-    path(ctx,'M-.95 .18Q-.32 .83 .73 .54Q.35 1.07 -.31 .91Q-.79 .74 -.95 .18Z','#293651','#0a0c1b',.04);
-    path(ctx,'M-.85 .358Q-.01 .91 .73 .54Q.18 1.004 -.641 .654Z','#516281');
-    path(ctx,'M-.69 .581Q-.08 .857 .55 .686Q.014 1.036 -.69 .581','#94dcd9');
   }
   function horror(ctx,opening) {
     if(opening) {
@@ -472,14 +524,14 @@ const Art = (() => {
       ctx.restore();
     }
   }
-  function body(ctx, kind, side, time, flip, flash=0, opening=0) {
+  function body(ctx, kind, side, time, flip, flash=0, opening=0, density=1) {
     ctx.save();
     ctx.lineJoin = 'round';
     if (flip) ctx.scale(-1, 1);
     if (kind === 'samurai') {
       wanderer(ctx, side);
     } else if (kind==='gww') {
-      windSpirit(ctx,time);
+      blackCloud(ctx,time,density,false,flash);
     } else if (kind==='horrorMan') {
       horror(ctx,opening);
     } else if (kind === 'doorMan') {
@@ -501,7 +553,7 @@ const Art = (() => {
       oval(ctx, 0, 0, .34, .34, '#fff');
       oval(ctx, 0, 0, .18, .18, '#2264eb');
     }
-    if (flash > 0) {
+    if (flash > 0 && kind!=='gww') {
       ctx.globalAlpha *= flash;
       oval(ctx, 0, 0, 1, 1, '#fff');
     }
@@ -663,6 +715,6 @@ const Art = (() => {
     }
     ctx.restore();
   }
-  return { palette, chevrons, glove, fieldKnife, sidearm, cane, greatsword, trefoil, littleBoy, oval, glow, path, portrait, body, sword, rifle, wounds, alloy, pod };
+  return { puff, blackCloud, palette, chevrons, glove, fieldKnife, sidearm, cane, greatsword, trefoil, littleBoy, oval, glow, path, portrait, body, sword, rifle, wounds, alloy, pod };
 })();
 if (typeof module !== 'undefined') module.exports = Art;

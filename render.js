@@ -584,8 +584,8 @@ const Arena = (() => {
       ctx.scale(1-breath,1+breath+opening*.15);
     }
     if(f.kind==='gww') windPose(f,opponent);
-    body(ctx,f.kind,f.side,m.time,flip,f.flash/.12,opening);
-    wounds(ctx, f.wounds, m.time);
+    body(ctx,f.kind,f.side,m.time,f.kind==='gww' ? false : flip,f.flash/.12,opening,f.fogDensity);
+    if(f.kind!=='gww') wounds(ctx, f.wounds, m.time);
     if(f.kind==='commando') commando.gear(f,opponent,flip);
     else if(f.kind==='doorMan') {
       if (f.attack?.type==='cane') caneThrust(f.attack);
@@ -768,9 +768,11 @@ const Arena = (() => {
         for(let j=0;j<len*8;j++){
           const x=(j/8+time*.47)%len;
           if(x<start || (b.spent && x>b.cut*len*(1-snap) && x<len*(b.cut+(1-b.cut)*snap))) continue;
-          const y=.051*Math.sin(x*5+time*6+j);
-          const r=.116+.039*Math.cos(j*4+time*6);
-          oval(ctx,x,y,r*1.64,r,'#04050b','#8598b869',.016);
+          const phase=j*17.36+time*6;
+          const y=.062*Math.sin(phase+x*3);
+          const r=.205+.06*Math.cos(phase);
+          Art.puff(ctx,j,x,y,r);
+          if(j%2===0) Art.puff(ctx,j+2,x,-y,r*.75,.85);
         }
         if(join<1 && !b.spent) {
           const h=(1-join)*.14;
@@ -823,7 +825,7 @@ const Arena = (() => {
       for(let j=0;j<14;j++){
         ctx.rotate(2*pi/14);
         const r=(dissolve ? .52 : .25)*(1-u*.52);
-        oval(ctx,(dissolve?1.47:.24)+reach*(.7+.29*Math.sin(j*7)),0,r,r*.82,'#060710','#849bbb99',.024);
+        Art.puff(ctx,j,(dissolve?1.47:.24)+reach*(.7+.29*Math.sin(j*7)),0,r*1.65);
       }
     }
     ctx.restore();
@@ -862,23 +864,11 @@ const Arena = (() => {
         ctx.rotate(p.rebound.normal);ctx.translate(-2*press,0);
         ctx.scale(1-press,1+.5*press);ctx.rotate(-p.rebound.normal);
       }
-      // Show the full collision radius even while the smoke rolls outward.
-      oval(ctx,0,0,2,2,'#1317246b','#9eaccdb0',.025);
       const spread=1-.78*(1-u)**3;
-      ctx.scale(spread,spread);
-      const g=ctx.createRadialGradient(0,0,.1,0,0,2);
-      g.addColorStop(0,'#03040bee');g.addColorStop(.71,'#090b15f2');g.addColorStop(1,'#46537396');
-      oval(ctx,0,0,2,2,g);
-      for(let i=0;i<29;i++){
-        const a=i*2*pi/29+p.age*.88, r=.32+.12*Math.sin(i*17+p.age*6);
-        oval(ctx,(2-r)*Math.cos(a),(2-r)*Math.sin(a),r,r,'#02020ae0','#7787b149',.017);
-      }
-      ctx.save();ctx.rotate(3.7*p.age);
-      for(let j=0;j<4;j++){
-        ctx.rotate(pi/2);
-        path(ctx,'M.16 -.19Q1.68 -.93 .97 -1.38Q1.98 -.58 .16 -.19Z','#4858759e');
-        path(ctx,'M.28 -.23Q1.38 -.62 1.18 -1.11Q1.56 -.63 .28 -.23Z','#94abd2aa');
-      }
+      if(u<1) oval(ctx,0,0,2,2,'#1317246b','#9eaccdb0',.025);
+      ctx.save();
+      ctx.scale(2*spread,2*spread);
+      Art.blackCloud(ctx,p.age,1,true);
       ctx.restore();
       for(let j=0;j<3-p.bounces;j++) oval(ctx,(j-(2-p.bounces)/2)*.22,0,.067,.067,'#d3ffff');
     }

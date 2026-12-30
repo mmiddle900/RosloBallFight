@@ -79,3 +79,50 @@ test('Grasp suspends active smoke and queued portrait',()=>{
   f.claw=null;advance(m,step);
   assert.equal(t.hp,t.maxHp-157);assert.equal(f.portraits,1);
 });
+test('Portrait turns after launch, follows changes of direction and hits only once',()=>{
+  const {m,f,t}=setup();
+  f.hp=1340;
+  advance(m,.2);
+  const p=m.projectiles[0];
+  assert.equal(p.vy,0);
+  t.x=.5;t.y=9.5;
+  advance(m,step);assert.ok(p.vx<0 && p.vy>0);
+  t.x=9.5;t.y=.5;
+  advance(m,step);assert.ok(p.vx>0 && p.vy<0);
+  advance(m,1.5);
+  assert.equal(t.hp,t.maxHp-150);assert.equal(m.projectiles.length,0);
+});
+test('Portrait keeps its lock at the arena wall and resumes after stealth',()=>{
+  const {m,f,t}=setup();
+  t.x=9.5;f.hp=1340;
+  advance(m,step);
+  t.smoke=2;t.x=3;t.y=1;
+  advance(m,1.25);
+  const p=m.projectiles[0];
+  assert.equal(p.speed,35);assert.equal(p.x,9.5);assert.equal(p.y,5);
+  assert.equal(t.hp,t.maxHp);
+  t.smoke=0;advance(m,step);assert.ok(p.vx<0 && p.vy<0);
+  advance(m,.5);assert.equal(t.hp,t.maxHp-150);
+});
+test('Reflected portraits follow the original caster at parry speed',()=>{
+  const {m,f,t}=setup();f.hp=1340;
+  advance(m,step);t.windup={left:1,angle:Math.PI};
+  advance(m,.35);
+  const p=m.projectiles[0];assert.ok(p.reflected);
+  f.y=9;advance(m,step);
+  assert.ok(p.vy>0);assert.equal(p.speed,60);
+  advance(m,.25);
+  assert.equal(f.hp,1190);assert.equal(t.hp,t.maxHp);
+});
+test('Depleted smoke still has the full collision diameter',()=>{
+  for(const hp of [2000,1000,50]){
+    const {m,f,t}=setup();f.hp=hp;f.portraits=3;
+    advance(m,step);
+    if(hp<2000) assert.ok(f.fogDensity>hp/f.maxHp && f.fogDensity<1);
+    advance(m,.9);
+    assert.ok(Math.abs(f.fogDensity-hp/f.maxHp)<.001);
+    t.x=f.x+.91;
+    advance(m,step);
+    assert.ok(Math.abs(t.x-f.x-1)<1e-8);
+  }
+});
