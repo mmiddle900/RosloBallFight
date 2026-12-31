@@ -48,7 +48,7 @@ test('Excavation holds position for a full second and spends no ready shovel unt
   assert.equal(t.hp,t.maxHp);assert.equal(f.shovel,0);
   advance(m,step);
   assert.equal(f.x,start);assert.equal(f.dig,0);
-  assert.ok(Number.isInteger(f.treasure) && f.treasure>=10 && f.treasure<=50);
+  assert.ok(Number.isInteger(f.treasure) && f.treasure>=10 && f.treasure<=30);
   assert.equal(m.sounds.filter(e=>e.type==='dig').length,3);
   assert.equal(t.hp,t.maxHp-100);assert.equal(f.shovel,5);
 });
@@ -64,17 +64,17 @@ test('Treasure is cumulative, rolls both endpoints and only powers the next atta
   assert.equal(f.empowered,true);assert.equal(f.knowledge,15);
   random.mock.mockImplementation(()=>.999999);
   advance(m,2);
-  assert.equal(f.treasure,60);assert.equal(treasureBonus(f),600);
+  assert.equal(f.treasure,40);assert.equal(treasureBonus(f),400);
   t.x=3.8;advance(m,step);
-  assert.equal(t.hp,t.maxHp-700);assert.equal(f.empowered,false);
-  assert.equal(f.treasure,60);
+  assert.equal(t.hp,t.maxHp-500);assert.equal(f.empowered,false);
+  assert.equal(f.treasure,40);
   while(m.stop>0) advance(m,step);
   t.push=null;
   advance(m,5);
-  assert.equal(t.hp,t.maxHp-800);assert.equal(f.treasure,60);
+  assert.equal(t.hp,t.maxHp-600);assert.equal(f.treasure,40);
   t.x=8;t.push=null;
   advance(m,30-m.time);
-  assert.equal(f.empowered,true);assert.equal(f.treasure,110);
+  assert.equal(f.empowered,true);assert.equal(f.treasure,70);
   assert.equal(create('treasureHunter','target').fighters[0].treasure,0);
 });
 

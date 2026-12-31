@@ -1432,7 +1432,7 @@ const Combat = (() => {
       }
     }
     if(f.dig) return;
-    const gain=10+Math.floor(Math.random()*41);
+    const gain=10+Math.floor(Math.random()*21);
     f.treasure+=gain;
     effect(m,'treasure',f,.85,{gain,sign:f.digSide});
     sound(m,'treasure',f);
