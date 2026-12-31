@@ -112,12 +112,22 @@ test('mist collision produces 20 cuts, one 300 hit and 50 cells/s until the firs
   for(let i=0;i<120;i++){
     advance(m,step);
     for(const e of m.fx) if(e.type==='cut') cuts.add(e.count);
-    if(i<119) assert.equal(t.hp,9999);
+    if(i<119) {
+      assert.equal(t.hp,9999);
+      assert.ok(!m.fx.some(e=>e.type==='mistFinish'));
+    }
   }
   assert.equal(cuts.size,20);
+  const finish=m.fx.filter(e=>e.type==='mistFinish');
+  assert.equal(finish.length,1);
+  near(finish[0].x+finish[0].reach*Math.cos(finish[0].angle),t.x);
+  near(finish[0].y+finish[0].reach*Math.sin(finish[0].angle),t.y);
+  assert.equal(finish[0].age,0);
+  assert.equal(t.bleed,3);
   assert.equal(t.hp,9699);
   assert.equal(m.combo,null);
   while(m.stop>0) advance(m,step);
+  assert.equal(finish[0].age,0);
   const start=t.x;
   advance(m,step);
   near(t.x-start,50*step);

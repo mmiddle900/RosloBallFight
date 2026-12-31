@@ -1,6 +1,6 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
-const {create,advance,step,hidden}=require('../combat');
+const {create,advance,step,hidden,inOperation}=require('../combat');
 
 function setup(x=9,y=5){
   const m=create('commando','target');
@@ -120,4 +120,46 @@ test('Burst counter excludes the prior shot and counts both pistol and knife hit
   assert.equal(tally[0].total,5*35+5*75);
   assert.equal(t.maxHp-t.hp,35+tally[0].total);
   assert.equal(m.fx.find(e=>e.type==='notice' && e.name==='코만도 훈련').count,10);
+});
+
+test('Operation slows the whole battle through the last attack then restores normal speed',()=>{
+  for (const x of [7,9]) {
+    const {m,f,t}=setup(x);
+    advance(m,5);
+    f.operation=step;
+    f.training=0;
+    const hp=t.hp, stun=t.stun;
+    const frame=dt=>advance(m,dt,{realtime:true});
+    frame(step);
+    assert.ok(inOperation(f));
+    for(let i=0;i<10;i++){
+      const fx=m.fx.find(e=>e.type==='rapidStrike' && e.age===0);
+      assert.equal(fx.knife,x===7);
+      assert.equal(f.burst,9-i);
+      frame(.2-step);
+      assert.ok(inOperation(f));
+      assert.equal(f.burst,9-i);
+      frame(step);
+    }
+    assert.equal(inOperation(f),false);
+    assert.equal(hp-t.hp,10*(x===7?75:35));
+    assert.ok(Math.abs(stun-t.stun-1-step)<1e-8);
+    frame(.5);
+    assert.ok(Math.abs(m.time-6.5-step)<1e-8);
+    assert.ok(!m.fx.some(e=>e.type==='rapidStrike'));
+  }
+});
+
+test('Two simultaneous operations stay at half speed across frame boundaries',()=>{
+  const m=create('commando','commando');
+  for(const [side,f] of m.fighters.entries()){
+    Object.assign(f,{x:side?8:2,inbound:false,slowPct:100,slowTicks:500,training:.05,operation:.05});
+  }
+  advance(m,.15,{realtime:true});
+  assert.ok(Math.abs(m.time-.1)<1e-8);
+  assert.ok(m.fighters.every(inOperation));
+  for(let i=0;i<120;i++) advance(m,1/60,{realtime:true});
+  assert.ok(Math.abs(m.time-1.15)<1e-8);
+  assert.ok(!m.fighters.some(inOperation));
+  assert.ok(m.fighters.every(f=>f.maxHp-f.hp===350));
 });

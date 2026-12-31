@@ -8,6 +8,10 @@ const Arena = (() => {
   const commando = CommandoFX(ctx);
   const pi = Math.PI;
   const limit = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+  function phaseAt(time, start, duration) {
+    const p=limit((time-start)/duration,0,1);
+    return p*p*(3-2*p);
+  }
   const swing = age => Math.min(1, .42 + age * 5.8) * 2 * Combat.halfArc - Combat.halfArc;
 
   function cloud(t, size, side) {
@@ -24,22 +28,32 @@ const Arena = (() => {
     }
     ctx.globalAlpha=1;
   }
+  const finishingAngle = age => .13+1.54*(1-(1-limit(age/.115,0,1))**3);
   function blade(f, m) {
     let aim=Combat.facing(f);
     const a=f.attack;
     const combo=m.combo?.attackers.includes(f);
+    const finish=!combo && !a && m.fx.find(e=>e.type==='mistFinish' && e.side===f.side && e.age<.26);
     const ready=f.thrust<.27 && !f.smoke && !Combat.hidden(m.fighters[1-f.side]);
     if (combo) aim=m.combo.angle+f.side*pi;
+    else if (finish) aim=finish.angle;
     else if (a) aim=a.angle;
     else if (ready) aim=Combat.direction(f,m.fighters[1-f.side]);
     const mirror = Math.cos(aim)<0 ? -1:1;
     ctx.save();
+    if(combo || finish) ctx.globalAlpha=1;
     ctx.rotate(aim);
     if (combo) {
       // The hand reverses every 50 ms. Sweeps pass through the locked target.
       const phase=m.combo.ticks % 12;
-      ctx.rotate((Math.abs(phase-6)/3-1)*.88);
-      sword(ctx,.94,0,0,2.4,f.side);
+      const raise=phaseAt(m.combo.ticks,110,9);
+      ctx.rotate((Math.abs(phase-6)/3-1)*.88*(1-raise)-1.65*raise);
+      sword(ctx,.94,0,0,2.4+.95*raise,f.side);
+      if(raise>0) glow(ctx,4.18+.62*raise,-.24,.47*raise,'#b9faffee');
+    } else if (finish) {
+      const recover=phaseAt(finish.age,.105,.155);
+      ctx.rotate(finishingAngle(finish.age)-.66*recover);
+      sword(ctx,1,0,-1.35*recover,3.62-1.64*recover,f.side);
     } else if (a?.type==='slash') {
       const recovery=limit((a.age-.11)/.2,0,1);
       ctx.rotate(swing(a.age));
@@ -92,15 +106,18 @@ const Arena = (() => {
   }
   function tacticalShield(f,time) {
     const shield=f.shield;
-    const k=1-Math.pow(1-limit((time-shield.opened)/.24,0,1),3);
+    const age=time-shield.opened;
+    const lift=phaseAt(age,0,.19);
+    const inner=phaseAt(age,.11,.25), outer=phaseAt(age,.29,.26);
+    const lock=phaseAt(age,.54,.12);
+    const snap=Math.sin(pi*lock);
     const flash=limit(1-(time-shield.lastBlock)/.16,0,1);
     const trim=palette.robot;
     const ink='#070e1d';
     ctx.save();
     ctx.translate(f.x,f.y);
     ctx.rotate(shield.angle);
-    const size=Combat.radius*(.8+.2*k);
-    ctx.scale(size,size);
+    ctx.scale(Combat.radius,Combat.radius);
     ctx.lineJoin='round';
     ctx.lineCap='round';
 
@@ -113,15 +130,32 @@ const Arena = (() => {
       ctx.lineWidth=width;
       ctx.stroke();
     }
+    // A thin projected guard shows the active coverage while the metal unfolds.
+    if(age<.66) {
+      ctx.save();
+      ctx.globalAlpha=1-lock;
+      rail(1.42,-Combat.shieldHalfArc,Combat.shieldHalfArc,.25,'#2ecbff32');
+      rail(1.56,-Combat.shieldHalfArc,Combat.shieldHalfArc,.043,'#86efffba');
+      ctx.restore();
+    }
+    const rim=front+span*(inner+outer);
     for (const sign of [-1,1]) {
       ctx.save();
       ctx.scale(1,sign);
-      ctx.globalAlpha=k;
-      rail(1.23,front-.05,front+2*span*k,.12,ink);
+      ctx.globalAlpha=lift;
+      rail(1.23,front-.05,rim,.12,ink);
+      if(age<.66) {
+        rail(1.38,front-.05,rim,.055,'#60dfff');
+        glow(ctx,1.47*Math.cos(rim),1.47*Math.sin(rim),.47,'#5ceaffcf');
+      }
       for (let i=1;i>=0;i--) {
+        const fold=i ? outer : inner;
+        if(!fold) continue;
         ctx.save();
-        ctx.rotate(front+(i+.5)*span*k);
-        ctx.scale(1,.22+.78*k);
+        ctx.rotate(front+span*((i ? inner : 0)+.5*fold));
+        // Swing out from the previous hinge, then seat both sets of plates.
+        ctx.translate(.35*Math.sin(pi*fold)+.095*snap,0);
+        ctx.scale(1,fold);
         path(ctx,'M1.02 -.51L1.23 -.6L1.43 -.39L1.43 .32L1.27 .59L1.03 .49L1.13 .18V-.24Z','#647f9f',ink,.056);
         path(ctx,'M1.05 -.46L1.2 -.52L1.31 -.31V.27L1.19 .48L1.06 .42L1.16 .16V-.22Z','#182d46');
         path(ctx,'M1.25 -.53L1.41 -.38V.29L1.34 .4V-.29Z','#dbefff');
@@ -133,10 +167,10 @@ const Arena = (() => {
       ctx.restore();
     }
 
-    // Reinforced front plate with a recessed viewport and team markings.
+    // The folded nose extends first and recoils slightly as the latches close.
     ctx.save();
-    ctx.translate((1-k)*-.16,0);
-    ctx.scale(1,.55+.45*k);
+    ctx.translate(-.43*(1-lift)+.19*Math.sin(pi*lift)+.12*snap,0);
+    ctx.scale(1,.2+.8*lift);
     path(ctx,'M.99 -.67L1.28 -.83L1.55 -.56V.56L1.28 .83L.99 .67L1.07 .34V-.34Z','#9fb9cf',ink,.064);
     path(ctx,'M1.04 -.6L1.25 -.72L1.45 -.49V.49L1.25 .72L1.04 .6L1.12 .3V-.3Z','#203751');
     path(ctx,'M1.28 -.74L1.5 -.53V.53L1.28 .74L1.4 .49V-.49Z','#f1fbff');
@@ -152,6 +186,22 @@ const Arena = (() => {
     path(ctx,'M1.32 -.2V.2',null,'#ecffff',.056);
     ctx.restore();
 
+    if(age>=.51 && age<.86) {
+      const pulse=(age-.51)/.35;
+      ctx.save();
+      ctx.globalAlpha=Math.sin(pi*Math.sqrt(pulse))*(1-pulse);
+      rail(1.51+.56*pulse,-Combat.shieldHalfArc,Combat.shieldHalfArc,.058,'#9affff');
+      // Light walks from the two rear clasps to the central lock.
+      for(const sign of [-1,1]) {
+        ctx.save();
+        ctx.scale(1,sign);
+        ctx.rotate(Combat.shieldHalfArc*(1-phaseAt(pulse,0,.73)));
+        glow(ctx,1.48,0,.74,'#57edffff');
+        path(ctx,'M1.11 0L1.47 -.08L1.54 -.37L1.6 -.07L2.05 0L1.6 .07L1.54 .37L1.47 .08Z','#fff');
+        ctx.restore();
+      }
+      ctx.restore();
+    }
     if (flash>0) {
       ctx.rotate(shield.impact);
       ctx.globalAlpha=flash;
@@ -550,7 +600,6 @@ const Arena = (() => {
     if(f.inbound) return;
     if (!f.hp) return;
     if (f.inside) return;
-    const combo=m.combo?.attackers.includes(f);
     ctx.save();
     ctx.translate(f.x,f.y);
     if(f.rooted) commando.immobilized(f.rooted);
@@ -584,6 +633,7 @@ const Arena = (() => {
       ctx.scale(1-breath,1+breath+opening*.15);
     }
     if(f.kind==='gww') windPose(f,opponent);
+    if(f.kind==='commando' && f.attack?.rapid && !f.claw && !f.radio) commando.brace(f.attack);
     body(ctx,f.kind,f.side,m.time,f.kind==='gww' ? false : flip,f.flash/.12,opening,f.fogDensity);
     if(f.kind!=='gww') wounds(ctx, f.wounds, m.time);
     if(f.kind==='commando') commando.gear(f,opponent,flip);
@@ -596,7 +646,6 @@ const Arena = (() => {
         ctx.restore();
       }
     } else if(f.kind==='samurai') {
-      if(combo) ctx.globalAlpha=1;
       blade(f,m);
     } else if (f.kind==='lastKnight') {
       knightBlade(f,flip);
@@ -611,6 +660,57 @@ const Arena = (() => {
     if(f.eyes.length) fearEyes(f,m.time,opening);
     status(f,m.time);
     ctx.restore();
+  }
+  function mistFinish(e,p) {
+    ctx.rotate(e.angle);
+    const sweep=finishingAngle(e.age);
+    const fade=(1-p)**1.45;
+    const start=-1.67+(sweep+1.67)*phaseAt(p,.18,1);
+    // The tip traces a broad sickle, leaving progressively finer edges behind it.
+    function edgeBand(r,width,color) {
+      ctx.beginPath();
+      ctx.arc(0,0,r,start,sweep);
+      for(let j=24;j>=0;j--) {
+        const u=j/24, a=start+(sweep-start)*u;
+        const d=r-width*Math.sin(pi*u)*(.32+1.26*u);
+        ctx.lineTo(d*Math.cos(a),d*Math.sin(a));
+      }
+      ctx.fillStyle=color;
+      ctx.fill();
+    }
+    ctx.globalAlpha=fade;
+    edgeBand(3.18+.22*p,.055,'#b5e8ff');
+    edgeBand(3.05,1.37,'#459bd062');
+    edgeBand(3.05,.66,'#93dfffbc');
+    edgeBand(3.05,.32,'#ffffff');
+    edgeBand(2.45,.084,'#ebfbff');
+    // Split the fog across the actual contact point as the opponent is launched.
+    ctx.translate(e.reach,0);
+    ctx.rotate(1.04);
+    const split=1-(1-p)**3;
+    for(const sign of [-1,1]) {
+      ctx.save();
+      ctx.scale(sign,sign);
+      for(let i=0;i<7;i++) {
+        const x=.35+i*.28+split*(.5+.52*Math.cos(i*2.1));
+        const y=(.09+split)*(.34+.65*Math.sin(i*2.8));
+        ctx.save();
+        ctx.translate(x,y);
+        ctx.rotate(.16*Math.sin(i*2.8));
+        ctx.globalAlpha=fade*.24;
+        ctx.scale(.63+.46*split,.42+.55*split);
+        path(ctx,'M-.78 0Q-.21 -.16 .09 -.13T.87 .03Q.32 -.03 .06 .06T-.78 0Z','#a4d2eb');
+        ctx.globalAlpha=fade;
+        path(ctx,'M0 0L.32 -.028L.55 -.01Z','#edffff');
+        ctx.restore();
+      }
+      ctx.restore();
+    }
+    ctx.globalAlpha=fade;
+    ctx.scale(1+.28*split,1-p);
+    glow(ctx,0,0,.92,'#c1fbffdf');
+    path(ctx,'M-3.16 0L0 -.19L3.16 0L0 .19Z','#69deff85');
+    path(ctx,'M-3.21 0L-.16 -.069L0 -.58L.08 -.071L3.21 0L.16 .069L0 .58L-.08 .071Z','#fff');
   }
   function slash(e, p) {
     // Follow the blade through its 150-degree sweep, then retract the tail.
@@ -987,7 +1087,7 @@ const Arena = (() => {
     } else if (p.type === 'bullet') {
       ctx.rotate(p.angle);
       const travel = Math.hypot(p.x-p.origin.x,p.y-p.origin.y);
-      if (p.pistol) commando.tracer(travel);
+      if (p.pistol) commando.tracer(travel,p.rapid);
       else if (travel >= .86) {
         ctx.scale(Math.min(1,travel-.7),1);
         glow(ctx,0,0,.18,'#ffb93985');
@@ -1054,6 +1154,7 @@ const Arena = (() => {
     const flip = Math.cos(e.angle)<0 ? -1 : 1;
     ctx.rotate(e.angle);
     ctx.scale(1,flip);
+    if(e.rapid) ctx.scale(1.48,1.48);
     ctx.translate(-.05-p*.66,-.24-p*(2.28-1.6*p));
     ctx.rotate(10*p);
     ctx.globalAlpha = Math.min(1,(1-p)*2);
@@ -1362,6 +1463,7 @@ const Arena = (() => {
       path(ctx,'M-.44 0L-.07 -.06L0 -.47L.07 -.06L.44 0L.07 .06L0 .47L-.07 .06Z','#fff7ce');
     }
     if(e.type==='slash') slash(e,p);
+    if(e.type==='mistFinish') mistFinish(e,p);
     if(e.type==='parry') parryImpact(e,p);
     if(e.type==='metal') {
       ctx.rotate(e.angle);
@@ -1459,7 +1561,7 @@ const Arena = (() => {
     for(const e of m.fx) if(['threadCut','mistBounce','mistContact','mistDissolve','mirrorBreak'].includes(e.type)) windImpact(e);
     for(const e of m.fx) if(e.type==='crushSpray') crushSpray(e);
     for(const e of m.fx) if (e.type==='caneSwing') effect(e);
-    for(const e of m.fx) if(['impact','cut','brass','spark','stormBlock','waveAfterimage','bayonetHit','parry','manhattan'].includes(e.type)) effect(e);
+    for(const e of m.fx) if(['impact','cut','brass','spark','stormBlock','waveAfterimage','bayonetHit','parry','manhattan','mistFinish'].includes(e.type)) effect(e);
     for(const f of m.fighters) {
       if(!f.hp || f.inbound || f.smoke>0) continue;
       const left=limit(f.x-.55,.03,8.87);

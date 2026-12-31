@@ -42,11 +42,88 @@ function CommandoFX(ctx) {
       arc(.16+.84*t,-1.22,.2,mint,.075);
     }
   }
+  // A contracting sight marks the start of the burst. Keep it behind the fighter.
+  function operation(f,time) {
+    const age=time-f.operationAt;
+    const p=clamp(age/.28), spread=(1-p)**3;
+    const flash=f.attack?.rapid ? 1-clamp(f.attack.age/.095) : 0;
+    ctx.save();
+    ctx.translate(f.x,f.y);
+    ctx.globalAlpha=.43+.32*flash;
+    glow(ctx,0,0,1.28+.38*flash,'#ff8b2dd0');
+    ctx.rotate(spread*.72);
+    if(p<1) {
+      ctx.globalAlpha=1-p*p;
+      brackets(.76+spread*1.26,'#ffca77',.042);
+      for(let i=0;i<8;i++) {
+        ctx.rotate(pi/4);
+        const x=.98+1.38*spread;
+        ctx.fillStyle=i%2 ? '#ff9945' : '#fff5cc';
+        ctx.fillRect(x,-.018,.17+.5*spread,.036);
+      }
+    }
+    ctx.globalAlpha=.68+.3*flash;
+    const r=.7+.065*flash+.58*spread;
+    for(let i=0;i<4;i++){
+      ctx.rotate(pi/2);
+      arc(r,.32,1.23,'#ffbc62',.036);
+    }
+    ctx.restore();
+  }
+  function rapidStrike(e) {
+    const t=e.age/e.life, fly=1-(1-t)**3;
+    ctx.save();
+    ctx.translate(e.x,e.y);
+    ctx.rotate(e.angle);
+    ctx.globalAlpha=(1-t)**1.6;
+    if(e.knife) {
+      // Alternate the edges of the thrust, leaving a short tapered wake.
+      ctx.scale(1,e.hand);
+      ctx.save();
+      ctx.scale(e.reach,1);
+      path(ctx,'M.07 .21Q.59 -.45 1.18 -.08Q.72 -.21 .07 .29Z','#b4f6ff');
+      path(ctx,'M.15 -.04L1.23 0L.12 .15Z','#79e8ff8c');
+      ctx.restore();
+      ctx.translate(e.reach,0);
+      glow(ctx,0,0,.72,'#8deafff5');
+    } else {
+      // The muzzle blast stays at the firing point as the shooter recoils.
+      ctx.translate(1.48,0);
+      glow(ctx,0,0,.81,'#ff7625bf');
+      if(t<.48) {
+        ctx.save();
+        ctx.globalAlpha=1-t/.48;
+        ctx.scale(.68-.39*t,.62*e.hand);
+        path(ctx,'M0 -.09L.53 -.53L.32 -.17L1.85 0L.46 .16L.75 .41L0 .1Z','#ff922a');
+        path(ctx,'M0 -.079L.28 -.22L.2 -.09L1.38 0L.25 .1L0 .079Z','#fff6ce');
+        ctx.restore();
+      }
+    }
+    for(let i=0;i<9;i++) {
+      ctx.save();
+      ctx.rotate((i-4)*.29*e.hand);
+      ctx.translate(.13+fly*(.42+.53*Math.abs(Math.sin(i*4.7+e.hand))),0);
+      ctx.scale(.42+.66*Math.cos(i*1.9)**2,1);
+      path(ctx,'M0 -.024L.52 0L0 .024Z',i%2 ? '#fffcdd' : e.knife ? '#66d9ff' : '#ff9638');
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+  function brace(a) {
+    const t=clamp(a.age/a.duration);
+    const thrust=a.type==='knife';
+    const pulse=thrust ? 1-ease(t) : Math.sin(pi*Math.sqrt(t));
+    ctx.rotate(a.angle);
+    ctx.translate((thrust ? .32 : -.21)*pulse,0);
+    const stretch=(thrust ? .17 : -.11)*pulse;
+    ctx.scale(1+stretch,1-stretch);
+    ctx.rotate(-a.angle);
+  }
   function stab(a) {
     const t=clamp(a.age/a.duration);
     const extension=1-ease(clamp((t-.22)/.78));
-    const tip=lerp(2.44,Math.max(2.48,a.reach/Combat.radius-.77),extension);
-    ctx.rotate(.44*(1-extension));
+    const tip=lerp(2.44,Math.max(2.48,a.reach/Combat.radius-(a.rapid ? .32 : .77)),extension);
+    ctx.rotate((a.rapid ? a.hand*.89 : .44)*(1-extension));
     ctx.save();
     ctx.globalAlpha*=extension;
     ctx.scale(tip,1);
@@ -60,7 +137,7 @@ function CommandoFX(ctx) {
       path(ctx,'M-.94 0L-.11 -.081L.25 -.51L.1 -.06L.49 0L.052 .064L-.26 .56L-.12 .08Z','#efffff');
       ctx.restore();
     }
-    const scale=1+.28*clamp((tip-2.48)/1.64);
+    const scale=(a.rapid ? 1.19 : 1)+.28*clamp((tip-2.48)/1.64);
     ctx.scale(scale,scale);
     ctx.translate(-1.54,0);
     fieldKnife(ctx);
@@ -76,7 +153,14 @@ function CommandoFX(ctx) {
       ctx.rotate(angle);
       if(Math.cos(angle)<0) ctx.scale(1,-1);
       if(a?.type==='knife') stab(a);
-      else {
+      else if(a?.rapid) {
+        const t=clamp(a.age/a.duration);
+        const kick=Math.sin(pi*Math.sqrt(t));
+        ctx.translate(1.12-.2*kick,.125);
+        ctx.rotate(-.29*kick);
+        ctx.scale(1.18,1.18);
+        sidearm(ctx,kick,0);
+      } else {
         const recoil=a ? 1-ease(clamp(a.age/Math.min(.15,a.duration))) : 0;
         ctx.translate(1,.115);
         sidearm(ctx,recoil,a?clamp(1-a.age/.068):0);
@@ -84,8 +168,12 @@ function CommandoFX(ctx) {
     }
     ctx.restore();
   }
-  function tracer(distance) {
-    ctx.scale(Math.min(1,distance/2.45),1);
+  function tracer(distance,rapid) {
+    if(rapid) {
+      distance-=1.48;
+      if(distance<=0) return;
+    }
+    ctx.scale(Math.min(rapid ? 1.6 : 1,distance/2.45),rapid ? 1.55 : 1);
     path(ctx,'M-2.45 0L0 -.106V.106Z','#ff6d275d');
     path(ctx,'M-2.09 0L-.066 -.059L.151 0L-.066 .059Z','#ff9946');
     path(ctx,'M-1.29 0L-.044 -.033L.138 0L-.044 .033Z','#fff8ce');
@@ -422,6 +510,8 @@ function CommandoFX(ctx) {
     if(m.time<3 && m.fighters.some(f=>f.inbound && !f.bombarded)) warning(m.time);
     for(const item of m.supplies) supply(item,m.time);
     for(const e of m.fx) if(e.type==='barrage') barrage(e.age/e.life);
+    for(const f of m.fighters) if(Combat.inOperation(f)) operation(f,m.time);
+    for(const e of m.fx) if(e.type==='rapidStrike') rapidStrike(e);
   }
-  return {ground,airSupport,gear,immobilized,rapid,tracer,fragments,pickup};
+  return {ground,airSupport,gear,brace,immobilized,rapid,tracer,fragments,pickup};
 }

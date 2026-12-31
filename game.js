@@ -139,7 +139,7 @@
       else if (f.kind==='commando') {
         if (f.inbound) skill=match.time<3 ? '작전 · 포격 '+(3-match.time).toFixed(1)+'초' : '헬기 강하 '+(5-match.time).toFixed(1)+'초';
         else if (f.radio) skill='무전 중 '+f.radio.toFixed(1)+'초';
-        else if (f.burst) skill='작전 개시 · '+f.burst+'회 남음';
+        else if (Combat.inOperation(f)) skill='작전 개시 · 0.5× · '+(f.burst ? f.burst+'회 남음' : '마지막 일격');
         else skill=f.attack?.type==='knife' ? '단검 찌르기' : '특수전 권총';
       }
       else if (f.kind==='doorMan') {
@@ -265,7 +265,7 @@
         portraits.forEach((c,i) => Art.portrait(c,choices[i],i,animationTime));
       }
     } else if (!paused && (overlay.hidden || !match.over)) {
-      Combat.advance(match,dt);
+      Combat.advance(match,dt,{realtime:true});
       Arena.draw(match,shaking);
       hud();
       Recording.paint(match.sounds.length > 0);

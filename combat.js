@@ -1224,6 +1224,9 @@ const Combat = (() => {
         sound(m, 'cut', f);
       }
       if (c.ticks === 119) {
+        // Anchor the finishing stroke before either fighter moves or is knocked back.
+        effect(m,'mistFinish',f,.42,{angle,reach:distance(f,victim)});
+        sound(m,'slash',f);
         if (!damage(m, victim, 300, f)) continue;
         victim.bleed += 3;
         Object.assign(victim, unit(angle));
@@ -1384,6 +1387,7 @@ const Combat = (() => {
     if (!f.operation && !f.burst) {
       f.operation=60;
       f.burst=10;
+      f.operationAt=m.time;
       f.training=Math.min(f.training,.1);
       // A regular shot less than a second ago must not count as burst shot 1.
       m.fx=m.fx.filter(e=>!(e.type==='notice' && e.side===f.side && e.name==='코만도 훈련'));
@@ -1396,14 +1400,18 @@ const Combat = (() => {
     const angle=direction(f,target), reach=distance(f,target);
     const knife=reach<=3+1e-9;
     f.attack={type:knife?'knife':'pistol',angle,reach,age:0,rapid:f.burst>0,duration:f.burst ? .1 : .22};
-    if(f.burst) f.burst--;
+    if(f.burst) {
+      f.burst--;
+      f.attack.hand=f.burst%2 ? 1 : -1;
+      effect(m,'rapidStrike',f,knife ? .14 : .12,{angle,knife,reach,hand:f.attack.hand});
+    }
     f.training=f.burst ? .1 : 1;
     notifySkill(m,f,'코만도 훈련',knife?75:35);
     if (knife) {
       if(damage(m,target,75,f)) target.rooted=knifeRootDuration;
       sound(m,'thrust',f);
     } else {
-      effectAt(m,'brass',f.x+.57*Math.cos(angle),f.y+.57*Math.sin(angle),f.side,.26,{angle});
+      effectAt(m,'brass',f.x+.57*Math.cos(angle),f.y+.57*Math.sin(angle),f.side,.26,{angle,rapid:f.attack.rapid});
       launch(m,{type:'bullet',side:f.side,x:f.x,y:f.y,origin:{x:f.x,y:f.y},angle,
         vx:80*Math.cos(angle),vy:80*Math.sin(angle),life:.2,damage:35,pistol:true,rapid:f.attack.rapid});
       sound(m,'rifle',f);
@@ -1673,11 +1681,17 @@ const Combat = (() => {
     for(const f of m.fighters) if(f.claw && m.time-f.claw.at>=1-1e-9) crush(m,f);
     m.over = m.fighters.some(f => f.hp <= 0);
   }
-  function advance(m, dt) {
+  // The last shot consumes the counter immediately, but its motion still plays at half speed.
+  const inOperation = f => f.kind==='commando' && f.hp>0 &&
+    (f.burst>0 || (f.attack?.rapid===true && f.attack.age < f.attack.duration-1e-9));
+  function advance(m, dt, {realtime=false}={}) {
     m.elapsed += dt;
-    // A whole interval (e.g. 8 s) must include its last tick despite float drift.
+    // The browser supplies real seconds. Keep all physics, cooldowns and effects
+    // on the same fixed simulation step, even if a frame spans a speed change.
     while (m.elapsed >= step - 1e-10) {
-      m.elapsed = Math.max(0,m.elapsed - step);
+      const interval=realtime && !m.over && m.fighters.some(inOperation) ? 2*step : step;
+      if (m.elapsed < interval-1e-10) break;
+      m.elapsed = Math.max(0,m.elapsed - interval);
       m.shake = Math.max(0, m.shake - step);
       if (m.stop > 0) {
         m.stop = Math.max(0, m.stop - step);
@@ -1688,7 +1702,7 @@ const Combat = (() => {
       if (!m.over) tick(m);
     }
   }
-  return { create, advance, hidden, flickerDuration, knifeRootDuration, doorLimit, doorWidth, doorHeight, doorDelay, caneLength, caneWidth, sabotageRadius, visitTicks,
+  return { create, advance, inOperation, hidden, flickerDuration, knifeRootDuration, doorLimit, doorWidth, doorHeight, doorDelay, caneLength, caneWidth, sabotageRadius, visitTicks,
     daggerLocked, lastSwordReach, cleaveDepth, cleaveTravel, knightPrepTicks, stormRadius, noticeColor, skillEnglish, roster, size, radius, mistRadius, step, halfArc, swordWait, parryRadius, guarding, shieldHalfArc, shieldReductionPct, inArc, inLine, facing, direction, podsScheduled };
 })();
 if (typeof module !== 'undefined') module.exports = Combat;
