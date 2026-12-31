@@ -57,6 +57,7 @@
     updatePick(side);
   });
   const skillsByKind = {
+    treasureHunter: [['shovel','도굴삽'],['excavation','발굴'],['knowledge','지식의 힘']],
     gww: [['points','검은 안개','Black smoke'],['mist','검은 안개'],['portraits','자화상']],
     horrorMan: [['blackout','암전'],['fearCd','공포'],['changed','변신']],
     commando: [['training','코만도 훈련'],['drop','데드 드롭'],['operation','작전 개시']],
@@ -102,6 +103,9 @@
       for (const {key,value,item} of timers[f.side]) {
         const tenths = key==='points' ? 0 : key==='changed' ? (f.changed ? 0 : 1) : Math.ceil(f[key]*10 - 1e-8);
         let label = tenths > 0 ? (tenths/10).toFixed(1)+'초' : '준비';
+        if(key==='excavation' && f.dig) label='발굴 중';
+        if(key==='shovel' && f.dig && !f.shovel) label='대기';
+        if(key==='shovel') item.classList.toggle('empowered',f.empowered);
         const podsOff = key==='pods' && !f.salvo && !Combat.podsScheduled(f);
         const daggerWaiting = key==='dagger' && !tenths && Combat.daggerLocked(match,f);
         const suspended=f.inside?.visited && (key==='door' || key==='cane');
@@ -142,6 +146,10 @@
         else if (Combat.inOperation(f)) skill='작전 개시 · 0.5× · '+(f.burst ? f.burst+'회 남음' : '마지막 일격');
         else skill=f.attack?.type==='knife' ? '단검 찌르기' : '특수전 권총';
       }
+      else if (f.kind==='treasureHunter') {
+        if (f.dig) skill='발굴 중';
+        else if (f.attack) skill=f.attack.empowered ? '강화 도굴삽' : '도굴삽';
+      }
       else if (f.kind==='doorMan') {
         const state=f.inside;
         if (state?.visited) {
@@ -176,7 +184,8 @@
       else if (f.kind === 'majorJoe' && match.time - f.thrownAt < .76) skill = '수류탄';
       else if (f.attack) skill = f.attack.type==='thrust' ? '찌르기' : '베기';
       const slow = f.slowTicks ? '감속 '+f.slowPct+'% '+(Math.ceil(f.slowTicks*Combat.step*10)/10).toFixed(1)+'초' : '';
-      const line = [f.claw?'':skill, f.claw?'손아귀 · 공격 및 쿨타임 정지':'',f.eyes.length?'공포 '+f.eyes.length+'/10':'', f.bleed ? '출혈 '+f.bleed : '', slow].filter(Boolean).join(' · ');
+      const loot=f.kind==='treasureHunter' ? '보물 '+f.treasure+' · '+(f.empowered ? '다음 삽 +' : '강화 시 +')+Combat.treasureBonus(f) : '';
+      const line = [f.claw?'':skill, f.claw?'손아귀 · 공격 및 쿨타임 정지':'',loot,f.eyes.length?'공포 '+f.eyes.length+'/10':'', f.bleed ? '출혈 '+f.bleed : '', slow].filter(Boolean).join(' · ');
       const action = panel.querySelector('.action');
       if (action.textContent !== line) action.textContent = line;
     }

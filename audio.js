@@ -196,6 +196,19 @@ const AudioFx = (() => {
     } else if (type === 'block') {
       noise(.05,.047,3200,'bandpass');
       tone(920,510,.09,.028,'triangle');
+    } else if (type === 'dig') {
+      noise(.12,.08,560,'lowpass');
+      noise(.09,.038,2200,'bandpass',.038);
+      tone(146,54,.11,.075,'sine');
+    } else if (type === 'treasure' || type === 'empower') {
+      const ring=type==='empower' ? 1200 : 1840;
+      tone(ring,ring*.99,.22,.048,'sine');
+      tone(ring*1.48,ring*1.47,.31,.033,'sine',.064);
+    } else if (type === 'shovel' || type === 'relicHit') {
+      noise(.13,.115,1060,'bandpass');
+      tone(200,48,.14,.17,'sine');
+      tone(741,684,.16,.047,'triangle');
+      if(type==='relicHit') tone(1660,1480,.37,.066,'sine');
     } else if (type === 'cut') {
       noise(.07, .05, 3000, 'highpass');
       tone(2100, 650, .08, .03, 'triangle');

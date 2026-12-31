@@ -596,6 +596,100 @@ const Arena = (() => {
     path(ctx,'M-.05 .39Q.76 .82 .93 .38Q.73 .24 .51 .36L.09 .14Z','#000');
     ctx.restore();
   }
+  function shovelAngle(age) {
+    return .08+1.24*(1-(1-limit(age/.115,0,1))**3);
+  }
+  function hunterTool(f,time,flip,down) {
+    const a=f.attack;
+    ctx.save();
+    if(f.dig) {
+      ctx.scale(f.digSide,1);
+      Art.shovel(ctx,.92-.27*down,.35-.49*down,-1.14+1.87*down,2.08-.66*down,f.empowered);
+    } else if(a?.type==='shovel') {
+      const settle=phaseAt(a.age,.12,.22);
+      ctx.rotate(a.angle);
+      ctx.scale(1,Math.cos(a.angle)<0 ? -1 : 1);
+      ctx.rotate(shovelAngle(a.age)-.85*settle);
+      Art.shovel(ctx,.95,0,-1.26*settle,3.08-1.05*settle,a.empowered);
+    } else {
+      ctx.scale(flip ? -1 : 1,1);
+      Art.shovel(ctx,1.01,.5,-.94+.055*Math.sin(time*4),2.07,f.empowered);
+    }
+    ctx.restore();
+  }
+  function digSite(f) {
+    ctx.save();
+    ctx.translate(f.x+.76*f.digSide,f.y+.41);
+    const r=.17+.36*phaseAt(1-f.dig,.13,.73);
+    oval(ctx,0,0,r,.19,'#291c19','#a86c41',.046);
+    oval(ctx,0,.024,r*.84,.117,'#0a0a15');
+    for(let i=0;i<7;i++) {
+      const a=pi*i/6;
+      oval(ctx,r*Math.cos(a),.17*Math.sin(a),.065+.027*(i%3),.062,i%2?'#8c5735':'#cf9351');
+    }
+    if(f.dig<.35) glow(ctx,0,0,.61*(1-f.dig/.35),'#ffc63cdb');
+    ctx.restore();
+  }
+  function shovelSwing(e,p) {
+    ctx.rotate(e.angle);
+    ctx.scale(1,Math.cos(e.angle)<0 ? -1 : 1);
+    const sweep=shovelAngle(e.age);
+    const start=-1.54+(sweep+1.54)*p*p;
+    const bright=e.empowered;
+    ctx.globalAlpha=(1-p)**1.25;
+    for(const [r,w,color] of [[2,.38,bright?'#ff9c30a1':'#84caef7a'],[2,.087,bright?'#fff29b':'#d6f7ff'],[1.64,.038,bright?'#ffd353':'#8fd6ff']]){
+      ctx.beginPath();ctx.arc(0,0,r,start,sweep);
+      for(let i=14;i>=0;i--) {
+        const u=i/14,a=start+u*(sweep-start),d=r-w*u;
+        ctx.lineTo(d*Math.cos(a),d*Math.sin(a));
+      }
+      ctx.fillStyle=color;ctx.fill();
+    }
+    if(bright) {
+      for(let i=0;i<10;i++){
+        ctx.save();ctx.rotate(sweep-(sweep-start)*i/10);
+        ctx.translate(2+.47*p+.13*Math.cos(i*4),0);
+        path(ctx,'M-.14 0L0 -.06L.14 0L0 .06Z','#ffec96');
+        ctx.restore();
+      }
+    }
+  }
+  function treasureEffect(e,p) {
+    const fly=1-(1-p)**3;
+    ctx.save();
+    ctx.translate(e.x,e.y);
+    ctx.globalAlpha=limit((1-p)*3,0,1);
+    if(e.type==='dirt') {
+      for(let i=0;i<8;i++){
+        ctx.save();
+        ctx.translate(e.sign*fly*(.15+.68*Math.cos(2.2*i)),p*(p-1)*(1.6+i*.25));
+        ctx.rotate(7*p+i);
+        ctx.scale(1-p,1-p);
+        path(ctx,'M-.09 0L-.03 -.08L.08 -.04L.06 .06L-.04 .05Z',i%2?'#dc9e58':'#875033');
+        ctx.restore();
+      }
+    } else if(e.type==='treasure') {
+      const x=limit(e.x+.76*e.sign,.78,9.22)-e.x;
+      const y=e.y<1.58 ? .44+.68*fly : .4-1.42*fly;
+      ctx.translate(x,y);
+      glow(ctx,0,0,.7,'#ffb121a8');
+      ctx.translate(-.32,0);
+      path(ctx,'M-.26 -.04L-.14 -.18H.14L.26 -.04L0 .23Z','#f09831','#472525',.035);
+      path(ctx,'M-.26 -.04L-.14 -.18H.14L.26 -.04Z','#fff6b4');
+      path(ctx,'M-.107 -.04L0 -.18L.107 -.04L0 .23Z','#ffd25c');
+      ctx.resetTransform();
+      textAt('+'+e.gain,e.x+x+.29,e.y+y,.41,'#ffdd6b');
+    } else if(e.type==='empower') {
+      ctx.globalAlpha=1-p;
+      for(let i=0;i<8;i++){
+        ctx.rotate(pi/4);ctx.save();
+        ctx.translate(1.56-.89*fly,0);
+        path(ctx,'M-.24 0L0 -.062L.11 0L0 .062Z','#ffe383');
+        ctx.restore();
+      }
+    }
+    ctx.restore();
+  }
   function character(f, m) {
     if(f.inbound) return;
     if (!f.hp) return;
@@ -617,8 +711,8 @@ const Arena = (() => {
     const joe = f.kind === 'majorJoe';
     const aim = joe ? joeAim(f,m) : 0;
     const opponent = m.fighters[1-f.side];
-    const flip = f.shield ? Math.cos(f.shield.angle)<0 :
-      (f.kind==='commando' || f.kind==='robot333' || f.kind==='lastKnight') && !Combat.hidden(opponent) ? opponent.x<f.x : joe ? Math.cos(aim)<0 : f.dx<0;
+    const flip = f.shield ? Math.cos(f.shield.angle)<0 : f.dig ? f.digSide<0 :
+      (f.kind==='commando' || f.kind==='robot333' || f.kind==='lastKnight' || f.kind==='treasureHunter') && !Combat.hidden(opponent) ? opponent.x<f.x : joe ? Math.cos(aim)<0 : f.dx<0;
     if (f.kind==='robot333') robotGear(f,m);
     if(f.claw){
       const s=pressure(f,m.time);
@@ -633,10 +727,20 @@ const Arena = (() => {
       ctx.scale(1-breath,1+breath+opening*.15);
     }
     if(f.kind==='gww') windPose(f,opponent);
+    let down=0;
+    if(f.dig) {
+      // Three scoops, with soil released at 0.20, 0.52 and 0.84 seconds.
+      const beat=(1-f.dig)%.32;
+      down=phaseAt(beat,.085,.115)*(1-phaseAt(beat,.21,.11));
+      ctx.translate(.095*f.digSide*down,.11*down);
+      ctx.rotate(.13*down*f.digSide);
+      ctx.scale(1+.06*down,1-.09*down);
+    }
     if(f.kind==='commando' && f.attack?.rapid && !f.claw && !f.radio) commando.brace(f.attack);
     body(ctx,f.kind,f.side,m.time,f.kind==='gww' ? false : flip,f.flash/.12,opening,f.fogDensity);
     if(f.kind!=='gww') wounds(ctx, f.wounds, m.time);
     if(f.kind==='commando') commando.gear(f,opponent,flip);
+    else if(f.kind==='treasureHunter') hunterTool(f,m.time,flip,down);
     else if(f.kind==='doorMan') {
       if (f.attack?.type==='cane') caneThrust(f.attack);
       else {
@@ -1463,6 +1567,7 @@ const Arena = (() => {
       path(ctx,'M-.44 0L-.07 -.06L0 -.47L.07 -.06L.44 0L.07 .06L0 .47L-.07 .06Z','#fff7ce');
     }
     if(e.type==='slash') slash(e,p);
+    if(e.type==='shovelSwing') shovelSwing(e,p);
     if(e.type==='mistFinish') mistFinish(e,p);
     if(e.type==='parry') parryImpact(e,p);
     if(e.type==='metal') {
@@ -1531,6 +1636,8 @@ const Arena = (() => {
       ctx.fillRect(0,i,10,1/unit);
     }
     commando.ground(m);
+    for(const f of m.fighters) if(f.dig && f.hp) digSite(f);
+    for(const e of m.fx) if(e.type==='shovelSwing') effect(e);
     for(const f of m.fighters) if(f.points && f.hp) windField(f,m.time);
     for(const z of m.zones) radiationZone(z);
     for(const f of m.fighters) if (f.doors && f.hp) doorField(f,m.time);
@@ -1557,6 +1664,7 @@ const Arena = (() => {
       for(const f of m.fighters) if(f.changed && f.hp) roots(f,m.time);
     }
     for(const f of m.fighters) character(f,m);
+    for(const e of m.fx) if(e.type==='dirt' || e.type==='treasure' || e.type==='empower') treasureEffect(e,e.age/e.life);
     for(const f of m.fighters) if(f.claw && f.hp) wallHand(f,m.time);
     for(const e of m.fx) if(['threadCut','mistBounce','mistContact','mistDissolve','mirrorBreak'].includes(e.type)) windImpact(e);
     for(const e of m.fx) if(e.type==='crushSpray') crushSpray(e);
@@ -1569,6 +1677,7 @@ const Arena = (() => {
       if (f.kind==='horrorMan' || f.claw) y=f.y>1.21 ? f.y-1.18 : f.y+1.08;
       if (f.kind==='doorMan') y=f.y-1.04;
       if (f.kind==='commando') y=f.y>1.07 ? f.y-.88 : f.y+.68;
+      if (f.kind==='treasureHunter') y=f.y>1.18 ? f.y-.94 : f.y+.81;
       if (f.kind==='robot333' && (f.shield || f.salvo || (Combat.podsScheduled(f) && f.pods<.22))) {
         const gap=f.shield ? .96 : 1.24;
         y=f.y>gap+.03 ? f.y-gap : f.y+gap-.07;
@@ -1579,6 +1688,10 @@ const Arena = (() => {
       ctx.fillStyle=palette.health;
       ctx.fillRect(left,y,1.1*f.hp/f.maxHp,.067);
       if(f.burst) commando.rapid(f,left,y);
+      if(f.dig) {
+        ctx.fillStyle='#59432f';ctx.fillRect(left,y+.105,1.1,.063);
+        ctx.fillStyle='#ffca62';ctx.fillRect(left,y+.105,1.1*(1-f.dig),.063);
+      }
     }
     ctx.restore();
     for(const e of m.fx) if(e.type==='damage'||e.type==='heal') effect(e);

@@ -385,6 +385,56 @@ const Art = (() => {
     glove(ctx,-.326,.044);
     ctx.restore();
   }
+  function explorer(ctx,time) {
+    // A broad felt hat, a folded scarf and a brass compass on the hatband.
+    oval(ctx,0,0,1,1,'#c9b690',ink,.065);
+    oval(ctx,-.05,-.06,.94,.94,'#fff0c8');
+    path(ctx,'M-.98 -.25Q-.15 .2 .99 -.12L.94 -.47H-.93Z','#d1b185');
+    path(ctx,'M-.73 .44L-1.25 .51L-1.04 .69L-1.18 .91L-.56 .71Z','#197d7b',ink,.047);
+    path(ctx,'M-.94 .29Q-.28 .67 .93 .31L.77 .67L.41 .78L.15 1.06L-.43 .91L-.8 .66Z','#14595d',ink,.056);
+    path(ctx,'M-.88 .36Q-.16 .7 .84 .4L.59 .58Q-.34 .78 -.79 .56Z','#5ce1bc');
+    path(ctx,'M-.61 .62L.11 .82L.57 .62L.16 .98Z','#25958c');
+    ctx.save();
+    ctx.rotate(.072+.018*Math.sin(time*3));
+    oval(ctx,-.03,-.4,1.34,.26,'#855130',ink,.066);
+    path(ctx,'M-1 -.47L-.8 -1.17Q-.76 -1.4 -.45 -1.33L-.09 -1.24L.5 -1.35Q.7 -1.39 .77 -1.17L.97 -.44Z','#a26337',ink,.061);
+    path(ctx,'M-.85 -.54L-.72 -1.13Q-.7 -1.28 -.47 -1.23L-.08 -1.14L.56 -1.26L.66 -.65Z','#dc9751');
+    path(ctx,'M-.61 -1.15L-.16 -1.06L-.54 -.97L-.77 -.78Z','#ffd88c');
+    path(ctx,'M-.91 -.81Q0 -.6 .86 -.87L.96 -.53Q.05 -.24 -.99 -.5Z','#553123',ink,.047);
+    path(ctx,'M-1.36 -.49Q-.11 -.31 1.29 -.65L1.33 -.47Q.13 -.02 -1.31 -.31Z','#e5ab67',ink,.05);
+    path(ctx,'M-1.23 -.42Q-.03 -.28 1.23 -.58',null,'#ffe6a6',.046);
+    oval(ctx,.43,-.63,.255,.255,'#ebb058',ink,.04);
+    oval(ctx,.43,-.63,.181,.181,'#19383f','#ffecae',.028);
+    path(ctx,'M.34 -.42L.37 -.66L.52 -.84L.49 -.61Z','#fff2c6');
+    path(ctx,'M.37 -.66L.52 -.84L.49 -.61Z','#f86540');
+    ctx.restore();
+  }
+  // Local +X points from the grip to the cutting edge.
+  function shovel(ctx,x,y,angle,length,charged=false) {
+    ctx.save();
+    ctx.translate(x,y);ctx.rotate(angle);
+    ctx.lineJoin='round';
+    const neck=length-.88;
+    if(charged) glow(ctx,length-.38,0,1.05,'#ffb434df');
+    path(ctx,'M-.26 0L-.52 -.24H-.67V.24H-.52Z',null,ink,.14);
+    path(ctx,'M-.26 0L-.52 -.24H-.67V.24H-.52Z',null,'#b77a43',.081);
+    path(ctx,'M-.67 -.21V.21',null,'#ffc978',.096);
+    ctx.fillStyle=ink;ctx.fillRect(-.3,-.104,neck+.41,.208);
+    ctx.fillStyle='#ad6334';ctx.fillRect(-.29,-.073,neck+.37,.146);
+    ctx.fillStyle='#ffd58b';ctx.fillRect(-.29,-.067,neck+.37,.045);
+    glove(ctx,0,.035);
+    ctx.translate(neck,0);
+    path(ctx,'M-.04 -.4H.37Q.71 -.36 .9 0Q.71 .36 .37 .4H-.04L.04 .12V-.12Z',charged?'#ca752a':'#506984',ink,.064);
+    path(ctx,'M.04 -.34H.37Q.65 -.29 .83 0L.49 .09L.1 .08Z',charged?'#ffcf54':'#adc8da');
+    path(ctx,'M.38 -.38Q.73 -.29 .9 0Q.68 .34 .38 .38L.7 0Z',charged?'#fff7bc':'#f1f8fc');
+    path(ctx,'M-.26 -.12L.04 -.13L.57 0L.04 .13L-.26 .12Z',charged?'#ffe795':'#738fa9',ink,.035);
+    path(ctx,'M-.2 -.08H.04L.38 0L-.2 -.02Z','#fff7dc');
+    if(charged) {
+      ctx.fillStyle='#fff5be';ctx.fillRect(-neck+.23,-.038,neck-.49,.076);
+      path(ctx,'M.38 -.22L.54 -.34L.53 -.57L.61 -.38L.82 -.33L.62 -.29L.57 -.13L.52 -.29Z','#fff');
+    }
+    ctx.restore();
+  }
   function gentleman(ctx,side) {
     const t={mid:'#812440',main:'#cf4865'};
     oval(ctx,0,0,1,1,'#19182b',ink,.07);
@@ -530,6 +580,8 @@ const Art = (() => {
     if (flip) ctx.scale(-1, 1);
     if (kind === 'samurai') {
       wanderer(ctx, side);
+    } else if (kind==='treasureHunter') {
+      explorer(ctx,time);
     } else if (kind==='gww') {
       blackCloud(ctx,time,density,false,flash);
     } else if (kind==='horrorMan') {
@@ -680,8 +732,13 @@ const Art = (() => {
       ctx.restore();
     }
     if (kind==='doorMan') ctx.translate(0,.08);
+    if (kind==='treasureHunter') ctx.translate(-.15*(side ? -1 : 1),.1+.024*Math.sin(3*time));
     if (kind==='commando') ctx.translate(0,.06+.028*Math.sin(time*2.6));
     body(ctx, kind, side, time, side === 1);
+    if (kind==='treasureHunter') {
+      ctx.scale(side ? -1 : 1,1);
+      shovel(ctx,1.01,.5,-.94+.046*Math.sin(time*3),2.23);
+    }
     if (kind==='commando') {
       ctx.scale(side ? -1 : 1,1);
       ctx.save();
@@ -715,6 +772,6 @@ const Art = (() => {
     }
     ctx.restore();
   }
-  return { puff, blackCloud, palette, chevrons, glove, fieldKnife, sidearm, cane, greatsword, trefoil, littleBoy, oval, glow, path, portrait, body, sword, rifle, wounds, alloy, pod };
+  return { puff, blackCloud, palette, chevrons, glove, fieldKnife, sidearm, shovel, cane, greatsword, trefoil, littleBoy, oval, glow, path, portrait, body, sword, rifle, wounds, alloy, pod };
 })();
 if (typeof module !== 'undefined') module.exports = Art;

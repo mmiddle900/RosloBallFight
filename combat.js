@@ -39,6 +39,7 @@ const Combat = (() => {
   const rangeLife = 0.34;
   const bleedDamagePerStack = 1;
   const skillEnglish = {
+    '도굴삽':'Digging Shovel', '발굴':'Excavation', '지식의 힘':'Knowledge',
     '검은 안개':'Black mist', '자화상':'Self portrait',
     '암전':'Blackout', '공포':'Fear', '변신':'Change',
     '작전':'Operation', '코만도 훈련':'Commando training', '데드 드롭':'Dead drop', '작전 개시':'Start operation',
@@ -60,7 +61,8 @@ const Combat = (() => {
     doorMan: { name:'Door Man', hp:2000 },
     gww: { name:'G.W.W', fullName:'Go away with the wind', hp:2000 },
     horrorMan: { name:'Horror Man', hp:2000 },
-    commando: { name:'Commando', hp:2000 }
+    commando: { name:'Commando', hp:2000 },
+    treasureHunter: { name:'Treasure Hunter', hp:2000 }
   };
   const direction = (a, b) => Math.atan2(b.y - a.y, b.x - a.x);
   const distance = (a, b) => Math.hypot(b.y - a.y, b.x - a.x);
@@ -73,6 +75,7 @@ const Combat = (() => {
       slowPct: 0, slowTicks: 0,
       slash: 3, mist: 10, thrust: 8, smoke: 0, used: false,
       rooted:0, eyes:[], claw:null, wallHeld:false,
+      ...(kind==='treasureHunter' && {shovel:5,excavation:8,knowledge:15,dig:0,treasure:0,empowered:false}),
       ...(kind==='gww' && {points:[],onWall:false,portraits:0,windTime:0,fogDensity:1}),
       ...(kind==='horrorMan' && {blackout:5,blackoutHitAt:Infinity,darkAt:-100,fearCd:0,changed:false,changeAt:-100}),
       ...(kind==='commando' && {x:5,y:5,inbound:true,training:6,drop:11.3,operation:60,radio:0,burst:0}),
@@ -285,7 +288,7 @@ const Combat = (() => {
     if (!--f.push.ticks) f.push=null;
   }
   function move(m, f) {
-    if (f.inside || f.inbound || f.rooted || f.changed || f.claw || f.radio) return;
+    if (f.inside || f.inbound || f.rooted || f.changed || f.claw || f.radio || f.dig) return;
     if (f.push?.ticks) return moveBlownFighter(f);
     if (f.stun > 0 || (f.charge?.phase === 'prepare')) return;
     if (f.knight && !f.push) return moveKnight(m,f);
@@ -1168,8 +1171,8 @@ const Combat = (() => {
     if (!attackers.length && (a.knight?.mode==='storm' || b.knight?.mode==='storm')) return;
     const angle = direction(a, b);
     const nx = Math.cos(angle), ny = Math.sin(angle);
-    const heldA = a.changed || a.claw || a.rooted || a.radio || a.stun > 0 || a.knight?.mode==='windup' || a.charge?.phase === 'prepare';
-    const heldB = b.changed || b.claw || b.rooted || b.radio || b.stun > 0 || b.knight?.mode==='windup' || b.charge?.phase === 'prepare';
+    const heldA = a.changed || a.claw || a.rooted || a.radio || a.dig || a.stun > 0 || a.knight?.mode==='windup' || a.charge?.phase === 'prepare';
+    const heldB = b.changed || b.claw || b.rooted || b.radio || b.dig || b.stun > 0 || b.knight?.mode==='windup' || b.charge?.phase === 'prepare';
     const overlap = Math.max(0, radius * 2 - d);
     const shiftA = heldA ? 0 : heldB ? overlap : overlap / 2;
     const shiftB = heldB ? 0 : heldA ? overlap : overlap / 2;
@@ -1417,6 +1420,57 @@ const Combat = (() => {
       sound(m,'rifle',f);
     }
   }
+  const treasureBonus = f => 10*f.treasure;
+  function excavationStep(m,f) {
+    // Resolve after movement so the last tick of the dig is stationary too.
+    const remaining=f.dig;
+    f.dig=remaining<=step+1e-9 ? 0 : remaining-step;
+    for(const hit of [.8,.48,.16]) {
+      if(remaining>hit+1e-9 && f.dig<=hit+1e-9) {
+        effectAt(m,'dirt',f.x+.76*f.digSide,f.y+.41,f.side,.34,{sign:f.digSide});
+        sound(m,'dig',f);
+      }
+    }
+    if(f.dig) return;
+    const gain=5+Math.floor(Math.random()*16);
+    f.treasure+=gain;
+    effect(m,'treasure',f,.85,{gain,sign:f.digSide});
+    sound(m,'treasure',f);
+  }
+  function hunterSkills(m,f) {
+    if (!f.hp || f.stun || f.push) return;
+    // Knowledge can arm during excavation. It affects one swing, even if
+    // several periods pass without a target entering melee range.
+    if(!f.knowledge) {
+      f.knowledge=15;
+      if(!f.empowered) {
+        f.empowered=true;
+        effect(m,'empower',f,.55);
+        notifySkill(m,f,'지식의 힘',100+treasureBonus(f));
+        sound(m,'empower',f);
+      }
+    }
+    if(!f.excavation) {
+      f.excavation=8;
+      f.dig=1;
+      f.digSide=f.x>size-1.2 ? -1 : f.x<1.2 ? 1 : f.dx<0 ? -1 : 1;
+      f.attack=null;
+      notifySkill(m,f,'발굴');
+    }
+    if(f.dig || f.shovel) return;
+    const t=nearest(m,f);
+    if(!t || distance(f,t)>2+1e-9) return;
+    const angle=direction(f,t), empowered=f.empowered;
+    const amount=100+(empowered ? treasureBonus(f) : 0);
+    f.shovel=5;
+    f.empowered=false;
+    f.attack={type:'shovel',angle,empowered,age:0,duration:.34};
+    attackRange(m,f,'blast',{reach:2,angle});
+    effect(m,'shovelSwing',f,.27,{angle,empowered});
+    notifySkill(m,f,'도굴삽',amount);
+    sound(m,empowered ? 'relicHit' : 'shovel',f);
+    if(damage(m,t,amount,f)) t.shovelAngle=angle;
+  }
   const flickerDuration=1.2;
   function change(m,f) {
     if (f.kind!=='horrorMan' || f.changed || !f.hp || f.hp>f.maxHp/2) return;
@@ -1487,6 +1541,7 @@ const Combat = (() => {
     }
   }
   function skills(m, f) {
+    if (f.kind==='treasureHunter') return hunterSkills(m,f);
     if (f.kind==='gww') return windSkills(m,f);
     if (f.kind==='horrorMan') return;
     if (f.kind==='commando') return commandoSkills(m,f);
@@ -1549,6 +1604,10 @@ const Combat = (() => {
         if (f.kind==='gww') f.windTime+=step;
         if (f.kind==='horrorMan') horrorClock(m,f);
         if (f.kind==='commando') commandoClock(m,f);
+        if (f.kind==='treasureHunter') {
+          for(const key of ['shovel','excavation','knowledge'])
+            f[key]=f[key]<=step+1e-9 ? 0 : f[key]-step;
+        }
         if (f.kind==='doorMan') doorClock(f);
         if (f.kind==='lastKnight') {
           for (const key of ['lastSword','dagger','storm']) f[key]=f[key]<=step+1e-9 ? 0 : f[key]-step;
@@ -1628,6 +1687,7 @@ const Combat = (() => {
     // A hit follows movement. Count full movement ticks before the next volley lands.
     for (const f of m.fighters) {
       if (f.slowTicks && !--f.slowTicks) f.slowPct=0;
+      if (f.dig && !f.claw && f.hp) excavationStep(m,f);
     }
     for(const f of m.fighters) if(f.inbound && m.time>=5-1e-9) {
       f.inbound=false;
@@ -1664,6 +1724,16 @@ const Combat = (() => {
     // Resolve simultaneous triggers before deciding a winner.
     for (const f of m.fighters) {
       if (f.inside?.done) leaveDoor(m,f);
+      // Apply the shove only after both fighters have had their turn.
+      if(f.shovelAngle!==undefined) {
+        if(!f.changed && !f.push?.ticks) {
+          Object.assign(f,unit(f.shovelAngle));
+          f.push=true;
+          f.charge=null;
+          if(f.knight) f.knight=null;
+        }
+        delete f.shovelAngle;
+      }
       // Apply after both skill passes so simultaneous Storm hits are symmetric.
       if (f.changed) { f.push=null; delete f.blowAngle; }
       if (f.blowAngle!==undefined) {
@@ -1702,7 +1772,7 @@ const Combat = (() => {
       if (!m.over) tick(m);
     }
   }
-  return { create, advance, inOperation, hidden, flickerDuration, knifeRootDuration, doorLimit, doorWidth, doorHeight, doorDelay, caneLength, caneWidth, sabotageRadius, visitTicks,
+  return { create, advance, treasureBonus, inOperation, hidden, flickerDuration, knifeRootDuration, doorLimit, doorWidth, doorHeight, doorDelay, caneLength, caneWidth, sabotageRadius, visitTicks,
     daggerLocked, lastSwordReach, cleaveDepth, cleaveTravel, knightPrepTicks, stormRadius, noticeColor, skillEnglish, roster, size, radius, mistRadius, step, halfArc, swordWait, parryRadius, guarding, shieldHalfArc, shieldReductionPct, inArc, inLine, facing, direction, podsScheduled };
 })();
 if (typeof module !== 'undefined') module.exports = Combat;
