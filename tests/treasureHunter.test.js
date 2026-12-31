@@ -80,28 +80,45 @@ test('The find uses this dig alone even when the hunter already has treasure',ts
   assert.ok(!m.fx.some(e=>e.type==='treasure'));
 });
 
-test('Treasure is cumulative, rolls both endpoints and only powers the next attack every 15 seconds',tst=>{
+test('Knowledge empowers just one swing at 11 seconds and recharges at 22 seconds',()=>{
+  const {m,f,t}=setup();
+  assert.equal(f.knowledge,11);
+  advance(m,11-step);
+  assert.equal(f.empowered,false);
+  advance(m,step);
+  assert.equal(f.empowered,true);assert.equal(f.knowledge,11);
+  assert.equal(m.fx.filter(e=>e.type==='empower').length,1);
+  const bonus=treasureBonus(f);
+  t.x=3.8;advance(m,step);
+  assert.equal(t.hp,t.maxHp-100-bonus);assert.equal(f.empowered,false);
+  while(m.stop>0) advance(m,step);
+  t.push=null;
+  advance(m,17-m.time);
+  assert.equal(t.hp,t.maxHp-200-bonus);
+  assert.ok(!m.fx.some(e=>e.type==='relicHit'));
+  t.x=8;t.push=null;
+  while(m.stop>0) advance(m,step);
+  advance(m,22-m.time-step);
+  assert.equal(f.empowered,false);
+  advance(m,step);
+  assert.equal(f.empowered,true);assert.equal(f.knowledge,11);
+});
+
+test('Treasure rolls both endpoints and a pending swing uses the cumulative bonus',tst=>{
   const {m,f,t}=setup();
   const random=tst.mock.method(Math,'random',()=>0);
   advance(m,9);
   assert.equal(f.treasure,10);
-  advance(m,6-step);
-  assert.equal(f.empowered,false);
-  advance(m,step);
-  assert.equal(f.empowered,true);assert.equal(f.knowledge,15);
-  assert.equal(m.fx.filter(e=>e.type==='empower').length,1);
-  random.mock.mockImplementation(()=>.999999);
   advance(m,2);
+  assert.equal(f.empowered,true);
+  random.mock.mockImplementation(()=>.999999);
+  advance(m,6);
   assert.equal(f.treasure,40);assert.equal(treasureBonus(f),400);
   t.x=3.8;advance(m,step);
   assert.equal(t.hp,t.maxHp-500);assert.equal(f.empowered,false);
   assert.equal(m.fx.filter(e=>e.type==='relicHit').length,1);
   assert.equal(f.treasure,40);
   while(m.stop>0) advance(m,step);
-  t.push=null;
-  advance(m,5);
-  assert.equal(t.hp,t.maxHp-600);assert.equal(f.treasure,40);
-  assert.ok(!m.fx.some(e=>e.type==='relicHit'));
   t.x=8;t.push=null;
   advance(m,30-m.time);
   assert.equal(f.empowered,true);assert.equal(f.treasure,70);
