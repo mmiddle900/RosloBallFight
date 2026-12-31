@@ -184,10 +184,15 @@
       else if (f.kind === 'majorJoe' && match.time - f.thrownAt < .76) skill = '수류탄';
       else if (f.attack) skill = f.attack.type==='thrust' ? '찌르기' : '베기';
       const slow = f.slowTicks ? '감속 '+f.slowPct+'% '+(Math.ceil(f.slowTicks*Combat.step*10)/10).toFixed(1)+'초' : '';
-      const loot=f.kind==='treasureHunter' ? '보물 '+f.treasure+' · '+(f.empowered ? '다음 삽 +' : '강화 시 +')+Combat.treasureBonus(f) : '';
+      const find=f.kind==='treasureHunter' && match.fx.find(e=>e.type==='treasure' && e.side===f.side);
+      const loot=find ? find.item.name+' +'+find.gain+' · 보물 '+f.treasure :
+        f.kind==='treasureHunter' ? '보물 '+f.treasure+' · '+(f.empowered ? '다음 삽 +' : '강화 시 +')+Combat.treasureBonus(f) : '';
       const line = [f.claw?'':skill, f.claw?'손아귀 · 공격 및 쿨타임 정지':'',loot,f.eyes.length?'공포 '+f.eyes.length+'/10':'', f.bleed ? '출혈 '+f.bleed : '', slow].filter(Boolean).join(' · ');
       const action = panel.querySelector('.action');
-      if (action.textContent !== line) action.textContent = line;
+      if (action.textContent !== line) {
+        action.textContent = line;
+        action.style.color = find ? find.item.color : '';
+      }
     }
   }
   function drainSounds() {

@@ -1421,6 +1421,13 @@ const Combat = (() => {
     }
   }
   const treasureBonus = f => 10*f.treasure;
+  // A find describes this dig alone, independent of the running treasure total.
+  const finds = [
+    {kind:'book',name:'책',color:'#72ddff'},
+    {kind:'trophy',name:'트로피',color:'#e0a2ff'},
+    {kind:'chest',name:'금 도색 상자',color:'#ffda51'}
+  ];
+  const treasureFind = gain => finds[gain<=10 ? 0 : gain<=20 ? 1 : 2];
   function excavationStep(m,f) {
     // Resolve after movement so the last tick of the dig is stationary too.
     const remaining=f.dig;
@@ -1434,7 +1441,7 @@ const Combat = (() => {
     if(f.dig) return;
     const gain=10+Math.floor(Math.random()*21);
     f.treasure+=gain;
-    effect(m,'treasure',f,.85,{gain,sign:f.digSide});
+    effect(m,'treasure',f,1.35,{gain,item:treasureFind(gain),sign:f.digSide});
     sound(m,'treasure',f);
   }
   function hunterSkills(m,f) {
@@ -1445,7 +1452,7 @@ const Combat = (() => {
       f.knowledge=15;
       if(!f.empowered) {
         f.empowered=true;
-        effect(m,'empower',f,.55);
+        effect(m,'empower',f,.69);
         notifySkill(m,f,'지식의 힘',100+treasureBonus(f));
         sound(m,'empower',f);
       }
@@ -1466,10 +1473,13 @@ const Combat = (() => {
     f.empowered=false;
     f.attack={type:'shovel',angle,empowered,age:0,duration:.34};
     attackRange(m,f,'blast',{reach:2,angle});
-    effect(m,'shovelSwing',f,.27,{angle,empowered});
+    effect(m,'shovelSwing',f,empowered ? .44 : .27,{angle,empowered});
     notifySkill(m,f,'도굴삽',amount);
     sound(m,empowered ? 'relicHit' : 'shovel',f);
-    if(damage(m,t,amount,f)) t.shovelAngle=angle;
+    if(damage(m,t,amount,f)) {
+      t.shovelAngle=angle;
+      if(empowered) effect(m,'relicHit',t,.52,{angle,power:Math.min(1,f.treasure/60)});
+    }
   }
   const flickerDuration=1.2;
   function change(m,f) {
@@ -1772,7 +1782,7 @@ const Combat = (() => {
       if (!m.over) tick(m);
     }
   }
-  return { create, advance, treasureBonus, inOperation, hidden, flickerDuration, knifeRootDuration, doorLimit, doorWidth, doorHeight, doorDelay, caneLength, caneWidth, sabotageRadius, visitTicks,
+  return { create, advance, treasureBonus, treasureFind, inOperation, hidden, flickerDuration, knifeRootDuration, doorLimit, doorWidth, doorHeight, doorDelay, caneLength, caneWidth, sabotageRadius, visitTicks,
     daggerLocked, lastSwordReach, cleaveDepth, cleaveTravel, knightPrepTicks, stormRadius, noticeColor, skillEnglish, roster, size, radius, mistRadius, step, halfArc, swordWait, parryRadius, guarding, shieldHalfArc, shieldReductionPct, inArc, inLine, facing, direction, podsScheduled };
 })();
 if (typeof module !== 'undefined') module.exports = Combat;

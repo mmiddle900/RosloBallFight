@@ -409,13 +409,85 @@ const Art = (() => {
     path(ctx,'M.37 -.66L.52 -.84L.49 -.61Z','#f86540');
     ctx.restore();
   }
+  // Loot icons share a one-cell silhouette. The cover, handles and lid move
+  // independently of the pop-up so each item reads even on a small screen.
+  function excavationItem(ctx,kind,p) {
+    ctx.save();
+    ctx.lineJoin='round';
+    const shine=Math.sin(Math.PI*p);
+    if(kind==='book') {
+      ctx.rotate(-.26+.16*shine);
+      path(ctx,'M-.37 -.29H.37V.43H-.32Q-.43 .42 -.43 .31V-.21Z','#1461ac',ink,.06);
+      path(ctx,'M-.35 .2H.34V.37H-.34Q-.44 .29 -.35 .2Z','#fff0c0',ink,.033);
+      path(ctx,'M-.28 .3H.32',null,'#c0905b',.02);
+      path(ctx,'M.09 .28H.24V.54L.17 .48L.09 .54Z','#ec4a52',ink,.027);
+      ctx.translate(-.04*shine,-.03*shine);
+      path(ctx,'M-.43 .29V-.35Q-.43 -.44 -.32 -.44H.38V.22H-.32Q-.41 .22 -.43 .29Z','#2488d0',ink,.05);
+      path(ctx,'M-.29 -.43V.2L-.38 .23V-.36Z','#124789');
+      path(ctx,'M-.2 -.36H.31V.14H-.2Z','#174a89','#7eecff',.03);
+      path(ctx,'M.05 -.32L.1 -.16L.25 -.1L.1 -.05L.05 .1L-.01 -.05L-.15 -.1L-.01 -.16Z','#fff5bd');
+      path(ctx,'M-.415 -.28H-.279M-.415 .078H-.279',null,'#f8c35f',.045);
+    } else if(kind==='trophy') {
+      ctx.rotate(.09*Math.sin(4*Math.PI*p)*(1-p));
+      for(const sign of [-1,1]) {
+        ctx.save();ctx.scale(sign,1);
+        const handle='M.26 -.31H.49Q.54 -.01 .19 .063';
+        path(ctx,handle,null,ink,.126);
+        path(ctx,handle,null,'#deb3ff',.071);
+        ctx.restore();
+      }
+      path(ctx,'M-.074 .08H.074L.09 .22L.21 .29H-.21L-.09 .22Z','#d397ff',ink,.04);
+      path(ctx,'M-.24 .27H.24L.31 .46H-.31Z','#552984',ink,.05);
+      path(ctx,'M-.132 .33H.132V.404H-.132Z','#fff7bb');
+      path(ctx,'M-.35 -.42H.35Q.34 .118 0 .16Q-.34 .118 -.35 -.42Z','#884ddb',ink,.046);
+      path(ctx,'M-.284 -.38H.072L-.066 .102Q-.28 .037 -.284 -.38Z','#d6a2ff');
+      path(ctx,'M-.28 -.37Q-.28 -.11 -.165 -.029L-.14 -.37Z','#fff7ff');
+      path(ctx,'M0 -.278L.102 -.123L0 .013L-.1 -.123Z','#fffbd4','#824aa5',.02);
+      oval(ctx,0,-.412,.376,.085,'#573080',ink,.061);
+      oval(ctx,0,-.412,.36,.068,null,'#f3ccff',.045);
+    } else {
+      const open=Math.min(1,Math.max(0,(p-.14)/.21));
+      const lift=.22*(1-(1-open)**3);
+      ctx.translate(0,.04);
+      ctx.save();
+      ctx.translate(0,-lift);
+      path(ctx,'M-.47 -.06V-.21Q-.46 -.41 -.29 -.41H.29Q.46 -.41 .47 -.21V-.06Z','#ee9315',ink,.058);
+      path(ctx,'M-.4 -.24Q-.38 -.365 -.26 -.365H.27Q.39 -.365 .4 -.24Z','#fff497');
+      path(ctx,'M-.32 -.385V-.084M.32 -.385V-.084',null,'#ae580e',.113);
+      path(ctx,'M-.32 -.385V-.084M.32 -.385V-.084',null,'#ffdc53',.062);
+      ctx.restore();
+      if(open>0) {
+        ctx.fillStyle='#fff8ac';ctx.fillRect(-.43,-.09-lift,.86,lift+.1);
+        for(let i=0;i<6;i++) oval(ctx,-.353+i*.14,-.05-lift*(i%3)*.29,.103,.079,'#ffcf32','#fffaca',.03);
+        glow(ctx,0,-.2,.64*open,'#ffdf48f9');
+      }
+      path(ctx,'M-.47 -.07H.47L.43 .36H-.43Z','#ef9916',ink,.055);
+      path(ctx,'M-.43 0H.42V.23H-.41Z','#ffcb30');
+      path(ctx,'M-.3 -.03V.33M.3 -.03V.33',null,'#ae580e',.115);
+      path(ctx,'M-.3 -.03V.33M.3 -.03V.33M-.45 -.04H.45',null,'#fff6a5',.057);
+      path(ctx,'M-.13 -.085H.13V.117L0 .199L-.13 .117Z','#ffe466','#7b390e',.042);
+      path(ctx,'M0 -.047L.077 .04L0 .133L-.077 .04Z','#ea5232');
+    }
+    ctx.restore();
+  }
   // Local +X points from the grip to the cutting edge.
-  function shovel(ctx,x,y,angle,length,charged=false) {
+  function shovel(ctx,x,y,angle,length,charged=false,time=0) {
     ctx.save();
     ctx.translate(x,y);ctx.rotate(angle);
     ctx.lineJoin='round';
     const neck=length-.88;
-    if(charged) glow(ctx,length-.38,0,1.05,'#ffb434df');
+    if(charged) {
+      const pulse=.5+.5*Math.cos(time*9);
+      glow(ctx,length-.38,0,1.28+.46*pulse,'#ff9816ee');
+      ctx.save();ctx.translate(neck+.22,0);
+      ctx.rotate(time*1.8);
+      for(let i=0;i<8;i++){
+        ctx.rotate(tau/8);
+        ctx.fillStyle=i%2 ? '#fff9a8' : '#ffbd35';
+        ctx.fillRect(.76+.09*pulse,-.032,i%2 ? .12 : .28,.064);
+      }
+      ctx.restore();
+    }
     path(ctx,'M-.26 0L-.52 -.24H-.67V.24H-.52Z',null,ink,.14);
     path(ctx,'M-.26 0L-.52 -.24H-.67V.24H-.52Z',null,'#b77a43',.081);
     path(ctx,'M-.67 -.21V.21',null,'#ffc978',.096);
@@ -424,6 +496,10 @@ const Art = (() => {
     ctx.fillStyle='#ffd58b';ctx.fillRect(-.29,-.067,neck+.37,.045);
     glove(ctx,0,.035);
     ctx.translate(neck,0);
+    if(charged) {
+      ctx.scale(1.14,1.36);
+      path(ctx,'M-.04 -.4H.37Q.71 -.36 .9 0Q.71 .36 .37 .4H-.04L.04 .12V-.12Z',null,'#fff8ad',.129);
+    }
     path(ctx,'M-.04 -.4H.37Q.71 -.36 .9 0Q.71 .36 .37 .4H-.04L.04 .12V-.12Z',charged?'#ca752a':'#506984',ink,.064);
     path(ctx,'M.04 -.34H.37Q.65 -.29 .83 0L.49 .09L.1 .08Z',charged?'#ffcf54':'#adc8da');
     path(ctx,'M.38 -.38Q.73 -.29 .9 0Q.68 .34 .38 .38L.7 0Z',charged?'#fff7bc':'#f1f8fc');
@@ -431,6 +507,11 @@ const Art = (() => {
     path(ctx,'M-.2 -.08H.04L.38 0L-.2 -.02Z','#fff7dc');
     if(charged) {
       ctx.fillStyle='#fff5be';ctx.fillRect(-neck+.23,-.038,neck-.49,.076);
+      path(ctx,'M.17 -.14L.34 0L.17 .14L.003 0Z','#2ce8c4','#713510',.043);
+      ctx.translate(.56,-.33);
+      ctx.rotate(time*2.5);
+      const glint=.85+.48*Math.sin(time*11);
+      ctx.scale(glint,glint);ctx.translate(-.56,.33);
       path(ctx,'M.38 -.22L.54 -.34L.53 -.57L.61 -.38L.82 -.33L.62 -.29L.57 -.13L.52 -.29Z','#fff');
     }
     ctx.restore();
@@ -772,6 +853,6 @@ const Art = (() => {
     }
     ctx.restore();
   }
-  return { puff, blackCloud, palette, chevrons, glove, fieldKnife, sidearm, shovel, cane, greatsword, trefoil, littleBoy, oval, glow, path, portrait, body, sword, rifle, wounds, alloy, pod };
+  return { puff, blackCloud, palette, chevrons, glove, fieldKnife, sidearm, shovel, excavationItem, cane, greatsword, trefoil, littleBoy, oval, glow, path, portrait, body, sword, rifle, wounds, alloy, pod };
 })();
 if (typeof module !== 'undefined') module.exports = Art;

@@ -1,6 +1,6 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
-const {create,advance,step,treasureBonus}=require('../combat');
+const {create,advance,step,treasureBonus,treasureFind}=require('../combat');
 
 function setup(side=0,other='target'){
   const m=side ? create(other,'treasureHunter') : create('treasureHunter',other);
@@ -53,6 +53,33 @@ test('Excavation holds position for a full second and spends no ready shovel unt
   assert.equal(t.hp,t.maxHp-100);assert.equal(f.shovel,5);
 });
 
+test('Each excavation tier has its own item and text color, including the endpoints',()=>{
+  const colors=new Set();
+  for(const [min,max,kind,name] of [[1,10,'book','책'],[11,20,'trophy','트로피'],[21,30,'chest','금 도색 상자']]){
+    const item=treasureFind(min);
+    assert.equal(item.kind,kind);
+    assert.equal(item.name,name);
+    assert.match(item.color,/^#[\da-f]{6}$/i);
+    colors.add(item.color);
+    for(let n=min;n<=max;n++) assert.deepEqual(treasureFind(n),item);
+  }
+  assert.equal(colors.size,3);
+});
+
+test('The find uses this dig alone even when the hunter already has treasure',tst=>{
+  const {m,f}=setup(1);
+  f.treasure=50;
+  tst.mock.method(Math,'random',()=>.5);
+  advance(m,9);
+  const loot=m.fx.find(e=>e.type==='treasure');
+  assert.equal(loot.side,1);
+  assert.equal(loot.gain,20);
+  assert.equal(loot.item.kind,'trophy');
+  assert.equal(f.treasure,70);
+  advance(m,1.4);
+  assert.ok(!m.fx.some(e=>e.type==='treasure'));
+});
+
 test('Treasure is cumulative, rolls both endpoints and only powers the next attack every 15 seconds',tst=>{
   const {m,f,t}=setup();
   const random=tst.mock.method(Math,'random',()=>0);
@@ -62,16 +89,19 @@ test('Treasure is cumulative, rolls both endpoints and only powers the next atta
   assert.equal(f.empowered,false);
   advance(m,step);
   assert.equal(f.empowered,true);assert.equal(f.knowledge,15);
+  assert.equal(m.fx.filter(e=>e.type==='empower').length,1);
   random.mock.mockImplementation(()=>.999999);
   advance(m,2);
   assert.equal(f.treasure,40);assert.equal(treasureBonus(f),400);
   t.x=3.8;advance(m,step);
   assert.equal(t.hp,t.maxHp-500);assert.equal(f.empowered,false);
+  assert.equal(m.fx.filter(e=>e.type==='relicHit').length,1);
   assert.equal(f.treasure,40);
   while(m.stop>0) advance(m,step);
   t.push=null;
   advance(m,5);
   assert.equal(t.hp,t.maxHp-600);assert.equal(f.treasure,40);
+  assert.ok(!m.fx.some(e=>e.type==='relicHit'));
   t.x=8;t.push=null;
   advance(m,30-m.time);
   assert.equal(f.empowered,true);assert.equal(f.treasure,70);
@@ -96,6 +126,7 @@ test('Parry reflects the enhanced hit and prevents the shove',()=>{
   advance(m,step);
   assert.equal(f.hp,1790);assert.equal(t.hp,t.maxHp);
   assert.equal(t.push,null);assert.ok(t.parry);
+  assert.ok(!m.fx.some(e=>e.type==='relicHit'));
   assert.equal(f.empowered,false);assert.equal(f.treasure,11);
 });
 
