@@ -704,7 +704,7 @@ const Arena = (() => {
     ctx.beginPath();ctx.arc(0,0,r,angle-width/2,angle+width/2);
     ctx.lineWidth=weight;ctx.strokeStyle=color;ctx.stroke();
   }
-  // Gesture coordinates are in body radii. Restore the axes before drawing the mask.
+  // Gesture coordinates are in body radii. Restore the axes before drawing the cloud.
   function windPose(f,opponent) {
     if(f.claw) return;
     const point=f.points.at(-1);
@@ -734,20 +734,13 @@ const Arena = (() => {
       ctx.scale(1-.16*charge+.18*fire,1+.11*charge-.13*fire);
       ctx.rotate(-aim);
     }
-    const mirror=windPhase(f,f.mirrorPose,.52);
+    const mirror=windPhase(f,f.mirrorPose,.4);
     if(mirror<1) {
-      const open=Math.sin(Math.PI*mirror);
-      ctx.save();ctx.rotate(f.mirrorPose.angle);
-      for(const sign of [-1,1]){
-        ctx.save();ctx.scale(1,sign);
-        ctx.translate(.65*open,.75+open*.66);
-        ctx.rotate(-.45*open);ctx.globalAlpha=1-mirror;
-        path(ctx,'M-.8 -.06Q.03 .39 .93 -.23L.35 .1L.49 .24Q-.5 .52 -.8 -.06Z','#111828','#dceeff',.046);
-        ctx.restore();
-      }
-      ctx.restore();
-      ctx.rotate(.32*Math.sin(2*pi*mirror)*(1-mirror));
-      ctx.scale(1+.135*open,1-.16*open);
+      const draw=Math.sin(2*pi*mirror)*(1-mirror);
+      ctx.rotate(f.mirrorPose.angle);
+      ctx.translate(.23*draw,0);
+      ctx.scale(1+.41*draw,1-.27*draw);
+      ctx.rotate(-f.mirrorPose.angle);
     }
   }
   function windField(f,time) {
@@ -844,32 +837,102 @@ const Arena = (() => {
     outlines.set(kind,image);
     return image;
   }
+  // The smoke tissue narrows in the middle before the two lobes separate.
+  // Everything here is in arena cells; projectile motion and collisions stay independent.
+  function windBlend(t) {
+    const u=limit(t,0,1);
+    return u*u*(3-2*u);
+  }
+  function splitSmoke(f,x,y,phase,portrait) {
+    const dx=x-f.x,dy=y-f.y,len=Math.hypot(dx,dy);
+    if(phase>=1 || len<.06 || len>5) return;
+    ctx.save();ctx.translate(f.x,f.y);ctx.rotate(Math.atan2(dy,dx));
+    const pinch=windBlend((phase-.22)/.49);
+    const gap=windBlend((phase-.7)/.3);
+    const width=(portrait ? .31 : .23)*(1-.83*pinch)*(1-gap);
+    const base=(portrait ? .35 : .26)*(.4+.6*Math.sqrt(f.fogDensity))*(1-gap);
+    const end=(1-gap)*len/2;
+    for(let side=0;side<2;side++){
+      ctx.save();
+      if(side){ctx.translate(len,0);ctx.scale(-1,1);}
+      ctx.beginPath();ctx.moveTo(0,-base);
+      ctx.bezierCurveTo(end*.5,-base*.82,end*.4,-width,end,-width);
+      ctx.lineTo(end,width);
+      ctx.bezierCurveTo(end*.4,width,end*.5,base*.82,0,base);
+      ctx.fillStyle='#070912';ctx.fill();
+      ctx.lineWidth=.021;ctx.strokeStyle=portrait?'#b4d5ef99':'#879ab177';ctx.stroke();
+      for(let i=0;i<9;i++){
+        const u=i/9;
+        const r=width+(base-width)*(1-u)**2;
+        Art.puff(ctx,i+side,u*end,.38*r*Math.sin(phase*13+i),1.55*r,.96);
+      }
+      ctx.restore();
+    }
+    if(gap>0){
+      for(let i=0;i<6;i++){
+        const a=i*pi/3+.4;
+        Art.puff(ctx,i,len*.5+Math.cos(a)*gap*.49,Math.sin(a)*gap*.42,.13+.12*gap,1-gap);
+      }
+    }
+    ctx.restore();
+  }
   function windOrb(p) {
-    ctx.save();ctx.translate(p.x,p.y);
-    if(p.type==='portrait'){
+    const f=p.caster, portrait=p.type==='portrait';
+    const age=p.reflected ? 1 : p.age;
+    const u=limit(age/(portrait ? .32 : .30),0,1);
+    let x=p.x,y=p.y;
+    ctx.save();
+    if(u<1){
+      if(portrait){
+        // A sideways bud is still visible when the two move in the same direction.
+        const arc=.39*Math.sin(pi*u)**2;
+        x=limit(x-arc*Math.sin(p.angle),.5,9.5);
+        y=limit(y+arc*Math.cos(p.angle),.5,9.5);
+      } else {
+        // A large orb's collider starts inset from walls; its seed starts on the caster.
+        const travel=windBlend(age/.105);
+        x=f.x+(x-f.x)*travel;
+        y=f.y+(y-f.y)*travel;
+        ctx.save();ctx.globalAlpha=.48*(1-u);
+        oval(ctx,p.x,p.y,p.r,p.r,'#13172455','#9eaccdb0',.025);
+        ctx.restore();
+      }
+      splitSmoke(f,x,y,u,portrait);
+    }
+    ctx.translate(x,y);
+    if(portrait){
       const image=windOutline(p.model);
-      const u=limit(p.age/.24,0,1);
-      const kick=1+.28*Math.sin(u*pi);
+      const clear=windBlend((u-.46)/.54);
+      const grow=.4+.6*windBlend(u/.62)+.12*Math.sin(pi*u);
+      if(u<1){
+        ctx.save();ctx.globalAlpha=1-clear;
+        ctx.scale(grow*.48,grow*.48);
+        Art.blackCloud(ctx,p.age,.9);
+        ctx.restore();
+      }
       if(p.vx<0) ctx.scale(-1,1);
       for(let j=3;j>=0;j--){
-        ctx.globalAlpha=j ? .4/j : 1;
-        ctx.drawImage(image,-kick-j*Math.abs(p.vx)*.011,-kick-j*p.vy*.011,2*kick,2*kick);
+        ctx.globalAlpha=j ? clear*.4/j : windBlend(u/.59);
+        ctx.drawImage(image,-grow-j*Math.abs(p.vx)*.011,-grow-j*p.vy*.011,2*grow,2*grow);
       }
-      if(u<1) for(let j=0;j<4;j++) windArc(.67+.21*u,j*pi/2+u*1.7,.78,'#bdedfa',.057*(1-u));
     } else {
-      const u=limit(p.age/.16,0,1);
       if(p.rebound){
         const v=limit((p.age-p.rebound.age)/.16,0,1);
         const press=.18*(1-v)*Math.cos(2*pi*v);
         ctx.rotate(p.rebound.normal);ctx.translate(-2*press,0);
         ctx.scale(1-press,1+.5*press);ctx.rotate(-p.rebound.normal);
       }
-      const spread=1-.78*(1-u)**3;
-      if(u<1) oval(ctx,0,0,2,2,'#1317246b','#9eaccdb0',.025);
-      ctx.save();
-      ctx.scale(2*spread,2*spread);
+      // Condense into a dark seed, then unfold into the full two-cell cloud.
+      const expand=windBlend((u-.26)/.74);
+      const r=.47-.29*windBlend(u/.26)+(p.r-.18)*expand;
+      if(u<.58){
+        ctx.save();ctx.globalAlpha=Math.sin(pi*u/.58)*.7;
+        glow(ctx,0,0,r*1.7,"#c2e3ffff");ctx.restore();
+      }
+      ctx.save();ctx.scale(r,r);
       Art.blackCloud(ctx,p.age,1,true);
       ctx.restore();
+      ctx.globalAlpha=expand;
       for(let j=0;j<3-p.bounces;j++) oval(ctx,(j-(2-p.bounces)/2)*.22,0,.067,.067,'#d3ffff');
     }
     ctx.restore();
