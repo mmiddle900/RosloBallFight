@@ -48,7 +48,7 @@ test('Excavation holds position for a full second and spends no ready shovel unt
   assert.equal(t.hp,t.maxHp);assert.equal(f.shovel,0);
   advance(m,step);
   assert.equal(f.x,start);assert.equal(f.dig,0);
-  assert.ok(Number.isInteger(f.treasure) && f.treasure>=5 && f.treasure<=20);
+  assert.ok(Number.isInteger(f.treasure) && f.treasure>=10 && f.treasure<=50);
   assert.equal(m.sounds.filter(e=>e.type==='dig').length,3);
   assert.equal(t.hp,t.maxHp-100);assert.equal(f.shovel,5);
 });
@@ -57,24 +57,24 @@ test('Treasure is cumulative, rolls both endpoints and only powers the next atta
   const {m,f,t}=setup();
   const random=tst.mock.method(Math,'random',()=>0);
   advance(m,9);
-  assert.equal(f.treasure,5);
+  assert.equal(f.treasure,10);
   advance(m,6-step);
   assert.equal(f.empowered,false);
   advance(m,step);
   assert.equal(f.empowered,true);assert.equal(f.knowledge,15);
   random.mock.mockImplementation(()=>.999999);
   advance(m,2);
-  assert.equal(f.treasure,25);assert.equal(treasureBonus(f),250);
+  assert.equal(f.treasure,60);assert.equal(treasureBonus(f),600);
   t.x=3.8;advance(m,step);
-  assert.equal(t.hp,t.maxHp-350);assert.equal(f.empowered,false);
-  assert.equal(f.treasure,25);
+  assert.equal(t.hp,t.maxHp-700);assert.equal(f.empowered,false);
+  assert.equal(f.treasure,60);
   while(m.stop>0) advance(m,step);
   t.push=null;
   advance(m,5);
-  assert.equal(t.hp,t.maxHp-450);assert.equal(f.treasure,25);
+  assert.equal(t.hp,t.maxHp-800);assert.equal(f.treasure,60);
   t.x=8;t.push=null;
   advance(m,30-m.time);
-  assert.equal(f.empowered,true);assert.equal(f.treasure,45);
+  assert.equal(f.empowered,true);assert.equal(f.treasure,110);
   assert.equal(create('treasureHunter','target').fighters[0].treasure,0);
 });
 
@@ -117,5 +117,5 @@ test('A Horror Man grasp freezes excavation progress and the three timers',()=>{
   assert.deepEqual([f.dig,f.excavation,f.shovel,f.knowledge],before);
   assert.equal(f.treasure,0);
   f.claw=null;advance(m,.8);
-  assert.ok(f.treasure>=5);
+  assert.ok(f.treasure>=10);
 });
