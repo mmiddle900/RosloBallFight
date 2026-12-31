@@ -910,11 +910,16 @@ const Arena = (() => {
         Art.blackCloud(ctx,p.age,.9);
         ctx.restore();
       }
-      if(p.vx<0) ctx.scale(-1,1);
-      for(let j=3;j>=0;j--){
-        ctx.globalAlpha=j ? clear*.4/j : windBlend(u/.59);
-        ctx.drawImage(image,-grow-j*Math.abs(p.vx)*.011,-grow-j*p.vy*.011,2*grow,2*grow);
+      const facing=p.vx<0 ? -1 : 1;
+      ctx.scale(facing,1);
+      // Sample the path actually travelled, including bends and wall slides.
+      for(let j=p.trail.length-1;j>=0;j-=2){
+        const prev=p.trail[j];
+        ctx.globalAlpha=clear*.36*(1-j/6)*Math.min(1,p.speed/8);
+        ctx.drawImage(image,(prev.x-x)*facing-grow,prev.y-y-grow,2*grow,2*grow);
       }
+      ctx.globalAlpha=windBlend(u/.59);
+      ctx.drawImage(image,-grow,-grow,2*grow,2*grow);
     } else {
       if(p.rebound){
         const v=limit((p.age-p.rebound.age)/.16,0,1);

@@ -43,9 +43,9 @@ test('Portrait accelerates and deals 150 only once',()=>{
   const {m,f,t}=setup();
   f.hp=1341;advance(m,step);assert.equal(m.projectiles.length,0);
   f.hp=1340;advance(m,step);
-  const p=m.projectiles[0];assert.equal(p.model,t.kind);assert.equal(p.speed,3);
-  advance(m,.25);assert.ok(Math.abs(p.speed-11)<1e-6);
-  advance(m,.6);assert.equal(t.hp,t.maxHp-150);assert.equal(m.projectiles.length,0);
+  const p=m.projectiles[0];assert.equal(p.model,t.kind);assert.equal(p.speed,.5);
+  advance(m,.15);assert.ok(p.speed>.5 && p.speed<30);
+  advance(m,1);assert.equal(t.hp,t.maxHp-150);assert.equal(m.projectiles.length,0);
 });
 test('Portrait counts every crossed 33% threshold once',()=>{
   const {m,f}=setup();
@@ -86,9 +86,11 @@ test('Portrait turns after launch, follows changes of direction and hits only on
   const p=m.projectiles[0];
   assert.equal(p.vy,0);
   t.x=.5;t.y=9.5;
-  advance(m,step);assert.ok(p.vx<0 && p.vy>0);
+  const incoming=p.vx;
+  advance(m,step);assert.ok(p.vx>0 && p.vx<incoming && p.vy>0);
+  advance(m,.25);assert.ok(p.vx<0 && p.vy>0);
   t.x=9.5;t.y=.5;
-  advance(m,step);assert.ok(p.vx>0 && p.vy<0);
+  advance(m,.35);assert.ok(p.vx>0 && p.vy<0);
   advance(m,1.5);
   assert.equal(t.hp,t.maxHp-150);assert.equal(m.projectiles.length,0);
 });
@@ -96,19 +98,20 @@ test('Portrait keeps its lock at the arena wall and resumes after stealth',()=>{
   const {m,f,t}=setup();
   t.x=9.5;f.hp=1340;
   advance(m,step);
-  t.smoke=2;t.x=3;t.y=1;
-  advance(m,1.25);
+  t.smoke=62;t.x=3;t.y=1;f.mist=100;
+  advance(m,60);
   const p=m.projectiles[0];
-  assert.equal(p.speed,35);assert.equal(p.x,9.5);assert.equal(p.y,5);
+  assert.equal(p.speed,0);assert.equal(p.x,9.5);assert.equal(p.y,5);
   assert.equal(t.hp,t.maxHp);
   t.smoke=0;advance(m,step);assert.ok(p.vx<0 && p.vy<0);
-  advance(m,.5);assert.equal(t.hp,t.maxHp-150);
+  advance(m,1.6);assert.equal(t.hp,t.maxHp-150);
 });
 test('Reflected portraits follow the original caster at parry speed',()=>{
   const {m,f,t}=setup();f.hp=1340;
   advance(m,step);t.windup={left:1,angle:Math.PI};
-  advance(m,.35);
-  const p=m.projectiles[0];assert.ok(p.reflected);
+  const p=m.projectiles[0];
+  for(let i=0;i<120 && !p.reflected;i++) advance(m,step);
+  assert.ok(p.reflected);
   f.y=9;advance(m,step);
   assert.ok(p.vy>0);assert.equal(p.speed,60);
   advance(m,.25);
@@ -125,4 +128,33 @@ test('Depleted smoke still has the full collision diameter',()=>{
     advance(m,step);
     assert.ok(Math.abs(t.x-f.x-1)<1e-8);
   }
+});
+test('Portrait accelerates according to distance and caps at 30 on a diagonal',()=>{
+  const speeds=[];
+  for(const separation of [2,4,8,12]){
+    const {m,f,t}=setup();
+    f.x=f.y=.6;t.x=t.y=.6+separation/Math.SQRT2;
+    f.hp=1340;advance(m,step);
+    const p=m.projectiles[0];let peak=p.speed;
+    for(let i=0;i<240 && m.projectiles.length;i++){
+      advance(m,step);
+      assert.ok(Math.hypot(p.vx,p.vy)<=30+1e-9);
+      peak=Math.max(peak,p.speed);
+    }
+    speeds.push(peak);
+    assert.equal(t.hp,t.maxHp-150);
+  }
+  assert.ok(speeds.every((v,i)=>!i || v>speeds[i-1]));
+  assert.ok(Math.abs(speeds[3]-30)<1e-9);
+});
+test('Portrait carries momentum into the wall, slides and reacquires the enemy',()=>{
+  const {m,f,t}=setup();
+  f.hp=1340;advance(m,step);
+  const p=m.projectiles[0];
+  Object.assign(p,{x:9.45,y:4,vx:17,vy:9});
+  t.x=2;t.y=8;
+  advance(m,step);
+  assert.equal(p.x,9.5);assert.equal(p.vx,0);assert.ok(p.y>4);
+  advance(m,step);assert.ok(p.x<9.5);
+  advance(m,2);assert.equal(t.hp,t.maxHp-150);assert.equal(m.projectiles.length,0);
 });

@@ -866,11 +866,11 @@ const Combat = (() => {
     const fit=v=>Math.max(r,Math.min(size-r,v));
     const x=fit(f.x),y=fit(f.y);
     const angle=direction(distance({x,y},t)<1e-8 ? f : {x,y},t);
-    const speed=mist ? 10 : 3;
+    const speed=mist ? 10 : .5;
     const p={type:mist?'blackMist':'portrait',side:f.side,caster:f,model:t.kind,
       x,y,angle,r,age:0,speed,vx:speed*Math.cos(angle),vy:speed*Math.sin(angle),
       damage:mist ? f.hp*.15 : 150,bounces:0,nextHit:0};
-    if(!mist) { p.aimX=t.x; p.aimY=t.y; }
+    if(!mist) { p.trail=[]; p.aimX=t.x; p.aimY=t.y; }
     // Keep animation state independent of f.attack, which would stop movement.
     f[mist?'mistPose':'mirrorPose']={at:f.windTime,angle};
     m.projectiles.push(p);
@@ -891,26 +891,56 @@ const Combat = (() => {
     }
   }
 
+  // Match the desired velocity gradually, retaining lateral motion on turns.
+  function steerPortrait(p,dx,dy,d) {
+    const gap=Math.max(0,d-p.r-radius);
+    const wanted=Math.min(30,.5+gap*(30-.5)/6);
+    const ax=dx*wanted/d-p.vx, ay=dy*wanted/d-p.vy;
+    const delta=Math.hypot(ax,ay);
+    if(delta>1e-9) {
+      const change=Math.min(1,100*step/delta);
+      p.vx+=ax*change;
+      p.vy+=ay*change;
+    }
+  }
+
   function portraitFlight(m,p) {
     const t=m.fighters[1-p.side];
     const x=p.x,y=p.y;
     p.age+=step;
-    p.speed=p.reflected ? returnSpeed : Math.min(35,3+32*p.age);
-    // Keep the last visible position while the target is in a door or in stealth.
+    // Continue to the last visible position, then wait without expiring.
     const visible=!hidden(t);
     if(visible) { p.aimX=t.x; p.aimY=t.y; }
     const dx=p.aimX-x,dy=p.aimY-y,d=Math.hypot(dx,dy);
-    const travel=Math.min(d,p.speed*step);
-    if(d>1e-9){
-      p.angle=Math.atan2(dy,dx);
-      p.vx=dx*p.speed/d;
-      p.vy=dy*p.speed/d;
-      p.x=x+dx*travel/d;
-      p.y=y+dy*travel/d;
-    } else p.vx=p.vy=0;
-    // A guided shot can stop at an edge, then turn back into the arena.
+    if(d>1e-9) {
+      if(p.reflected) {
+        // Robot-333 owns a reflected shot and sets its return speed.
+        p.vx=dx*returnSpeed/d;
+        p.vy=dy*returnSpeed/d;
+      } else steerPortrait(p,dx,dy,d);
+    }
+    if(!visible && d<=Math.max(.04,Math.hypot(p.vx,p.vy)*step)){
+      p.x=p.aimX; p.y=p.aimY;
+      p.vx=p.vy=0;
+    } else {
+      p.x+=p.vx*step;
+      p.y+=p.vy*step;
+      // Lose only the outward velocity. Slide along a wall until steering turns inward.
+      for(const axis of ['x','y']) {
+        const v='v'+axis;
+        if(p[axis]<p.r || p[axis]>size-p.r) {
+          p[axis]=Math.max(p.r,Math.min(size-p.r,p[axis]));
+          p[v]=0;
+        }
+      }
+    }
+    p.speed=Math.hypot(p.vx,p.vy);
+    if(p.speed>1e-9) p.angle=Math.atan2(p.vy,p.vx);
+    p.trail.unshift({x,y});
+    if(p.trail.length>6) p.trail.pop();
     if(stormBlocks(m,p,x,y)) return true;
     if(deflect(m,p,x,y)) {
+      p.speed=returnSpeed; p.trail.length=0;
       p.aimX=p.caster.x; p.aimY=p.caster.y;
       return false;
     }
