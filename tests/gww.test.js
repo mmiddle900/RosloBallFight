@@ -27,17 +27,48 @@ test('Black mist launches at ten seconds, moves ten cells per second and expires
   const {m,f,t}=setup();t.y=5;t.x=8;t.hp=9999;
   advance(m,10-step);assert.equal(m.projectiles.length,0);
   advance(m,step);const p=m.projectiles[0];assert.equal(p.r,2);assert.equal(p.vx,10);
-  f.hp=1600;advance(m,.6);assert.equal(p.bounces,1);assert.equal(t.hp,9999-240);
-  advance(m,.6);assert.equal(p.bounces,2);assert.equal(t.hp,9999-240);
+  f.hp=1600;advance(m,.6);assert.equal(p.bounces,1);assert.equal(t.hp,9999-3*24);
+  advance(m,.6);assert.equal(p.bounces,2);assert.equal(t.hp,9999-6*24);
   f.hp=1400;advance(m,.6);assert.equal(m.projectiles.length,0);
-  assert.equal(t.hp,9999-240-210);
+  assert.equal(t.hp,9999-6*24-3*21);
 });
-test('Mist hits at most once per second even across a bounce',()=>{
+test('Mist ticks immediately and every 0.1s, using current HP even across a bounce',()=>{
   const {m,f,t}=setup();f.mist=0;t.x=5;
-  advance(m,step);f.hp=1500;
-  advance(m,.05);assert.equal(t.hp,t.maxHp-225);
-  advance(m,1-step);assert.equal(t.hp,t.maxHp-225);
-  advance(m,step);assert.equal(t.hp,t.maxHp-450);
+  advance(m,step);
+  advance(m,.05);assert.equal(t.hp,t.maxHp-30);
+  f.hp=1500;
+  advance(m,.1-step);assert.equal(t.hp,t.maxHp-30);
+  advance(m,step);assert.equal(t.hp,t.maxHp-30-22.5);
+  t.x=8;
+  advance(m,.3);assert.equal(t.hp,t.maxHp-30-22.5*3);
+  advance(m,.1-step);assert.equal(t.hp,t.maxHp-30-22.5*3);
+  advance(m,step);assert.equal(t.hp,t.maxHp-30-22.5*4);
+  advance(m,.1);assert.equal(m.projectiles[0].bounces,1);
+  assert.equal(t.hp,t.maxHp-30-22.5*5);
+});
+test('A second of continuous mist deals ten hits for 15% of caster HP',()=>{
+  const {m,f,t}=setup();f.mist=0;
+  advance(m,step);
+  const p=m.projectiles[0];
+  for(let i=0;i<120;i++){
+    t.x=p.x+1.5;
+    advance(m,step);
+    assert.equal(t.hp,t.maxHp-30*(1+Math.floor(i/12)));
+  }
+  const label=m.fx.find(e=>e.type==='damage' && e.group==='blackMist');
+  assert.equal(label.count,10);assert.equal(label.total,300);
+});
+test('Robot guard cannot counter smoke lines or reflect mist, and keeps its sword ready',()=>{
+  const m=create('gww','robot333'),[f,t]=m.fighters;
+  for(const a of m.fighters) Object.assign(a,{dx:1,dy:0,slowPct:100,slowTicks:30000});
+  t.windup={left:1,angle:Math.PI};
+  f.points=[{x:8,y:.5},{x:8,y:9.5}];
+  f.mist=0;
+  advance(m,.36);
+  assert.equal(t.hp,t.maxHp-265-30);
+  assert.equal(f.hp,f.maxHp);
+  assert.equal(t.parry,null);assert.ok(t.windup.left>0);
+  assert.equal(m.projectiles[0].side,f.side);assert.ok(f.points[1].spent);
 });
 test('Portrait accelerates and deals 150 only once',()=>{
   const {m,f,t}=setup();

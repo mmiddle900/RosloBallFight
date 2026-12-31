@@ -3,6 +3,8 @@ const Combat = (() => {
   const size = 10;
   const radius = 0.5;
   const mistRadius = 1;
+  const blackMistInterval = .1;
+  const blackMistDamage = caster => caster.hp * .15 * blackMistInterval;
   const speed = 8;
   const step = 1 / 120;
   const clawExecutionRatio = .075;
@@ -153,13 +155,13 @@ const Combat = (() => {
     if (target.inbound || (hidden(target) && group !== 'manhattan')) return false;
     // Only a fighter's direct hit can be countered here. Swap once, before
     // mitigation, so a second waiting sword cannot start a reflection loop.
-    const counter = guarding(target) && source?.kind && amount >= parryThreshold;
+    const counter = group !== 'blackSmoke' && guarding(target) && source?.kind && amount >= parryThreshold;
     if (counter) {
       parry(m,target,source,false);
       if (source.inside) return false;
       [target,source] = [source,target];
     }
-    const light = amount === 5 && (!!source || group === 'radiation');
+    const light = group === 'blackMist' || (amount === 5 && (!!source || group === 'radiation'));
     // Damage over time has no incoming direction and makes no new wound.
     if (target.shield && source) {
       const offset = shieldImpact(target, source);
@@ -869,7 +871,7 @@ const Combat = (() => {
     const speed=mist ? 10 : .5;
     const p={type:mist?'blackMist':'portrait',side:f.side,caster:f,model:t.kind,
       x,y,angle,r,age:0,speed,vx:speed*Math.cos(angle),vy:speed*Math.sin(angle),
-      damage:mist ? f.hp*.15 : 150,bounces:0,nextHit:0};
+      damage:mist ? blackMistDamage(f) : 150,rapid:mist,bounces:0,nextHit:0};
     if(!mist) { p.trail=[]; p.aimX=t.x; p.aimY=t.y; }
     // Keep animation state independent of f.attack, which would stop movement.
     f[mist?'mistPose':'mirrorPose']={at:f.windTime,angle};
@@ -955,18 +957,18 @@ const Combat = (() => {
   function mistFlight(m,p) {
     const x=p.x,y=p.y;
     p.age+=step;
-    p.damage=p.caster.hp*.15;
     const untilWall=(v,d)=>d ? ((d>0 ? size-p.r : p.r)-v)/d : Infinity;
     const tx=untilWall(x,p.vx),ty=untilWall(y,p.vy);
     const dt=Math.max(0,Math.min(step,tx,ty));
     p.x+=p.vx*dt; p.y+=p.vy*dt;
     if(stormBlocks(m,p,x,y)) return true;
-    if(deflect(m,p,x,y)) { p.nextHit=0; return false; }
+    // Black Mist can be blocked by Storm but cannot be reflected.
     const t=m.fighters[1-p.side];
     if(t.hp && !hidden(t) && p.age+1e-9>=p.nextHit && distance(t,p)<=radius+p.r+1e-9) {
+      p.damage=blackMistDamage(p.caster);
       damage(m,t,p.damage,p,p.type);
-      effect(m,'mistContact',t,.34,{angle:p.angle});
-      p.nextHit=p.age+1;
+      effect(m,'mistContact',t,.16,{angle:p.angle});
+      p.nextHit=p.age+blackMistInterval;
     }
     if(Math.min(tx,ty)>step+1e-9) return false;
     const normal=tx<=ty ? (p.vx>0?Math.PI:0) : (p.vy>0?-Math.PI/2:Math.PI/2);
