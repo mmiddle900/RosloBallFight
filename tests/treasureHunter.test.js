@@ -9,12 +9,12 @@ function setup(side=0,other='target'){
   return {m,f,t};
 }
 
-test('Shovel waits 5s and for a visible enemy in range, then hits once and pushes to the first wall',()=>{
+test('Shovel waits 3s and for a visible enemy in range, then hits once and pushes to the first wall',()=>{
   for(const side of [0,1]) {
     const {m,f,t}=setup(side), sign=side?-1:1;
     assert.equal(f.hp,2000);
     t.x=f.x+2*sign;
-    advance(m,5-step);
+    advance(m,3-step);
     assert.equal(t.hp,t.maxHp);
     t.x+=.001*sign;
     advance(m,.5);
@@ -25,7 +25,7 @@ test('Shovel waits 5s and for a visible enemy in range, then hits once and pushe
     assert.equal(t.hp,t.maxHp);
     t.smoke=0;t.slowPct=0;t.dx=-sign;
     advance(m,step);
-    assert.equal(f.shovel,5);assert.equal(t.hp,t.maxHp-100);
+    assert.equal(f.shovel,3);assert.equal(t.hp,t.maxHp-100);
     assert.equal(t.push,true);
     const x=t.x;
     advance(m,step);assert.ok(Math.abs(t.x-x-sign*50*step)<1e-8);
@@ -33,6 +33,21 @@ test('Shovel waits 5s and for a visible enemy in range, then hits once and pushe
     assert.equal(t.push,null);assert.equal(t.x,side ? .5 : 9.5);
     assert.equal(t.hp,t.maxHp-100);
   }
+});
+
+test('Shovel first hits at 3 seconds and can hit again at 6 seconds',()=>{
+  const {m,f,t}=setup();
+  t.x=f.x+1.5;
+  assert.equal(f.shovel,3);
+  advance(m,3);
+  assert.equal(t.hp,t.maxHp-100);
+  while(m.stop>0) advance(m,step);
+  t.push=null;
+  advance(m,3-step);
+  assert.equal(t.hp,t.maxHp-100);
+  advance(m,step);
+  assert.equal(t.hp,t.maxHp-200);
+  assert.equal(f.shovel,3);
 });
 
 test('Excavation holds position for a full second and spends no ready shovel until completion',()=>{
@@ -50,7 +65,7 @@ test('Excavation holds position for a full second and spends no ready shovel unt
   assert.equal(f.x,start);assert.equal(f.dig,0);
   assert.ok(Number.isInteger(f.treasure) && f.treasure>=10 && f.treasure<=30);
   assert.equal(m.sounds.filter(e=>e.type==='dig').length,3);
-  assert.equal(t.hp,t.maxHp-100);assert.equal(f.shovel,5);
+  assert.equal(t.hp,t.maxHp-100);assert.equal(f.shovel,3);
 });
 
 test('Each excavation tier has its own item and text color, including the endpoints',()=>{
@@ -122,7 +137,9 @@ test('Knowledge empowers just one swing at 11 seconds and recharges at 22 second
   assert.equal(t.hp,t.maxHp-100-bonus);assert.equal(f.empowered,false);
   while(m.stop>0) advance(m,step);
   t.push=null;
-  advance(m,17-m.time);
+  advance(m,3-step);
+  assert.equal(t.hp,t.maxHp-100-bonus);
+  advance(m,step);
   assert.equal(t.hp,t.maxHp-200-bonus);
   assert.ok(!m.fx.some(e=>e.type==='relicHit'));
   t.x=8;t.push=null;

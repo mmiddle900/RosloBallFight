@@ -9,6 +9,7 @@ const Combat = (() => {
   const step = 1 / 120;
   const clawExecutionRatio = .075;
   const bundleCooldown = 35;
+  const shovelCooldown = 3;
   const knowledgeCooldown = 11;
   const knifeRootDuration = .35;
   const lastSwordReach = 5;
@@ -76,7 +77,7 @@ const Combat = (() => {
       slowPct: 0, slowTicks: 0,
       slash: 3, mist: 10, thrust: 8, smoke: 0, used: false,
       rooted:0, eyes:[], claw:null, wallHeld:false,
-      ...(kind==='treasureHunter' && {shovel:5,excavation:8,knowledge:knowledgeCooldown,dig:0,treasure:0,empowered:false}),
+      ...(kind==='treasureHunter' && {shovel:shovelCooldown,excavation:8,knowledge:knowledgeCooldown,dig:0,treasure:0,empowered:false}),
       ...(kind==='gww' && {points:[],onWall:false,portraits:0,windTime:0,fogDensity:1}),
       ...(kind==='horrorMan' && {blackout:5,blackoutHitAt:Infinity,darkAt:-100,fearCd:0,changed:false,changeAt:-100}),
       ...(kind==='commando' && {x:5,y:5,inbound:true,training:6,drop:11.3,operation:60,radio:0,burst:0}),
@@ -1479,7 +1480,7 @@ const Combat = (() => {
     if(!t || distance(f,t)>2+1e-9) return;
     const angle=direction(f,t), empowered=f.empowered;
     const amount=100+(empowered ? treasureBonus(f) : 0);
-    f.shovel=5;
+    f.shovel=shovelCooldown;
     f.empowered=false;
     f.attack={type:'shovel',angle,empowered,age:0,duration:.34};
     attackRange(m,f,'blast',{reach:2,angle});
