@@ -1422,6 +1422,13 @@ const Combat = (() => {
     }
   }
   const treasureBonus = f => 10*f.treasure;
+  function treasureTier(total) {
+    if(total<100) return 0;
+    if(total<=250) return 1;
+    if(total<=500) return 2;
+    if(total<=1000) return 3;
+    return 4;
+  }
   // A find describes this dig alone, independent of the running treasure total.
   const finds = [
     {kind:'book',name:'책',color:'#72ddff'},
@@ -1441,8 +1448,10 @@ const Combat = (() => {
     }
     if(f.dig) return;
     const gain=10+Math.floor(Math.random()*21);
+    const previousTier=treasureTier(f.treasure);
     f.treasure+=gain;
-    effect(m,'treasure',f,1.35,{gain,item:treasureFind(gain),sign:f.digSide});
+    const tierUp=treasureTier(f.treasure)>previousTier;
+    effect(m,'treasure',f,1.35,{gain,item:treasureFind(gain),sign:f.digSide,tierUp});
     sound(m,'treasure',f);
   }
   function hunterSkills(m,f) {
@@ -1783,7 +1792,7 @@ const Combat = (() => {
       if (!m.over) tick(m);
     }
   }
-  return { create, advance, treasureBonus, treasureFind, inOperation, hidden, flickerDuration, knifeRootDuration, doorLimit, doorWidth, doorHeight, doorDelay, caneLength, caneWidth, sabotageRadius, visitTicks,
+  return { create, advance, treasureBonus, treasureFind, treasureTier, inOperation, hidden, flickerDuration, knifeRootDuration, doorLimit, doorWidth, doorHeight, doorDelay, caneLength, caneWidth, sabotageRadius, visitTicks,
     daggerLocked, lastSwordReach, cleaveDepth, cleaveTravel, knightPrepTicks, stormRadius, noticeColor, skillEnglish, roster, size, radius, mistRadius, step, halfArc, swordWait, parryRadius, guarding, shieldHalfArc, shieldReductionPct, inArc, inLine, facing, direction, podsScheduled };
 })();
 if (typeof module !== 'undefined') module.exports = Combat;

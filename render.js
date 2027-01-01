@@ -630,11 +630,95 @@ const Arena = (() => {
     if(f.dig<.35) glow(ctx,0,0,.61*(1-f.dig/.35),'#ffc63cdb');
     ctx.restore();
   }
-  function gildedAura(f,time) {
+  // Cumulative treasure remains visible after the gold Knowledge charge is spent.
+  const treasureColors=[
+    null,
+    {base:'#08c791',edge:'#4affbb',light:'#d4fff0'},
+    {base:'#186dff',edge:'#4acbff',light:'#dcfaff'},
+    {base:'#8a35ff',edge:'#d28aff',light:'#fff0ff'},
+    {base:'#f21848',edge:'#ff663e',light:'#ffeb88'}
+  ];
+  function relicWings(tier,colors,beat) {
+    const {base,edge,light}=colors;
+    for(const side of [-1,1]) {
+      ctx.save();
+      ctx.scale(side,1);
+      ctx.translate(.34,.26);
+      const span=tier===4 ? 1.09 : .87;
+      ctx.scale(span,span);
+      ctx.rotate(-.08*beat);
+      for(let i=0;i<3;i++) {
+        ctx.save();
+        ctx.rotate(.48*i);
+        const length=1-i*.19;
+        ctx.scale(length,length);
+        path(ctx,'M0 0Q.34 -.36 1.04 -1.06Q.96 -.24 .28 .04L0 .17Z',base+'b8');
+        path(ctx,'M.07 0Q.53 -.3 1.04 -1.06Q.88 -.37 .07 0Z',edge);
+        path(ctx,'M.34 -.19Q.76 -.56 1.04 -1.06Q.86 -.52 .34 -.19Z',light);
+        ctx.restore();
+      }
+      ctx.restore();
+    }
+  }
+  function treasureAura(f,m,tier) {
+    const colors=treasureColors[tier], {base,edge,light}=colors;
+    const time=m.time, beat=Math.sin(time*4.5);
+    const upgrade=m.fx.find(e=>e.type==='treasure' && e.side===f.side && e.tierUp);
+    const flash=upgrade ? 1-phaseAt(upgrade.age,0,.62) : 0;
+    const r=.83+.075*tier+.04*beat;
+    ctx.save();
+    ctx.translate(f.x,f.y);
+    glow(ctx,0,0,r*1.53+flash*.55,base+'da');
+    if(flash>0) {
+      ctx.save();
+      ctx.globalAlpha=flash;
+      const wave=r+.92*(1-flash);
+      oval(ctx,0,0,wave,wave,null,light,.08*flash);
+      ctx.restore();
+    }
+    if(tier>=3) relicWings(tier,colors,beat);
+    // Rising flecks use simulation time, so pausing also freezes the aura.
+    ctx.save();
+    for(let i=0;i<5+2*tier;i++){
+      const p=(time*.91+i*.382)%1;
+      const x=(i%2 ? -1 : 1)*(.52+.38*Math.sin(i*7.3+p*2)**2);
+      const y=.86-1.97*p;
+      ctx.globalAlpha=Math.sin(p*pi);
+      ctx.fillStyle=i%3 ? edge : light;
+      ctx.fillRect(x,y,.034,.05+.095*(i%4)/3);
+    }
+    ctx.restore();
+    for(let i=0;i<=tier;i++) {
+      const a=i*2*pi/(tier+1)+time*(1.28+.16*tier);
+      ctx.save();
+      // Let the gems fade behind the health bar and crown.
+      ctx.globalAlpha=.12+.88*phaseAt(Math.sin(a),-.94,.32);
+      ctx.rotate(a);
+      ctx.beginPath();
+      ctx.arc(0,0,r,0,-1.04,true);
+      ctx.quadraticCurveTo(r,-r*.58,r+.074,0);
+      ctx.fillStyle=edge+'b0';
+      ctx.fill();
+      ctx.translate(r,0);
+      ctx.rotate(-a);
+      path(ctx,'M0 -.16L.102 0L0 .16L-.102 0Z',edge,base,.031);
+      path(ctx,'M0 -.16L0 .16L-.102 0Z',light);
+      ctx.restore();
+    }
+    if(tier===4) {
+      ctx.translate(0,-1.29+.042*beat);
+      glow(ctx,0,0,.53,'#ff772ba8');
+      path(ctx,'M-.26 .13L-.37 -.14L-.15 -.045L0 -.25L.15 -.045L.37 -.14L.26 .13Z','#ffac24','#fff5a5',.034);
+      path(ctx,'M-.26 .07H.26V.13H-.26Z',light);
+      path(ctx,'M0 -.12L.069 -.02L0 .06L-.069 -.02Z','#c61244');
+    }
+    ctx.restore();
+  }
+  function gildedAura(f,time,tier) {
     ctx.save();
     ctx.translate(f.x,f.y);
     const pulse=.5+.5*Math.cos(time*9);
-    glow(ctx,0,0,1.19+.27*pulse,'#ff8b0ab8');
+    glow(ctx,0,0,1.19+.27*pulse,tier ? '#ff8b0a5c' : '#ff8b0ab8');
     ctx.rotate(time*.97);
     for(let i=0;i<4;i++){
       ctx.rotate(pi/2);
@@ -1736,7 +1820,11 @@ const Arena = (() => {
     for(const f of m.fighters) if (f.doors && f.hp) doorField(f,m.time);
     for(const e of m.fx) if (e.type==='doorJump') effect(e);
     for(const e of m.fx) if(['range','slash','metal','thrust','cloud','explosion','rush'].includes(e.type)) effect(e,m.fighters);
-    for(const f of m.fighters) if(f.empowered && f.hp) gildedAura(f,m.time);
+    for(const f of m.fighters) if(f.kind==='treasureHunter' && f.hp) {
+      const tier=Combat.treasureTier(f.treasure);
+      if(tier) treasureAura(f,m,tier);
+      if(f.empowered) gildedAura(f,m.time,tier);
+    }
     for(const e of m.fx) {
       if(e.type==='empower') empowerBurst(e,m.fighters[e.side]);
       if(e.type==='shovelSwing') effect(e);

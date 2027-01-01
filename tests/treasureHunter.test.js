@@ -1,6 +1,6 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
-const {create,advance,step,treasureBonus,treasureFind}=require('../combat');
+const {create,advance,step,treasureBonus,treasureFind,treasureTier}=require('../combat');
 
 function setup(side=0,other='target'){
   const m=side ? create(other,'treasureHunter') : create('treasureHunter',other);
@@ -64,6 +64,35 @@ test('Each excavation tier has its own item and text color, including the endpoi
     for(let n=min;n<=max;n++) assert.deepEqual(treasureFind(n),item);
   }
   assert.equal(colors.size,3);
+});
+
+test('Treasure aura tiers use inclusive upper bounds with no cap on the last tier',()=>{
+  for(const [total,tier] of [[0,0],[99,0],[100,1],[250,1],[251,2],[500,2],
+                             [501,3],[1000,3],[1001,4],[1000000,4]]) {
+    assert.equal(treasureTier(total),tier);
+  }
+});
+
+test('A dig flashes only when crossing a tier and a Knowledge hit keeps the aura',tst=>{
+  tst.mock.method(Math,'random',()=>0);
+  for(const [tier,total] of [100,251,501,1001].entries()) {
+    const {m,f,t}=setup(tier%2);
+    f.treasure=total-10;
+    f.excavation=0;
+    advance(m,1+step);
+    assert.equal(m.fx.find(e=>e.type==='treasure').tierUp,true);
+    assert.equal(treasureTier(f.treasure),tier+1);
+    advance(m,8);
+    assert.equal(m.fx.find(e=>e.type==='treasure').tierUp,false);
+    advance(m,2);
+    assert.equal(f.empowered,true);
+    t.x=f.x+(tier%2 ? -1.5 : 1.5);
+    advance(m,step);
+    assert.equal(m.fx.filter(e=>e.type==='relicHit').length,1);
+    assert.equal(f.empowered,false);
+    assert.equal(f.treasure,total+10);
+    assert.equal(treasureTier(f.treasure),tier+1);
+  }
 });
 
 test('The find uses this dig alone even when the hunter already has treasure',tst=>{
