@@ -9,7 +9,7 @@ const Combat = (() => {
   const step = 1 / 120;
   const clawExecutionRatio = .075;
   const bundleCooldown = 35;
-  const shovelCooldown = 3;
+  const shovelCooldown = 4;
   const knowledgeCooldown = 11;
   const knifeRootDuration = .35;
   const lastSwordReach = 5;
